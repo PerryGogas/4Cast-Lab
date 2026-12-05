@@ -64841,7 +64841,7 @@ function x62RestoreState(z) {
       };
     }
     // the data can change without the dataset drop-down (uploads, sessions): rebuild the ticks when the mode is on
-    setInterval(() => { try { if (x62On() && X62.candRef !== rawData && rawData && rawData.length) { x62Sync(); } } catch (e) {} }, 1500);
+    setInterval(() => { try { if (x62On() && v621Deref(X62.candRef) !== rawData && rawData && rawData.length) { x62Sync(); } /* v6.2.1: candRef is a weak reference */ } catch (e) {} }, 1500);
     setTimeout(() => { try { x62Sync(); } catch (e) {} }, 300);
   } catch (e) { console.error('v62 install', e); }
 })();
