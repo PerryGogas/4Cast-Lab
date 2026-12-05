@@ -63778,7 +63778,11 @@ function x62Prepare(S) {
 function x62Fold(S, params, st, models) {
   const f = st.folds[st.i++]; if (!f || !f.valIdx.length || f.trainIdx.length < 2) return;
   const fr = f.trainIdx.map(i => S.trRows[i]), vr = f.valIdx.map(i => S.trRows[i]);
-  const pr = x62Prep(fr, vr, S);
+  // v6.2.1 (A8): when stored results are opened, the validation rows of a fold are preprocessed once and used by both passes
+  const fi = st.i - 1, XC = S.restore && S.compare ? (S._xa || (S._xa = {})) : null;
+  let pr;
+  if (XC && models.sep && !models.shared && XC[fi] && XC[fi].n === vr.length) { pr = { Xa: XC[fi].Xa, keep: [] }; delete XC[fi]; }
+  else { pr = x62Prep(fr, vr, S); if (XC && models.shared && !models.sep) XC[fi] = { Xa: pr.Xa, n: vr.length }; }
   const Yf = pr.keep.map(k => S.YtrAll[f.trainIdx[k]]);
   const out = { idx: f.valIdx.slice() };
   const RS = S.restore || null, kf = st.out.length;   // v6.2.1 (A8): stored results of a session, no fitting
@@ -63875,7 +63879,7 @@ function x62Tune(S) {
     S.seedBefore = currentSeed; S.bestIdx = res.indexOf(S.best);
     x62FinalFit(S);
   } });
-  if (S.compare) tasks.push({ w: S.T.length, label: () => 'separate models per output: final fits', run: () => x62FinalFitSep(S) });
+  if (S.compare) tasks.push({ w: S.T.length, label: () => S.restore ? 'Opening the stored results (no training): separate models' : 'separate models per output: final fits', run: () => { S._xa = null; x62FinalFitSep(S); } });
   const pr = v45Progress(tasks.reduce((a, t) => a + t.w, 0));
   try { v41JobStart('grid'); } catch (e) {}
   v45RunTasks(tasks, {
@@ -63949,7 +63953,7 @@ function x62Finish(S) {
   try { v41SetDirty(true); } catch (e) {}
   try { v41UpdateEmptyTabs(); } catch (e) {}
   try { if (typeof showTab === 'function') showTab('tabModel'); } catch (e) {}
-  showProgress('Complete', 'Model trained successfully!', 100);
+  showProgress('Complete', S.restore ? 'Results restored (no training).' : 'Model trained successfully!', 100);
 }
 
 /* ---------- metrics ---------- */
