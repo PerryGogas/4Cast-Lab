@@ -63382,6 +63382,69 @@ function x62FitAnn(X, Y, p, randFunc, cw, opt) {
   };
 }
 
+/* v6.2.1 (A8): a fitted network rebuilt from its stored weights (a session opened with its results: no training).
+   The forward pass is the one of x62FitAnn, operation for operation, so the probabilities are identical. */
+function x62ModelFromWeights(w, info) {
+  const W = w.W.map(mm => mm.map(r => r.slice())), B = w.B.map(b => b.slice()), actType = w.act || 'relu';
+  const L = W.length - 1, m = W[L].length, dims = [W[0][0].length].concat(W.map(mm => mm.length));
+  const sig = v => 1 / (1 + Math.exp(-Math.max(-50, Math.min(50, v))));
+  const act = v => actType === 'sigmoid' ? sig(v) : actType === 'tanh' ? Math.tanh(v) : Math.max(0, v);
+  const forward = (x) => {
+    let prev = x;
+    for (let l = 0; l < W.length; l++) {
+      const a = new Array(W[l].length);
+      for (let r = 0; r < W[l].length; r++) {
+        let s = B[l][r]; const wr = W[l][r];
+        for (let c = 0; c < wr.length; c++) s += wr[c] * prev[c];
+        a[r] = l === L ? sig(s) : act(s);
+      }
+      prev = a;
+    }
+    return prev;
+  };
+  return {
+    m, dims, restored: true,
+    proba: Xt => Xt.map(r => Float64Array.from(forward(r), v => Number.isFinite(v) ? v : 0.5)),
+    info: info || { epochs: 0, curve: [], curveOut: [], curveHold: [], nHold: 0 },
+    weights: () => ({ W: W.map(mm => mm.map(r => r.slice())), B: B.map(b => b.slice()), act: actType })
+  };
+}
+/* numbers <-> text without losing a digit (the 8 bytes of each number, base64) */
+function x62Enc(a) {
+  const u = new Uint8Array(Float64Array.from(a, v => (typeof v === 'number' ? v : NaN)).buffer);
+  let t = ''; for (let i = 0; i < u.length; i += 0x8000) t += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+  return btoa(t);
+}
+function x62Dec(b64) {
+  const t = atob(b64), u = new Uint8Array(t.length);
+  for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i);
+  return Array.from(new Float64Array(u.buffer));
+}
+/* the stored results of a run, for the session file: every fitted network as its weights, the logistic
+   regressions of the comparison as their probabilities. Built once per run. */
+function x62FullState(run) {
+  if (run._full) return run._full;
+  const S = run.S;
+  if (!S || !S.model || !S.best || !S.best.outs || S.best.outs.some(o => !o.mW)) return null;
+  const full = { v: 1, elapsed: S.elapsed, folds: S.best.outs.map(o => o.mW), final: S.model.weights(), info: S.curve || null };
+  if (S.compare && S.cmpOuts && S.sepW && S.logTe) {
+    full.sepFolds = S.cmpOuts.map(o => o.mSep); full.logFolds = S.cmpOuts.map(o => o.Plog.map(x62Enc));
+    full.sepFinal = S.sepW; full.logFinal = S.logTe.map(x62Enc);
+  }
+  run._full = full;
+  return full;
+}
+/* do the stored results fit this run? (same layout of the network, same folds, the comparison when asked) */
+function x62FullOk(F, S, nFeat) {
+  try {
+    if (!F || F.v !== 1 || !F.final || !Array.isArray(F.folds)) return false;
+    const okW = w => w && Array.isArray(w.W) && w.W[0] && w.W[0][0] && w.W[0][0].length === nFeat;
+    if (!okW(F.final) || F.final.W[F.final.W.length - 1].length !== S.T.length || !F.folds.every(okW)) return false;
+    if (S.compare && !(Array.isArray(F.sepFolds) && Array.isArray(F.logFolds) && Array.isArray(F.sepFinal) && Array.isArray(F.logFinal) && F.sepFolds.length === F.logFolds.length)) return false;
+    return true;
+  } catch (e) { return false; }
+}
+
 /* balanced class weights of each output, from the rows where it is present (as class_weight='balanced') */
 function x62ClassWeights(Y) {
   const m = Y[0].length, cw = [];
@@ -63718,17 +63781,34 @@ function x62Fold(S, params, st, models) {
   const pr = x62Prep(fr, vr, S);
   const Yf = pr.keep.map(k => S.YtrAll[f.trainIdx[k]]);
   const out = { idx: f.valIdx.slice() };
+  const RS = S.restore || null, kf = st.out.length;   // v6.2.1 (A8): stored results of a session, no fitting
+  if (RS && models.shared) {
+    if (!RS.folds[kf]) throw new Error('the stored results do not match the folds');
+    out.mW = RS.folds[kf]; out.P = x62ModelFromWeights(out.mW).proba(pr.Xa);
+  }
+  if (RS && models.sep) {
+    if (!RS.sepFolds[kf] || !RS.logFolds[kf]) throw new Error('the stored results do not match the folds');
+    out.mSep = RS.sepFolds[kf];
+    out.Psep = S.T.map((t, j) => out.mSep[j] ? x62ModelFromWeights(out.mSep[j]).proba(pr.Xa).map(p => p[0]) : pr.Xa.map(() => NaN));
+    out.Plog = RS.logFolds[kf].map(x62Dec);
+    if (out.Plog.some(v => v.length !== pr.Xa.length)) throw new Error('the stored results do not match the folds');
+  }
+  if (RS) { st.out.push(out); return; }
   if (models.shared) {
     const cw = S.useW ? x62ClassWeights(Yf) : null;
-    out.P = x62FitAnn(pr.Xf, Yf, params, st.rnd, cw, S.opt).proba(pr.Xa);
+    const mdl = x62FitAnn(pr.Xf, Yf, params, st.rnd, cw, S.opt);
+    out.P = mdl.proba(pr.Xa); out.mW = mdl.weights();
   }
   if (models.sep) {
+    out.mSep = S.T.map(() => null);
     out.Psep = S.T.map((t, j) => {
       const rows = []; Yf.forEach((y, i) => { if (y[j] === 0 || y[j] === 1) rows.push(i); });
       const Yj = rows.map(i => [Yf[i][j]]);
       if (new Set(Yj.map(v => v[0])).size < 2) return pr.Xa.map(() => NaN);
       const cw = S.useW ? x62ClassWeights(Yj) : null;
-      return x62FitAnn(rows.map(i => pr.Xf[i]), Yj, params, st.rnd, cw, S.opt).proba(pr.Xa).map(p => p[0]);
+      const mdl = x62FitAnn(rows.map(i => pr.Xf[i]), Yj, params, st.rnd, cw, S.opt);
+      out.mSep[j] = mdl.weights();
+      return mdl.proba(pr.Xa).map(p => p[0]);
     });
     out.Plog = S.T.map((t, j) => {
       const rows = []; Yf.forEach((y, i) => { if (y[j] === 0 || y[j] === 1) rows.push(i); });
@@ -63764,8 +63844,10 @@ function x62Tune(S) {
   S.sig = x62Sig(S);
   const RP = X62.replay && X62.replay.sig === S.sig && X62.replay.gridCv && X62.replay.gridCv.length === grid.length ? X62.replay : null;
   S.replayUsed = !!RP; S.replayFailed = !!X62.replay && !RP;
+  S.restore = RP && RP.full && x62FullOk(RP.full, S, S.features.length) ? RP.full : null;   // v6.2.1 (A8): the stored results, shown without training
+  S.restoreExtra = S.restore ? (RP.extra || null) : null;
   X62.replay = null;
-  const label = gi => () => grid.length > 1 ? `ANN, several outputs: setting ${gi + 1} of ${grid.length}` : 'ANN, several outputs: cross-validation of the default setting';
+  const label = gi => () => S.restore ? 'Opening the stored results (no training): validation folds' : grid.length > 1 ? `ANN, several outputs: setting ${gi + 1} of ${grid.length}` : 'ANN, several outputs: cross-validation of the default setting';
   grid.forEach((params, gi) => {
     let st = null;
     if (RP && gi !== RP.bestIdx) { res[gi].cv = RP.gridCv[gi]; res[gi].outs = []; return; }   // stored tuning: only the chosen setting's folds are fitted again
@@ -63784,11 +63866,11 @@ function x62Tune(S) {
   let stc = null;
   if (S.compare) {
     const m = S.T.length;
-    tasks.push({ w: 0, label: () => 'separate models per output: cross-validation', run: () => { const rnd = getRandomFunc(S.det); stc = { rnd, folds: buildCvFolds(S.trRows.length, S.ystratTr, S.kFolds, true, S.splitStrategy, S.embargoRows, S.cvScheme, rnd), i: 0, out: [] }; } });
-    for (let f = 0; f < S.kFolds; f++) tasks.push({ w: m, label: () => 'separate models per output: cross-validation', run: () => { if (stc && stc.i < stc.folds.length) x62Fold(S, S.best.params, stc, { sep: true }); } });
+    tasks.push({ w: 0, label: () => S.restore ? 'Opening the stored results (no training): separate models' : 'separate models per output: cross-validation', run: () => { const rnd = getRandomFunc(S.det); stc = { rnd, folds: buildCvFolds(S.trRows.length, S.ystratTr, S.kFolds, true, S.splitStrategy, S.embargoRows, S.cvScheme, rnd), i: 0, out: [] }; } });
+    for (let f = 0; f < S.kFolds; f++) tasks.push({ w: m, label: () => S.restore ? 'Opening the stored results (no training): separate models' : 'separate models per output: cross-validation', run: () => { if (stc && stc.i < stc.folds.length) x62Fold(S, S.best.params, stc, { sep: true }); } });
     tasks.push({ w: 0, label: () => 'separate models per output', run: () => { while (stc.i < stc.folds.length) x62Fold(S, S.best.params, stc, { sep: true }); S.cmpOuts = stc.out; } });
   }
-  tasks.push({ w: 1.5, label: () => 'fitting the chosen setting on the training set', run: () => {
+  tasks.push({ w: 1.5, label: () => S.restore ? 'Opening the stored results (no training): the final model' : 'fitting the chosen setting on the training set', run: () => {
     if (RP && Number.isFinite(RP.seedBefore)) currentSeed = RP.seedBefore;
     S.seedBefore = currentSeed; S.bestIdx = res.indexOf(S.best);
     x62FinalFit(S);
@@ -63798,8 +63880,8 @@ function x62Tune(S) {
   try { v41JobStart('grid'); } catch (e) {}
   v45RunTasks(tasks, {
     progress: pr,
-    onStatus: (lbl, frac, eta) => showProgress('Cross-Validation', `${lbl}${eta}`, 15 + Math.round(80 * frac)),
-    onError: (err) => { X62.busy = false; try { v41JobEnd(false); } catch (e) {} hideProgress(); console.error(err); showValidationBanner('Training failed: ' + (err && err.message ? err.message : err)); },
+    onStatus: (lbl, frac, eta) => showProgress(S.restore ? 'Opening the session' : 'Cross-Validation', `${lbl}${eta}`, 15 + Math.round(80 * frac)),
+    onError: (err) => { X62.busy = false; try { v41JobEnd(false); } catch (e) {} hideProgress(); console.error(err); showValidationBanner(S.restore ? 'The results stored in this session could not be used (' + (err && err.message ? err.message : err) + '). Click Train Selected Model to compute them again.' : 'Training failed: ' + (err && err.message ? err.message : err)); },
     onCancel: () => { X62.busy = false; }
   }, () => {
     try { x62Finish(S); } catch (err) { console.error('v62 finish', err); showValidationBanner('Training failed: ' + (err && err.message ? err.message : err)); }
@@ -63813,7 +63895,7 @@ function x62FinalFit(S) {
   S.Ytr = pr.keep.map(k => S.YtrAll[k]);
   const cw = S.useW ? x62ClassWeights(S.Ytr) : null;
   S.cw = cw;
-  const mdl = x62FitAnn(pr.Xf, S.Ytr, S.best.params, S.randFunc, cw, Object.assign({ curve: true }, S.opt));
+  const mdl = S.restore ? x62ModelFromWeights(S.restore.final, S.restore.info) : x62FitAnn(pr.Xf, S.Ytr, S.best.params, S.randFunc, cw, Object.assign({ curve: true }, S.opt));
   S.model = mdl; S.PTr = mdl.proba(pr.Xf); S.PTe = mdl.proba(pr.Xa); S.Xf = pr.Xf; S.Xa = pr.Xa;
   S.epochs = mdl.info.epochs; S.dims = mdl.dims; S.sc = pr.sc; S.imp = pr.imp; S.bnd = pr.bnd; S.curve = mdl.info;
   // forecasts of the latest rows, whose targets lie beyond the data (horizon h)
@@ -63821,11 +63903,21 @@ function x62FinalFit(S) {
 }
 function x62FinalFitSep(S) {
   const rnd = S.randFunc;
+  if (S.restore) {   // v6.2.1 (A8): stored results, no fitting
+    S.sepW = S.restore.sepFinal;
+    S.sepTe = S.sepW.map(w => x62ModelFromWeights(w).proba(S.Xa).map(p => p[0]));
+    S.logTe = S.restore.logFinal.map(x62Dec);
+    if (S.sepTe.length !== S.T.length || S.logTe.length !== S.T.length || S.logTe.some(v => v.length !== S.Xa.length)) throw new Error('the stored results do not match the Test Set');
+    return;
+  }
+  S.sepW = [];
   S.sepTe = S.T.map((t, j) => {
     const rows = []; S.Ytr.forEach((y, i) => { if (y[j] === 0 || y[j] === 1) rows.push(i); });
     const Yj = rows.map(i => [S.Ytr[i][j]]);
     const cw = S.useW ? x62ClassWeights(Yj) : null;
-    return x62FitAnn(rows.map(i => S.Xf[i]), Yj, S.best.params, rnd, cw, S.opt).proba(S.Xa).map(p => p[0]);
+    const mdl = x62FitAnn(rows.map(i => S.Xf[i]), Yj, S.best.params, rnd, cw, S.opt);
+    S.sepW[j] = mdl.weights();
+    return mdl.proba(S.Xa).map(p => p[0]);
   });
   S.logTe = S.T.map((t, j) => {
     const rows = []; S.Ytr.forEach((y, i) => { if (y[j] === 0 || y[j] === 1) rows.push(i); });
@@ -63841,15 +63933,18 @@ function x62Finish(S) {
     T: S.T, pos: S.pos, features: S.features, S, oof, YtrAll: S.YtrAll, folds: S.best.outs, time: new Date(),
     share: S.T.map((t, j) => { const v = S.Ytr.map(y => y[j]).filter(x => x === 0 || x === 1); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : NaN; })
   };
+  S.elapsed = S.restore && Number.isFinite(S.restore.elapsed) ? S.restore.elapsed : Date.now() - S.t0;
+  if (S.restore) run._full = S.restore;
   x62ApplyRule(run);
-  run.boot = null; run.imp = null; run.shap = null; run.fc = null;
+  const XE = S.restoreExtra || {};
+  run.boot = XE.boot || null; run.imp = XE.imp || null; run.shap = XE.shap || null; run.fc = null;
   globalState = { x62mo: true, isClassification: true, features: S.features.slice(), targetName: S.T[0], showingEnsemble: false, modelType: 'ann' };
   document.body.classList.add('x62-mo');
   x62InstallCards();
   x62RenderCutTable();
   x62RenderResults(true);
   try { x62RecordRun(run); } catch (e) { console.error('v62 history', e); }
-  try { if (S.replayUsed) showValidationBanner('Session opened: the results of its last run are back (stored tuning, the chosen setting refitted).', 'success'); else if (S.replayFailed) showValidationBanner('Session opened. The stored tuning did not match the data or settings, so the last training was run again: results are back.', 'success'); } catch (e) {}
+  try { if (S.restore) showValidationBanner('Session opened: the results of its last run are back, as they were saved (no training).', 'success'); else if (S.replayUsed) showValidationBanner('Session opened: the results of its last run are back (stored tuning, the chosen setting refitted).', 'success'); else if (S.replayFailed) showValidationBanner('Session opened. The stored tuning did not match the data or settings, so the last training was run again: results are back.', 'success'); } catch (e) {}
   try { v41MarkRun('forecast', 'single'); } catch (e) {}
   try { v41SetDirty(true); } catch (e) {}
   try { v41UpdateEmptyTabs(); } catch (e) {}
@@ -64045,7 +64140,7 @@ function x62RenderSettings(run, C) {
     <tr><th>Class imbalance</th><td>${imbTxt}</td></tr>
     <tr><th>Tuning and selection</th><td>${S.grid.length} setting${S.grid.length > 1 ? 's' : ''}; selection by the CV ${sel[0]} averaged over the outputs${['f1', 'bal', 'acc'].includes(S.selKey) ? ' (cutoff 0.5 during tuning)' : ''}</td></tr>
     <tr><th>Cutoffs</th><td>${T.map((t, j) => `${x62E(t)} ${C.cuts[j].toFixed(3)}`).join(', ')} <span class="x62-muted">(${x62E(X62_RULES[X62.rule])})</span></td></tr>
-    <tr><th>Time</th><td>${((Date.now() - S.t0) / 1000).toFixed(1)} s</td></tr>
+    <tr><th>Time</th><td>${((Number.isFinite(S.elapsed) ? S.elapsed : Date.now() - S.t0) / 1000).toFixed(1)} s</td></tr>
   </tbody></table>${tune ? `<details class="x62-det"><summary>Optimized Hyperparameters: the CV score of each setting</summary>${tune}</details>` : ''}`;
 }
 function x62Grid(S, i) { return S.gridCv ? S.gridCv[i] : (S.gridCvAll || [])[i]; }
@@ -64739,7 +64834,9 @@ function x62State() {
   return {
     on: x62On(), targets: X62.targets.slice(), cut: Object.assign({}, X62.cut), rule: X62.rule, cost: JSON.parse(JSON.stringify(X62.cost)),
     compare: !!(document.getElementById('x62Compare') || {}).checked, ran: !!run,
-    tune: S ? { sig: S.sig, bestIdx: S.bestIdx, gridCv: S.gridCv.map(c => c ? { mean: c.mean, se: c.se, nFolds: c.nFolds, score: c.score } : null), seedBefore: S.seedBefore, seed: { det: !!S.det, runSeed: S.det ? null : X47.lastRunSeed } } : null
+    tune: S ? { sig: S.sig, bestIdx: S.bestIdx, gridCv: S.gridCv.map(c => c ? { mean: c.mean, se: c.se, nFolds: c.nFolds, score: c.score } : null), seedBefore: S.seedBefore, seed: { det: !!S.det, runSeed: S.det ? null : X47.lastRunSeed },
+      full: (() => { try { return x62FullState(run); } catch (e) { console.error('v621 full', e); return null; } })(),
+      extra: { boot: run.boot || null, imp: run.imp || null, shap: run.shap || null } } : null
   };
 }
 function x62RestoreState(z) {
@@ -64866,7 +64963,8 @@ function x62RestoreState(z) {
   try {
     const items = [
       ['<b>Large data:</b> data with more than about 100,000 rows no longer stop with "Maximum call stack size exceeded" (in the import preview, the descriptive statistics, the target ticks and elsewhere).', null, 1],
-      ['<b>Less memory:</b> the working copy of the data shares the rows of the loaded data, old copies are freed when a setting changes, and the preprocessed rows take about a third of the memory they took. A panel of 135,000 rows and 105 columns now trains, with Median imputation and an ANN with several outputs. The class scatter of the Data tab draws at most about 5,000 points on large data (every k-th row). No result changes.', null, 1]
+      ['<b>Less memory:</b> the working copy of the data shares the rows of the loaded data, old copies are freed when a setting changes, and the preprocessed rows take about a third of the memory they took. A panel of 135,000 rows and 105 columns now trains, with Median imputation and an ANN with several outputs. The class scatter of the Data tab draws at most about 5,000 points on large data (every k-th row). No result changes.', null, 1],
+      ['<b>Sessions of an ANN with several outputs open with their results, without training:</b> the session file now keeps the fitted networks (their weights), the probabilities of the comparison models, and the bootstrap, permutation importance and SHAP results that were computed. Opening it shows everything as it was saved. Sessions saved by v6.2 open as before (the chosen setting is fitted again).', null, 1]
     ];
     Q51_NEWS.unshift(['6.2.1', 'December 2026', items]);
   } catch (e) { console.error('v621 news', e); }
