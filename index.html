@@ -28751,9 +28751,10 @@ function v451RerunAfterLoad(session) {
   const mode = last[0].mode === 'compare' || last.length > 1 ? 'compare' : 'single';
   const t0 = Date.now();
   const wait = setInterval(() => {
-    if (Date.now() - t0 > 15000) { clearInterval(wait); return; }
+    if (Date.now() - t0 > 600000) { clearInterval(wait); return; }
     if (!rawData || !rawData.length || V41.job) return;
     if (Date.now() - t0 < 1500) return;                     // let the restore (horizon, constructed variables) finish
+    if (typeof x621RestoreReady === 'function' && !x621RestoreReady()) return;   // v6.2.1: the panel, the horizon and the data checks of the session must be back first
     clearInterval(wait);
     if (typeof appMode !== 'undefined' && appMode === 'estimation') return;
     if (mode === 'single') {
@@ -64937,7 +64938,12 @@ function x62RestoreState(z) {
         if (!(z && z.on && z.ran)) return oRe.apply(this, arguments);
         setTimeout(() => {
           try { x62RestoreState(z); } catch (e) {}
-          setTimeout(() => { try { X62.replay = z.tune || null; if (x62On() && X62.targets.length >= 2) x62Run(); } catch (e) { console.error('v62 rerun', e); } }, 700);
+          { const t0 = Date.now(); const w = setInterval(() => {   // v6.2.1: wait for the restore to finish (panel, horizon, data checks)
+            if (Date.now() - t0 > 600000) { clearInterval(w); return; }
+            if (Date.now() - t0 < 700 || V41.job || !x621RestoreReady()) return;
+            clearInterval(w);
+            try { X62.replay = z.tune || null; if (x62On() && X62.targets.length >= 2) x62Run(); } catch (e) { console.error('v62 rerun', e); }
+          }, 150); }
         }, 250);
       };
     }
@@ -64962,13 +64968,278 @@ function x62RestoreState(z) {
   } catch (e) { console.error('v62 news', e); }
 })();
 
+/* =====================================================================
+   v6.2.1 (A8): a session opens with its results, without training (every run type).
+   During a run, every fitted model keeps what it answered (its predictions for the rows it was
+   asked about) and its small plain properties. The session file stores them. When the session is
+   opened, the run is rebuilt as before from the stored tuning, but each fit is answered from the
+   store: same rows, same setting, same random state -> the stored model, no fitting. A stored
+   model is fitted again only if it is asked something new (for example a new SHAP computation).
+   Nothing changes a result: a fit that is not in the store runs exactly as before.
+   ===================================================================== */
+/* the restore of a session is complete: no deferred data work, the horizon applied */
+function x621RestoreReady() {
+  try { if (typeof Q51 !== 'undefined' && Q51.deferRep) return false; } catch (e) {}
+  try { if (horizonRestore) return false; } catch (e) {}
+  return true;
+}
+const X621 = { depth: 0, skip: 0, on: false, run: null, last: null, memo: null, cap: 5e6, lastPacked: null, lastPackedOf: null };
+function x621Hash(h, f64) {
+  const u = new Uint32Array(f64.buffer, f64.byteOffset, f64.length * 2);
+  let a = h[0], b = h[1];
+  for (let i = 0; i < u.length; i++) { a = Math.imul(a ^ u[i], 16777619) >>> 0; b = (Math.imul(b, 31) + u[i] + (a >>> 7)) >>> 0; }
+  h[0] = a; h[1] = b;
+}
+function x621IsNumArr(v) { return ArrayBuffer.isView(v) || (Array.isArray(v) && (v.length === 0 || typeof v[0] === 'number')); }
+/* fingerprint of a matrix (rows of numbers) or a list of numbers; null when it is something else */
+function x621Fp(v) {
+  try {
+    const h = [2166136261, 7];
+    if (x621IsNumArr(v)) { x621Hash(h, Float64Array.from(v)); return 'v' + v.length + ':' + h[0].toString(36) + h[1].toString(36); }
+    if (Array.isArray(v) && v.length && x621IsNumArr(v[0])) {
+      const m = v[0].length, buf = new Float64Array(m);
+      for (let i = 0; i < v.length; i++) { const r = v[i]; if (!r || r.length !== m) return null; for (let j = 0; j < m; j++) { const x = r[j]; if (typeof x !== 'number') return null; buf[j] = x; } x621Hash(h, buf); }
+      let extra = '';
+      if (v.__x611keep) { const k = Float64Array.from(v.__x611keep, x => x ? 1 : 0); x621Hash(h, k); extra = 'k'; }
+      return 'm' + v.length + 'x' + m + extra + ':' + h[0].toString(36) + h[1].toString(36);
+    }
+  } catch (e) {}
+  return null;
+}
+function x621FpArgs(args) {
+  const out = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i], t = typeof a;
+    if (a === null || a === undefined || t === 'number' || t === 'string' || t === 'boolean') { out.push(String(a)); continue; }
+    if (t === 'function') return null;
+    const f = x621Fp(a); if (f) { out.push(f); continue; }
+    try { const j = JSON.stringify(a); if (j === undefined || j.length > 2000) return null; out.push(j); } catch (e) { return null; }
+  }
+  return out.join('|');
+}
+/* a result as text, exact: lists of numbers and matrices as the bytes of the numbers */
+function x621Enc(v) {
+  if (typeof v === 'number') return { s: x62Enc([v]), n: 1 };
+  if (ArrayBuffer.isView(v)) return v instanceof Float64Array ? { t: x62Enc(v), n: v.length } : null;
+  if (!Array.isArray(v)) return null;
+  if (v.length === 0) return { a: x62Enc([]), n: 0 };
+  if (typeof v[0] === 'number') { for (let i = 0; i < v.length; i++) if (typeof v[i] !== 'number') return null; return { a: x62Enc(v), n: v.length }; }
+  if (x621IsNumArr(v[0])) {
+    const m = v[0].length, ty = ArrayBuffer.isView(v[0]) ? 1 : 0, flat = new Float64Array(v.length * m);
+    for (let i = 0; i < v.length; i++) { const r = v[i]; if (!r || r.length !== m || (ArrayBuffer.isView(r) ? !(r instanceof Float64Array) || !ty : ty)) return null; for (let j = 0; j < m; j++) { if (typeof r[j] !== 'number') return null; flat[i * m + j] = r[j]; } }
+    return { m: x62Enc(flat), c: m, y: ty, n: flat.length };
+  }
+  return null;
+}
+function x621Dec(e) {
+  if (e.s !== undefined) return x62Dec(e.s)[0];
+  if (e.t !== undefined) return Float64Array.from(x62Dec(e.t));
+  if (e.a !== undefined) return x62Dec(e.a);
+  const flat = x62Dec(e.m), out = [];
+  for (let i = 0; i < flat.length; i += e.c) { const r = flat.slice(i, i + e.c); out.push(e.y ? Float64Array.from(r) : r); }
+  return out;
+}
+/* is a property plain data that JSON keeps exactly? (finite numbers, texts, lists, simple objects) */
+function x621Plain(v, bud, d) {
+  if (v === null) return true;
+  const t = typeof v;
+  if (t === 'string' || t === 'boolean') return true;
+  if (t === 'number') return Number.isFinite(v) && !(v === 0 && 1 / v < 0);
+  if (t !== 'object' || d > 30 || ArrayBuffer.isView(v)) return false;
+  if (--bud.n < 0) return false;
+  if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) if (!x621Plain(v[i], bud, d + 1)) return false; return Object.keys(v).length === v.length; }
+  const pr = Object.getPrototypeOf(v); if (pr !== Object.prototype && pr !== null) return false;
+  for (const k of Object.keys(v)) if (!x621Plain(v[k], bud, d + 1)) return false;
+  return true;
+}
+function x621Key(kind, modelType, X, y, params, isC, extra) {
+  const fx = x621Fp(X), fy = x621Fp(y); if (!fx || !fy) return null;
+  let pj; try { pj = JSON.stringify(params === undefined ? null : params); } catch (e) { return null; }
+  let imb = ''; try { imb = String(V45.imb); } catch (e) {}
+  let auto = ''; try { auto = (typeof X50 !== 'undefined' && X50.active) ? 'A' : ''; } catch (e) {}
+  return [kind, modelType, pj, isC ? 1 : 0, fx, fy, imb, auto, extra === undefined ? '' : String(extra), currentSeed].join('~');
+}
+/* the real model, recording what it answers while a run is on */
+function x621Record(m, key, seedBefore) {
+  if (!m || typeof m !== 'object' || Array.isArray(m) || Object.getPrototypeOf(m) !== Object.prototype || !X621.on || !X621.run || X621.skip > 0) return m;
+  const R = X621.run;
+  const e = { k: key, sa: currentSeed, p: {}, lazy: [], fn: [], c: {}, n: 0 };
+  for (const name of Object.keys(m)) {
+    const v = m[name];
+    if (typeof v === 'function') {
+      e.fn.push(name);
+      m[name] = function () {
+        const r = v.apply(this, arguments);
+        try {
+          if (X621.on && X621.run === R) {
+            const ck = x621FpArgs(arguments);
+            if (ck !== null && e.c[name + '|' + ck] === undefined) {
+              const enc = x621Enc(r);
+              if (enc && !e.dead) {
+                // size limit: while the run is on, the oldest stored fits (the tuning) make room for the newest (the final models)
+                while (R.n + enc.n > X621.cap && !R.ended && R.order.length && R.order[0] !== e) { const old = R.order.shift(); R.n -= old.n; old.c = {}; old.dead = true; const l = R.map[old.k]; if (l) { const i = l.indexOf(old); if (i >= 0) l.splice(i, 1); if (!l.length) delete R.map[old.k]; } R.over = true; }
+                if (R.n + enc.n <= X621.cap) { R.n += enc.n; e.n += enc.n; e.c[name + '|' + ck] = enc; } else R.over = true;
+              }
+            }
+          }
+        } catch (err) {}
+        return r;
+      };
+    } else if (v !== undefined) {
+      let ok = false, js = null;
+      try { if (x621Plain(v, { n: 20000 }, 0)) { js = JSON.stringify(v); ok = js.length <= 400000; } } catch (err) {}
+      if (ok) e.p[name] = js; else e.lazy.push(name);
+    }
+  }
+  (R.map[key] || (R.map[key] = [])).push(e); R.order.push(e);
+  return m;
+}
+/* a stored model: answers from the store; fitted again only for a question it was not asked before */
+function x621Stub(e, refit) {
+  let real = null;
+  const get = (why) => {
+    if (!real) { if (X621.run) X621.run.real++; X621.lazyFits = (X621.lazyFits || 0) + 1; (X621.lazyLog || (X621.lazyLog = [])).push(e.k.split('~').slice(0, 2).join(' ') + ': ' + why); real = refit(); }
+    return real;
+  };
+  const o = {};
+  for (const name of Object.keys(e.p)) o[name] = JSON.parse(e.p[name]);
+  e.fn.forEach(name => {
+    o[name] = function () {
+      const ck = x621FpArgs(arguments), h = ck === null ? undefined : e.c[name + '|' + ck];
+      if (h !== undefined) return x621Dec(h);
+      const R = get(name + '(' + ck + ')'); return R[name].apply(R, arguments);
+    };
+  });
+  e.lazy.forEach(name => {
+    Object.defineProperty(o, name, { enumerable: true, configurable: true,
+      get() { return get('.' + name)[name]; },
+      set(v) { Object.defineProperty(o, name, { value: v, writable: true, enumerable: true, configurable: true }); } });
+  });
+  return o;
+}
+function x621Lookup(key) {
+  const M = X621.memo; if (!M || !key) return null;
+  const list = M[key]; if (!list || !list.length) return null;
+  const e = list[Math.min(list.used || 0, list.length - 1)]; list.used = (list.used || 0) + 1;
+  return e;
+}
+function x621Keep(e) { const R = X621.run; if (R && X621.on) { (R.map[e.k] || (R.map[e.k] = [])).push(e); R.hits++; } }
+function x621WithState(seed, imb, auto, fn) {
+  const s0 = currentSeed, i0 = V45.imb, a0 = (typeof X50 !== 'undefined') ? X50.active : null, on0 = X621.on;
+  currentSeed = seed; V45.imb = imb; if (typeof X50 !== 'undefined') X50.active = auto; X621.depth++; X621.on = false;
+  try { return fn(); } finally { currentSeed = s0; V45.imb = i0; if (typeof X50 !== 'undefined') X50.active = a0; X621.depth--; X621.on = on0; }
+}
+(function () {
+  const snap = () => ({ seed: currentSeed, imb: V45.imb, auto: (typeof X50 !== 'undefined') ? X50.active : null });
+  /* 1. fitModel (direct fits) */
+  const oF = fitModel;
+  fitModel = function (modelType, X, y, params, isC, randFunc) {
+    if (X621.depth > 0 || randFunc !== seededRandom) return oF.apply(this, arguments);
+    const key = x621Key('f', modelType, X, y, params, isC), st = snap(), self = this, args = arguments;
+    const hit = x621Lookup(key);
+    if (hit) { currentSeed = hit.sa; x621Keep(hit); return x621Stub(hit, () => x621WithState(st.seed, st.imb, st.auto, () => oF.apply(self, args))); }
+    X621.depth++;
+    let m; try { m = oF.apply(this, arguments); } finally { X621.depth--; }
+    if (X621.run && X621.on) X621.run.real++;
+    return key ? x621Record(m, key, st.seed) : m;
+  };
+  /* 2. the fits of the task runner */
+  if (typeof q50FitTopG === 'function') {
+    const oG = q50FitTopG;
+    q50FitTopG = function* (modelType, X, y, params, isC, randFunc) {
+      if (X621.depth > 0 || randFunc !== seededRandom) return yield* oG.apply(this, arguments);
+      const key = x621Key('f', modelType, X, y, params, isC), st = snap(), self = this, args = arguments;
+      const hit = x621Lookup(key);
+      if (hit) { currentSeed = hit.sa; x621Keep(hit); return x621Stub(hit, () => x621WithState(st.seed, st.imb, st.auto, () => q50Drain(oG.apply(self, args)))); }
+      X621.depth++;
+      let m; try { m = yield* oG.apply(this, arguments); } finally { X621.depth--; }
+      if (X621.run && X621.on) X621.run.real++;
+      return key ? x621Record(m, key, st.seed) : m;
+    };
+  }
+  /* the folds of the tuning are not stored: a session keeps their scores and predictions already */
+  if (typeof q50PredictG === 'function') {
+    const oP = q50PredictG;
+    q50PredictG = function* () { X621.skip++; try { return yield* oP.apply(this, arguments); } finally { X621.skip--; } };
+  }
+  /* 3. fits with 3 or more classes */
+  if (typeof x48Fit === 'function') {
+    const oM = x48Fit;
+    x48Fit = function (modelType, X, y, k, params, randFunc, imb) {
+      if (X621.depth > 0 || randFunc !== seededRandom) return oM.apply(this, arguments);
+      const key = x621Key('c', modelType, X, y, params, true, k + ':' + imb), st = snap(), self = this, args = arguments;
+      const hit = x621Lookup(key);
+      if (hit) { currentSeed = hit.sa; x621Keep(hit); return x621Stub(hit, () => x621WithState(st.seed, st.imb, st.auto, () => oM.apply(self, args))); }
+      X621.depth++;
+      let m; try { m = oM.apply(this, arguments); } finally { X621.depth--; }
+      if (X621.run && X621.on) X621.run.real++;
+      return key ? x621Record(m, key, st.seed) : m;
+    };
+  }
+  /* a run starts: a new store; it ends: the store is the one a session saves */
+  const begin = () => {
+    try {
+      if (typeof x62On === 'function' && x62On()) return;
+      X621.depth = 0; X621.skip = 0;   // a fit that was stopped half-way leaves nothing behind
+      const R = { map: {}, order: [], n: 0, real: 0, hits: 0, over: false, ended: false, seq: V41.runSeq, t0: Date.now() };
+      if (X621.memo) Object.keys(X621.memo).forEach(k => { X621.memo[k].used = 0; });
+      X621.run = R; X621.last = R; X621.on = true;   // the store stays open after the run: what a model answers later (within the size limit) is kept too
+      clearInterval(X621.timer);
+      let saw = false;
+      X621.timer = setInterval(() => {
+        if (X621.run !== R) { clearInterval(X621.timer); return; }
+        if (V41.job) { saw = true; return; }
+        if (saw || Date.now() - R.t0 > 5000) { clearInterval(X621.timer); R.ended = true; }
+      }, 300);
+    } catch (e) { console.error('x621 begin', e); }
+  };
+  ['runPipeline', 'runTrainAll'].forEach(name => {
+    const o = window[name]; if (typeof o !== 'function') return;
+    window[name] = function () { begin(); return o.apply(this, arguments); };
+  });
+  /* the session file */
+  const oS = v41SessionState, oR = v41RestoreSession;
+  v41SessionState = function () {
+    const s = oS.apply(this, arguments);
+    try {
+      const L = X621.last;
+      if (L && Object.keys(L.map).length) {
+        if (X621.lastPackedOf !== L || X621.lastPackedN !== L.n) {
+          const out = {}; Object.keys(L.map).forEach(k => { out[k] = L.map[k].map(e => ({ k: e.k, sa: e.sa, p: e.p, lazy: e.lazy, fn: e.fn, c: e.c })); });
+          X621.lastPacked = { v: 1, fits: out }; X621.lastPackedOf = L; X621.lastPackedN = L.n;
+        }
+        s.x621fits = X621.lastPacked;
+      }
+    } catch (e) { console.error('x621 save', e); }
+    return s;
+  };
+  v41RestoreSession = function (s) {
+    X621.memo = null; X621.last = null; X621.run = null; X621.on = false; X621.lazyFits = 0;
+    try { if (s && s.x621fits && s.x621fits.v === 1 && s.x621fits.fits) X621.memo = s.x621fits.fits; } catch (e) { console.error('x621 load', e); }
+    return oR.apply(this, arguments);
+  };
+  /* messages of a session that opened from the store */
+  if (typeof x47RerunMsg === 'function') {
+    const oMsg = x47RerunMsg;
+    x47RerunMsg = function (stage, mode, algo) {
+      try {
+        const what = mode === 'compare' ? 'Train All Models & Compare' : 'training (' + algo + ')';
+        if (stage === 'start' && X621.memo && (X47.replay || (typeof X48 !== 'undefined' && X48.replay))) return `Session opened. Bringing back the results of the last ${what} as they were saved in the file (no training).`;
+        const R = X621.run;
+        if (stage !== 'start' && R && R.hits > 0 && R.real === 0 && !X47.replayFailed && !(typeof X48 !== 'undefined' && X48.replayFailed)) return 'Session opened: the results of its last run are back, as they were saved (no training).';
+      } catch (e) {}
+      return oMsg.apply(this, arguments);
+    };
+  }
+})();
+
 /* ---------- What's new in 6.2.1 ---------- */
 (function () {
   try {
     const items = [
       ['<b>Large data:</b> data with more than about 100,000 rows no longer stop with "Maximum call stack size exceeded" (in the import preview, the descriptive statistics, the target ticks and elsewhere).', null, 1],
       ['<b>Less memory:</b> the working copy of the data shares the rows of the loaded data, old copies are freed when a setting changes, and the preprocessed rows take about a third of the memory they took. A panel of 135,000 rows and 105 columns now trains, with Median imputation and an ANN with several outputs. The class scatter of the Data tab draws at most about 5,000 points on large data (every k-th row). No result changes.', null, 1],
-      ['<b>Sessions of an ANN with several outputs open with their results, without training:</b> the session file now keeps the fitted networks (their weights), the probabilities of the comparison models, and the bootstrap, permutation importance and SHAP results that were computed. Opening it shows everything as it was saved. Sessions saved by v6.2 open as before (the chosen setting is fitted again).', null, 1]
+      ['<b>Sessions open with their results, without training</b> (Train Selected Model, Train All, 3 or more classes, ANN with several outputs): the session file now keeps what every fitted model of the last run answered, so opening it shows the results as they were saved and fits nothing. A model is fitted again only when it is asked something new. For an ANN with several outputs the file keeps the networks themselves (their weights) and the bootstrap, permutation importance and SHAP results. Sessions saved by earlier versions open as before (the final models are fitted again).', null, 1]
     ];
     Q51_NEWS.unshift(['6.2.1', 'December 2026', items]);
   } catch (e) { console.error('v621 news', e); }
