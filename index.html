@@ -3659,6 +3659,44 @@ body.dark .x54-learn-ic.qs { background: #475569; }
   </div>
 
 <script>
+  /* v6.2.1 (A6): Math.max / Math.min over an array without spreading it into arguments.
+     Spreading passes every value on the call stack and fails above about 100,000 values
+     ("Maximum call stack size exceeded"). Same results as Math.max(...a) / Math.min(...a):
+     -Infinity / Infinity for an empty list, NaN if any value is NaN, values turned to numbers. */
+  function v621Max(a) { let m = -Infinity; if (a == null) return m; for (const v of a) { const n = +v; if (n !== n) return NaN; if (n > m || (n === 0 && m === 0 && 1 / m < 0)) m = n; } return m; }
+  function v621Min(a) { let m = Infinity; if (a == null) return m; for (const v of a) { const n = +v; if (n !== n) return NaN; if (n < m || (n === 0 && m === 0 && 1 / n < 0)) m = n; } return m; }
+  /* v6.2.1 (A7): the same copy as JSON.parse(JSON.stringify(rows)) for an array of flat rows, without building
+     one string as large as the data (hundreds of MB on large panels). Same rules as JSON: NaN, Infinity -> null,
+     -0 -> 0, undefined and functions left out, other objects copied through JSON. */
+  function v621JsonRows(data) {
+    const out = new Array(data.length);
+    for (let i = 0; i < data.length; i++) {
+      const r = data[i];
+      if (r === null || typeof r !== 'object' || Array.isArray(r)) { out[i] = JSON.parse(JSON.stringify(r === undefined ? null : r)); continue; }
+      const o = {};
+      for (const k of Object.keys(r)) {
+        const v = r[k], t = typeof v;
+        if (t === 'number') o[k] = Number.isFinite(v) ? (v === 0 ? 0 : v) : null;
+        else if (t === 'string' || t === 'boolean' || v === null) o[k] = v;
+        else if (t === 'undefined' || t === 'function' || t === 'symbol') continue;
+        else { const js = JSON.stringify(v); if (js !== undefined) o[k] = JSON.parse(js); }
+      }
+      out[i] = o;
+    }
+    return out;
+  }
+  /* v6.2.1 (A7): caches keep a weak reference to the data they were made for, so an old copy of the data
+     is freed as soon as the app moves to new data (before, each cache kept its old copy alive). */
+  function v621Ref(x) { return (x && typeof x === 'object' && typeof WeakRef === 'function') ? new WeakRef(x) : x; }
+  function v621Deref(r) { return (r && typeof WeakRef === 'function' && r instanceof WeakRef) ? r.deref() : r; }
+  /* v6.2.1 (A7): rows without the given keys, built as new rows. Deleting keys turns each row into the engine's
+     slow 'dictionary' form, about three times the memory. Key order is the order the rows had. */
+  function v621DropKeys(rows, drop) {
+    if (!drop || !drop.size) return rows;
+    return rows.map(r => { const o = {}; for (const k of Object.keys(r)) if (!drop.has(k)) o[k] = r[k]; return o; });
+  }
+</script>
+<script>
   window.addEventListener("load", function () {
     setTimeout(function () {
       const splash = document.getElementById("custom-splash-screen");
@@ -3985,13 +4023,13 @@ function safeStd(arr) {
 function safeMin(arr) {
   if (!arr || arr.length === 0) return 0;
   let valid = arr.map(Number).filter(v => !isNaN(v));
-  return valid.length > 0 ? Math.min(...valid) : 0;
+  return valid.length > 0 ? v621Min(valid) : 0;
 }
 
 function safeMax(arr) {
   if (!arr || arr.length === 0) return 1;
   let valid = arr.map(Number).filter(v => !isNaN(v));
-  return valid.length > 0 ? Math.max(...valid) : 1;
+  return valid.length > 0 ? v621Max(valid) : 1;
 }
 
 function safeMedian(arr) {
@@ -4422,7 +4460,7 @@ function whiteTest(resid, X) {
   const keep = [];
   for (let j = 0; j < Z[0].length; j++) {
     const col = Z.map(r => r[j]);
-    const mn = Math.min(...col), mx = Math.max(...col);
+    const mn = v621Min(col), mx = v621Max(col);
     if (mx - mn > 1e-12) keep.push(j);
   }
   const Zk = Z.map(r => keep.map(j => r[j]));
@@ -5893,8 +5931,9 @@ function checkIsClassification(targetValues) {
 
 function preprocessRawData(data, targetName) {
   if (!data || data.length === 0) return [];
-  let cleaned = JSON.parse(JSON.stringify(data));
+  let cleaned = v621JsonRows(data);   // v6.2.1: no data-sized JSON string
   const keys = Object.keys(cleaned[0]);
+  const v621Drop = new Set();   // v6.2.1: columns replaced by their dummies, removed once at the end
 
   const targetValsRaw = cleaned.map(r => r[targetName]);
   const uniqueTargetVals = Array.from(new Set(targetValsRaw));
@@ -5913,15 +5952,18 @@ function preprocessRawData(data, targetName) {
         } else {
           const uniqueCats = Array.from(new Set(colVals)).filter(v => v !== null && v !== undefined && v !== '');
           uniqueCats.forEach(cat => {
+            const nm = `${key}_${cat}`; if (v621Drop.has(nm)) { cleaned.forEach(r => delete r[nm]); v621Drop.delete(nm); }   // v6.2.1: as before when a dummy reuses a removed name
             cleaned.forEach(r => {
-              r[`${key}_${cat}`] = (r[key] === cat) ? 1 : 0;
+              r[nm] = (r[key] === cat) ? 1 : 0;
             });
           });
-          cleaned.forEach(r => delete r[key]);
+          v621Drop.add(key);
         }
       }
     }
   });
+
+  cleaned = v621DropKeys(cleaned, v621Drop);
 
   cleaned.forEach(r => {
     if (targetMap && r[targetName] in targetMap) {
@@ -6484,8 +6526,9 @@ function positiveClassNote() {
 
 function encodeCategoricalsAndTarget(data, targetName) {
   if (!data || data.length === 0) return [];
-  let cleaned = JSON.parse(JSON.stringify(data));
+  let cleaned = v621JsonRows(data);   // v6.2.1: no data-sized JSON string
   const keys = Object.keys(cleaned[0]);
+  const v621Drop = new Set();   // v6.2.1: columns replaced by their dummies, removed once at the end
 
   const targetValsRaw = cleaned.map(r => r[targetName]);
   const uniqueTargetVals = sortedUniqueLabels(targetValsRaw);
@@ -6509,13 +6552,16 @@ function encodeCategoricalsAndTarget(data, targetName) {
         } else {
           const uniqueCats = Array.from(new Set(colVals)).filter(v => v !== null && v !== undefined && v !== '');
           uniqueCats.forEach(cat => {
-            cleaned.forEach(r => { r[`${key}_${cat}`] = (r[key] === cat) ? 1 : 0; });
+            const nm = `${key}_${cat}`; if (v621Drop.has(nm)) { cleaned.forEach(r => delete r[nm]); v621Drop.delete(nm); }   // v6.2.1: as before when a dummy reuses a removed name
+            cleaned.forEach(r => { r[nm] = (r[key] === cat) ? 1 : 0; });
           });
-          cleaned.forEach(r => delete r[key]);
+          v621Drop.add(key);
         }
       }
     }
   });
+
+  cleaned = v621DropKeys(cleaned, v621Drop);
 
   cleaned.forEach(r => {
     if (targetMap && r[targetName] in targetMap) r[targetName] = targetMap[r[targetName]];
@@ -6649,8 +6695,7 @@ function computeSplitIndices(n, y, trainRatio, strategy, shouldStratify, randFun
       let classIndices = indices.filter(i => y[i] === c);
       fisherYatesShuffle(classIndices, randFunc);
       const trainCount = Math.floor(classIndices.length * trainRatio);
-      trainIdx.push(...classIndices.slice(0, trainCount));
-      valIdx.push(...classIndices.slice(trainCount));
+      for (let q = 0; q < classIndices.length; q++) (q < trainCount ? trainIdx : valIdx).push(classIndices[q]);   // v6.2.1: no spread (stack limit on large data)
     });
     // FIX C-1. The loop above appends one whole class after the other, so the
     // returned arrays were ordered BY CLASS: all of class 0, then all of class
@@ -7654,7 +7699,7 @@ function trainLogisticRegression(X, y, params) {
       if (Number.isFinite(lln) && lln >= ll - 1e-12) break;
       t /= 2;
     }
-    const change = Math.max(...step.map((v, a) => Math.abs(t * v) / Math.max(1, Math.abs(beta[a]))));
+    const change = v621Max(step.map((v, a) => Math.abs(t * v) / Math.max(1, Math.abs(beta[a]))));
     const dll = lln - ll;
     beta = bn; ll = lln;
     if (change < 1e-10 || (Math.abs(dll) < 1e-12 * Math.max(1, Math.abs(ll)) && iter > 2)) { converged = true; iter++; break; }
@@ -8070,7 +8115,7 @@ function renderPermCiChart() {
       ctx.restore();
     }
   };
-  const minX = Math.min(0, ...lo), maxX = Math.max(0, ...hi);
+  const minX = Math.min(0, v621Min(lo)), maxX = Math.max(0, v621Max(hi));
   const pad = (maxX - minX) * 0.06 || 1;
   v31Charts.permCi = new Chart(cv.getContext('2d'), {
     type: 'bar',
@@ -9485,7 +9530,7 @@ function withLightCharts(fn) {
    Either can be printed alone or the two combined into one document.
    =================================================================== */
 
-const APP_VERSION = '6.2';
+const APP_VERSION = '6.2.1';
 let currentReportHTML = '';
 let currentReportTitle = '';
 
@@ -11423,6 +11468,9 @@ function drawClassScatter() {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
     pts[c].push({ x, y, i });
   });
+  // v6.2.1 (A7): at most about 5,000 points for large data (every k-th row of each class), to keep memory and drawing light
+  const nAll = pts[0].length + pts[1].length, kStep = nAll > 5000 ? Math.ceil(nAll / 5000) : 1;
+  if (kStep > 1) { pts[0] = pts[0].filter((_, q) => q % kStep === 0); pts[1] = pts[1].filter((_, q) => q % kStep === 0); }
   const tLabel = hz.h > 0 ? horizonLabel(tgt, hz.h) : tgt;
   const xName = timeX ? (dc ? dc : 'Row') : xv;
   const dateAt = (i) => dc && rawData[i] ? String(rawData[i][dc]) : String(i + 1);
@@ -11442,7 +11490,7 @@ function drawClassScatter() {
       }
     }
   });
-  if (note) note.innerText = `${(pts[0].length + pts[1].length).toLocaleString()} rows, original units, coloured by the class of ${tLabel}${hz.h > 0 ? ' (the class h rows later)' : ''}. Rows with a missing value in either axis or in the target are left out.`;
+  if (note) note.innerText = `${kStep > 1 ? `Every ${kStep}th row shown (${(pts[0].length + pts[1].length).toLocaleString()} of ${nAll.toLocaleString()} rows)` : `${nAll.toLocaleString()} rows`}, original units, coloured by the class of ${tLabel}${hz.h > 0 ? ' (the class h rows later)' : ''}. Rows with a missing value in either axis or in the target are left out.`;
 }
 
 /* =====================================================================
@@ -11984,7 +12032,11 @@ function rebuildDerivedData(preferredTarget) {
   let maxLoss = 0;
   derivedSpecs.forEach(s => { if (TRANSFORMS[s.type]) maxLoss = Math.max(maxLoss, derivedSpecLoss(s)); });   // v4.4: chains add up
 
-  const rows = workingBaseRows().map(r => Object.assign({}, r));   // v4.2.1: without incomplete rows when Drop is on
+  // v4.2.1: without incomplete rows when Drop is on.
+  // v6.2.1 (A7): the rows of the loaded data are shared when no transformation adds columns (a full copy
+  // of every row doubled the memory on large data); they are copied only when transformations write into them.
+  const wb = workingBaseRows();
+  const rows = derivedSpecs.length ? wb.map(r => Object.assign({}, r)) : wb.slice();
   const failed = [];
   derivedSpecs.forEach(spec => {
     const res = computeDerivedValues(rows, spec, maxLoss);
@@ -12105,7 +12157,7 @@ function parseTimeColumn(col) {
   const nums = raw.map(Number);
   if (nums.every(Number.isFinite)) {
     // Excel serial dates sit in a narrow band and the column is usually named like a date
-    const mn = Math.min.apply(null, nums), mx = Math.max.apply(null, nums);
+    const mn = v621Min(nums), mx = v621Max(nums);
     if (looksLikeMetaName(col) && mn > 20000 && mx < 80000 && nums.every(v => Math.abs(v - Math.round(v)) < 1e-6)) {
       return { kind: 'excel', values: nums.map(v => (v - 25569) * 86400000) };
     }
@@ -17122,7 +17174,7 @@ EC.conditionNumber = function (X) {
   X.forEach(r => r.forEach((v, j) => nrm[j] += v * v));
   const Z = X.map(r => r.map((v, j) => nrm[j] > 0 ? v / Math.sqrt(nrm[j]) : 0));
   const e = EC.la.eigSym(EC.la.xtx(Z)).values;
-  const mn = Math.min(...e), mx = Math.max(...e);
+  const mn = v621Min(e), mx = v621Max(e);
   return mn > 0 ? Math.sqrt(mx / mn) : Infinity;
 };
 
@@ -17180,7 +17232,7 @@ EC.binary = function (y, X, names, opts) {
     const step = la.mv(Hi, g);
     let t = 1, bn, lln;
     for (let ls = 0; ls < 40; ls++) { bn = b.map((v, j) => v + t * step[j]); lln = loglik(bn); if (Number.isFinite(lln) && lln >= ll - 1e-12) break; t /= 2; }
-    const change = Math.max(...step.map((v, j) => Math.abs(t * v) / Math.max(1, Math.abs(b[j]))));
+    const change = v621Max(step.map((v, j) => Math.abs(t * v) / Math.max(1, Math.abs(b[j]))));
     b = bn; const dll = lln - ll; ll = lln;
     if (change < 1e-10 || (Math.abs(dll) < 1e-12 && iter > 3)) { converged = true; iter++; break; }
   }
@@ -17932,7 +17984,7 @@ EC.ardlDesign = function (y, Xs, xNames, p, q, trend, start) {
 
 EC.ardl = function (y, Xs, xNames, opts) {
   opts = Object.assign({ p: 1, q: xNames.map(() => 1), trend: 'c', cov: 'nonrobust', alpha: 0.05, yName: 'y' }, opts || {});
-  const start = opts.start != null ? opts.start : Math.max(opts.p, ...opts.q, 0);
+  const start = opts.start != null ? opts.start : Math.max(opts.p, v621Max(opts.q), 0);
   const d = EC.ardlDesign(y, Xs, xNames, opts.p, opts.q, opts.trend, start);
   const names = d.names.map(nm => nm.replace(/\.y$/, '.' + opts.yName));
   const res = EC.ols(d.y, d.X, names, { cov: opts.cov, hacLags: opts.hacLags, alpha: opts.alpha, hasConst: opts.trend !== 'n' });
@@ -17986,7 +18038,7 @@ EC.boundsTest = function (y, Xs, xNames, p, q, kase, cov) {
   const trend = kase === 1 ? 'n' : kase <= 3 ? 'c' : 'ct';
   const k = Xs.length, n = y.length;
   const qq = q.map(v => Math.max(1, v));
-  const start = Math.max(p, ...qq);
+  const start = Math.max(p, v621Max(qq));
   const dy = y.map((v, t) => t ? v - y[t - 1] : NaN), dX = Xs.map(x => x.map((v, t) => t ? v - x[t - 1] : NaN));
   const X = [], Y = [], names = [];
   if (trend !== 'n') names.push('const'); if (trend === 'ct') names.push('trend');
@@ -19267,14 +19319,14 @@ function estBenchmarkForecasts(b, valRaw, lastTrain) {
     const ytr = yAll.slice(a, lastTrain + 1); if (ytr.some(v => !Number.isFinite(v))) return { error: 'Missing values in the training sample of the ARIMA benchmark.' };
     if (useX) o.exog = Xall.slice(a, lastTrain + 1);
     const res = EC.arima(ytr, o); if (res.error) return res;
-    const lastVal = Math.max(...valRaw);
+    const lastVal = v621Max(valRaw);
     const yFull = yAll.slice(a, lastVal + 1); if (yFull.some(v => !Number.isFinite(v))) return { error: 'Missing values in the ARIMA series over the Test Set rows.' };
     const fitted = EC.arimaApply(res, yFull, useX ? Xall.slice(a, lastVal + 1) : null);
     return { pred: valRaw.map(ri => fitted[ri - a]) };
   }
   if (b.kind === 'ardl' || b.kind === 'ecm') {
     const Xs = feats.map(col);
-    const lastVal = Math.max(...valRaw);
+    const lastVal = v621Max(valRaw);
     const cut = arr => arr.slice(a, lastTrain + 1);
     if (b.kind === 'ardl') {
       const o = m.order; const trend = o.case === 1 ? 'n' : o.case <= 3 ? 'c' : 'ct';
@@ -19329,7 +19381,7 @@ function estRenderEconBenchmark() {
   if (st.targetName !== b.meta.y) { el.innerHTML = head + `<div class="est-warn">The benchmark was estimated for <b>${estEsc(b.meta.y)}</b> but this run's target is <b>${estEsc(st.targetName)}</b>. Estimate the benchmark for the same target.</div>`; return; }
   if (!st.rawRowIdx) { el.innerHTML = head + '<div class="est-muted">Retrain the model to evaluate the benchmark.</div>'; return; }
   const valRaw = st.valIdx.map(i => st.rawRowIdx[i]), trainRaw = st.trainIdx.map(i => st.rawRowIdx[i]);
-  const lastTrain = Math.max(...trainRaw);
+  const lastTrain = v621Max(trainRaw);
   let fc; try { fc = estBenchmarkForecasts(b, valRaw, lastTrain); } catch (e) { fc = { error: String(e && e.message || e) }; }
   if (fc.error) { el.innerHTML = head + `<div class="est-warn">${estEsc(fc.error)}</div>`; return; }
   const yv = st.y_val, pe = fc.pred, pm = st.rawValOutputs;
@@ -21152,7 +21204,7 @@ function v41RunHistoryTable(forReport) {
     cols.forEach(([k, , , dir]) => {
       if (!dir) return;
       const vals = rs.map(r => r.m[k]).filter(Number.isFinite);
-      if (vals.length > 1) best[k] = dir === 'min' ? Math.min(...vals) : Math.max(...vals);
+      if (vals.length > 1) best[k] = dir === 'min' ? v621Min(vals) : v621Max(vals);
     });
     if (groups[0].length && groups[1].length) html += `<h4 style="margin:10px 0 4px;">${isClass ? 'Classification runs' : 'Regression runs'}</h4>`;
     html += `<div class="${forReport ? '' : 'table-container'}" ${forReport ? '' : 'style="max-height:420px;"'}><table class="metrics-table v41-hist-table"><thead><tr><th>Run</th><th>Time</th><th>Algorithm</th><th>Target</th><th>Features</th><th>Split</th><th>Hyperparameters</th>`;
@@ -21999,8 +22051,8 @@ function w44MCS(L, idxSets) {
     const dB = LbarB.map(row => { const a = alive.reduce((s, i) => s + row[i], 0) / m; return alive.map(i => row[i] - a); });
     const varI = alive.map((_, j) => w44Mean(dB.map(r => (r[j] - dbar[j]) ** 2)));
     const tI = alive.map((_, j) => varI[j] > 0 ? dbar[j] / Math.sqrt(varI[j]) : 0);
-    const Tmax = Math.max(...tI);
-    const TB = dB.map(r => Math.max(...alive.map((_, j) => varI[j] > 0 ? (r[j] - dbar[j]) / Math.sqrt(varI[j]) : 0)));
+    const Tmax = v621Max(tI);
+    const TB = dB.map(r => v621Max(alive.map((_, j) => varI[j] > 0 ? (r[j] - dbar[j]) / Math.sqrt(varI[j]) : 0)));
     const p = TB.filter(v => v >= Tmax).length / TB.length;
     pmax = Math.max(pmax, p);
     const worst = alive[tI.indexOf(Tmax)];
@@ -22094,7 +22146,7 @@ function w44Candidates() {
   const runs = V41.runs || [];
   const comp = runs.filter(r => r.mode === 'compare' && r.pred && r.sig);
   if (!comp.length) return null;
-  const lastRun = Math.max(...comp.map(r => r.run));
+  const lastRun = v621Max(comp.map(r => r.run));
   const anchor = comp.filter(r => r.run === lastRun);
   const sig = anchor[0].sig, isClass = !!anchor[0].isClass;
   const compatible = [], incompatible = [];
@@ -22587,7 +22639,7 @@ function w44PlainMetrics() {
   const st = globalState;
   if (!st || !st.y_val) { box.style.display = 'none'; return; }
   const runs = (V41.runs || []);
-  const last = runs.length ? Math.max(...runs.map(r => r.run)) : null;
+  const last = runs.length ? v621Max(runs.map(r => r.run)) : null;
   const cur = runs.filter(r => r.run === last);
   const parts = [];
   if (!st.isClassification) {
@@ -24051,7 +24103,7 @@ v41RunHistoryTable = function (forReport) {
     cols.forEach(([k, , , dir]) => {
       if (!dir) return;
       const vals = rs.map(r => r.m[k]).filter(Number.isFinite);
-      if (vals.length > 1) best[k] = dir === 'min' ? Math.min(...vals) : Math.max(...vals);
+      if (vals.length > 1) best[k] = dir === 'min' ? v621Min(vals) : v621Max(vals);
     });
     if (groups[0].length && groups[1].length) html += `<h4 style="margin:10px 0 4px;">${isClass ? 'Classification runs' : 'Regression runs'}</h4>`;
     html += `<div class="${forReport ? '' : 'table-container'}" ${forReport ? '' : 'style="max-height:420px;"'}><table class="metrics-table v41-hist-table"><thead><tr><th>Run</th><th>Time</th><th>Algorithm</th><th>Target</th><th>Features</th><th>Split</th><th>Hyperparameters</th>`;
@@ -24144,7 +24196,7 @@ w44PlainMetrics = function () {
   const st = globalState;
   if (!st || !st.y_val) { box.style.display = 'none'; return; }
   const runs = (V41.runs || []);
-  const last = runs.length ? Math.max(...runs.map(r => r.run)) : null;
+  const last = runs.length ? v621Max(runs.map(r => r.run)) : null;
   const cur = runs.filter(r => r.run === last);
   const parts = [];
   const P = p => !Number.isFinite(p) ? 'not computable' : (p < 0.001 ? 'p < 0.001' : 'p = ' + p.toFixed(3));
@@ -24490,7 +24542,7 @@ function v45RocUpdate(t, fromDrag) {
     marks.data.push({ x: q.x, y: q.y, lbl: `${name} rule: threshold ${v.toFixed(2)} (FPR ${q.x.toFixed(3)}, TPR ${q.y.toFixed(3)})` });
   });
   ch.update('none');
-  if (V45.roc.cost) { const vl = V45.roc.cost.data.datasets.find(d => d._vline); const ys = V45.roc.cost.data.datasets[0].data.map(d => d.y).filter(Number.isFinite); vl.data = [{ x: t, y: 0 }, { x: t, y: ys.length ? Math.max(...ys) : 1 }]; V45.roc.cost.update('none'); }
+  if (V45.roc.cost) { const vl = V45.roc.cost.data.datasets.find(d => d._vline); const ys = V45.roc.cost.data.datasets[0].data.map(d => d.y).filter(Number.isFinite); vl.data = [{ x: t, y: 0 }, { x: t, y: ys.length ? v621Max(ys) : 1 }]; V45.roc.cost.update('none'); }
   const tv = document.getElementById('v45RocTval'); if (tv) tv.textContent = t.toFixed(2);
   const sl = document.getElementById('v45RocT'); if (sl && !fromDrag) sl.value = t.toFixed(2);
   const P = pt.tp + pt.fn, N = pt.fp + pt.tn, n = P + N;
@@ -24675,12 +24727,12 @@ function v45LeakFlags() {
     const r = pairCorr(x, y).r;
     if (Number.isFinite(r) && Math.abs(r) >= 0.98) { flags.push({ f, why: `correlation with the target ${r.toFixed(3)}: almost a linear function of it` }); return; }
     if (ux.size === 2 && uy.size > 2) {
-      const lo = Math.min(...ux); const xb = x.map(v => v === lo ? 0 : 1);
+      const lo = v621Min(ux); const xb = x.map(v => v === lo ? 0 : 1);
       const ag = v45StepAgreement(xb, y);
       if (ag >= 0.95) { flags.push({ f, why: `almost equals "${tgt} above (or below) a cut-off" (Cohen's kappa ${ag.toFixed(3)}, agreement beyond chance): it may be built from the target` }); return; }
     }
     if (uy.size === 2 && ux.size >= 2) {
-      const lo = Math.min(...uy); const yb = y.map(v => v === lo ? 0 : 1);
+      const lo = v621Min(uy); const yb = y.map(v => v === lo ? 0 : 1);
       const ag = v45StepAgreement(yb, x);
       if (ag >= 0.98) { flags.push({ f, why: `a single cut-off on it separates the two classes almost perfectly (Cohen's kappa ${ag.toFixed(3)})` }); return; }
     }
@@ -25211,7 +25263,7 @@ v41CsvTable = function (table) {
   const aoa = m.map((r, i) => r.map(c => (i === 0 ? c : v45CellValue(c).v)));
   const ws = XLSX.utils.aoa_to_sheet(aoa);
   m.forEach((r, i) => r.forEach((c, j) => { if (i === 0) return; const cv = v45CellValue(c); if (cv.z) { const a = XLSX.utils.encode_cell({ r: i, c: j }); if (ws[a]) ws[a].z = cv.z; } }));
-  ws['!cols'] = (m[0] || []).map((h, j) => ({ wch: Math.min(40, Math.max(8, ...m.map(r => String(r[j] || '').length))) }));
+  ws['!cols'] = (m[0] || []).map((h, j) => ({ wch: Math.min(40, Math.max(8, v621Max(m.map(r => String(r[j] || '').length)))) }));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, v41Slug(v41TableTitle(table)).slice(0, 31) || 'Table');
   XLSX.writeFile(wb, `4CastLab_${v41Slug(v41TableTitle(table))}_${v41FileStamp()}.xlsx`);
@@ -26557,10 +26609,10 @@ renderImportInspectionChart = function () {
   const xScatter = { type: 'linear', title: { display: true, text: xVar, color: '#64748b' }, grid: { color: '#e2e8f0' } };
   if (xTime) {
     const fin = xTime.filter(Number.isFinite);
-    const tt = fin.length ? v47TimeTicks(Math.min.apply(null, fin), Math.max.apply(null, fin)) : null;
+    const tt = fin.length ? v47TimeTicks(v621Min(fin), v621Max(fin)) : null;
     xScatter.ticks = { callback: v => v47FmtDate(v, tt ? tt.step : step), maxTicksLimit: 14 };
     if (tt && tt.ticks.length >= 2) xScatter.afterBuildTicks = ax => { ax.ticks = tt.ticks.filter(t => t >= ax.min && t <= ax.max).map(v => ({ value: v })); };
-    if (fin.length) { xScatter.min = Math.min.apply(null, fin); xScatter.max = Math.max.apply(null, fin); }
+    if (fin.length) { xScatter.min = v621Min(fin); xScatter.max = v621Max(fin); }
   }
   importInspectionChartInstance = new Chart(ctx, {
     type: plotType === 'scatter' ? 'scatter' : 'line',
@@ -26666,7 +26718,7 @@ function v47DateCoverage(rows, cols, sum) {
   let dupPairs = null;
   if (pUnit) { dupPairs = []; const sp = new Set(); ts.forEach((t, i) => { if (!Number.isFinite(t)) return; const k = t + '|' + rows[i][pUnit]; if (sp.has(k)) dupPairs.push(i); else sp.add(k); }); }
   const nDistinct = seen.size;
-  const first = rows[ts.indexOf(Math.min.apply(null, fin))][dc.c], last = rows[ts.indexOf(Math.max.apply(null, fin))][dc.c];
+  const first = rows[ts.indexOf(v621Min(fin))][dc.c], last = rows[ts.indexOf(v621Max(fin))][dc.c];
   const lab = i => v41Esc(String(rows[i][dc.c]));
   const items = [];
   items.push(`<b>${v41Esc(dc.c)}</b>: from <b>${v41Esc(String(first))}</b> to <b>${v41Esc(String(last))}</b>, ${fin.length.toLocaleString()} dates, ${v41Esc(fqName)}.`);
@@ -27254,7 +27306,7 @@ function v48SetViewUnit(u) {
 function v48FutureDate(o, h) {
   const col = V48.panel.dateCol;
   const per = v48PeriodOfRaw();
-  const K = Math.max.apply(null, per) + 1;
+  const K = v621Max(per) + 1;
   const byP = new Array(K); rawData.forEach((r, i) => { if (byP[per[i]] === undefined) byP[per[i]] = String(r[col]); });
   const q = per[o] + h;
   if (q < K) return { text: byP[q].slice(0, 10), approx: false };
@@ -27837,12 +27889,12 @@ v45LeakFlags = function () {
     const r = pairCorr(x, y).r;
     if (Number.isFinite(r) && Math.abs(r) >= 0.98) { flags.push({ f, why: `correlation with the target ${tgtName} ${r.toFixed(3)}: almost a linear function of it` }); return; }
     if (ux.size === 2 && uy.size > 2) {
-      const lo = Math.min(...ux); const xb = x.map(v => v === lo ? 0 : 1);
+      const lo = v621Min(ux); const xb = x.map(v => v === lo ? 0 : 1);
       const ag = v45StepAgreement(xb, y);
       if (ag >= 0.95) { flags.push({ f, why: `almost equals "${tgtName} above (or below) a cut-off" (Cohen's kappa ${ag.toFixed(3)}, agreement beyond chance): it may be built from the target` }); return; }
     }
     if (uy.size === 2 && ux.size >= 2) {
-      const lo = Math.min(...uy); const yb = y.map(v => v === lo ? 0 : 1);
+      const lo = v621Min(uy); const yb = y.map(v => v === lo ? 0 : 1);
       const ag = v45StepAgreement(yb, x);
       if (ag >= 0.98) { flags.push({ f, why: `a single cut-off on it separates the two classes of ${tgtName} almost perfectly (Cohen's kappa ${ag.toFixed(3)})` }); return; }
     }
@@ -27861,7 +27913,7 @@ const V451_BOUNDED = { knn: 'KNN', dt: 'Decision Tree', rf: 'Random Forest', xgb
 function v451RangeShare(yTrain, yVal) {
   const tr = yTrain.filter(Number.isFinite), va = yVal.filter(Number.isFinite);
   if (tr.length < 5 || va.length < 3) return null;
-  const lo = Math.min(...tr), hi = Math.max(...tr);
+  const lo = v621Min(tr), hi = v621Max(tr);
   const above = va.filter(v => v > hi).length, below = va.filter(v => v < lo).length;
   return { lo, hi, above, below, n: va.length, share: (above + below) / va.length };
 }
@@ -27882,7 +27934,7 @@ function v451ExtrapText(rs, algoNames) {
       if (!rs || rs.share < 0.5) return r;
       let names = [];
       if (st.showingEnsemble) {
-        const runs = (V41.runs || []); const last = runs.length ? Math.max(...runs.map(x => x.run)) : null;
+        const runs = (V41.runs || []); const last = runs.length ? v621Max(runs.map(x => x.run)) : null;
         names = runs.filter(x => x.run === last).map(x => x.algo).filter(a => /KNN|Nearest|Tree|Forest|Boost|XGB/i.test(a || ''));
       } else if (V451_BOUNDED[st.modelType]) names = [v41AlgoLabel(st.modelType, false) || V451_BOUNDED[st.modelType]];
       if (!names.length) return r;
@@ -28892,7 +28944,7 @@ function v451PredictorRange(trainRows, valRows, feats) {
   feats.forEach(f => {
     const tr = trainRows.map(r => Number(r[f])).filter(Number.isFinite), va = valRows.map(r => Number(r[f])).filter(Number.isFinite);
     if (tr.length < 5 || va.length < 3 || new Set(tr).size <= 2) return;
-    const lo = Math.min(...tr), hi = Math.max(...tr);
+    const lo = v621Min(tr), hi = v621Max(tr);
     const share = va.filter(v => v > hi || v < lo).length / va.length;
     if (share >= 0.5) out.push({ f, share });
   });
@@ -28908,7 +28960,7 @@ function v451NameList(a) { return a.length <= 1 ? (a[0] || '') : a.slice(0, -1).
       if (!box || !st || !st.v45raw || !st.y_val) return r;
       let names = [];
       if (st.showingEnsemble) {
-        const runs = (V41.runs || []); const last = runs.length ? Math.max(...runs.map(x => x.run)) : null;
+        const runs = (V41.runs || []); const last = runs.length ? v621Max(runs.map(x => x.run)) : null;
         names = runs.filter(x => x.run === last).map(x => x.algo).filter(a => /KNN|Nearest|Tree|Forest|Boost/i.test(a || ''));
       } else if (V451_BOUNDED[st.modelType]) names = [v41AlgoLabel(st.modelType, st.isClassification) || V451_BOUNDED[st.modelType]];
       if (!names.length) return r;
@@ -29522,7 +29574,7 @@ function v452YearColumn(name, present) {
 /* the date column when every date is 31 December (annual data), else null */
 function v452AnnualCol() {
   if (typeof rawData === 'undefined' || !rawData || !rawData.length) return null;
-  if (V452.annualKey === rawData && V452.annualLen === rawData.length) return V452.annual;
+  if (v621Deref(V452.annualKey) === rawData && V452.annualLen === rawData.length) return V452.annual;
   let col = null;
   try { col = v451DateCol(); } catch (e) {}
   if (!col) { try { col = Object.keys(rawData[0]).find(c => columnIsDate(rawData, c)) || null; } catch (e) {} }
@@ -29532,7 +29584,7 @@ function v452AnnualCol() {
     ok = rawData.every(r => { const v = r[col]; if (v === null || v === undefined || v === '') return true; n++; return typeof v === 'string' && /^\d{4}-12-31$/.test(v); });
     if (ok) ok = n > 0 && new Set(rawData.map(r => String(r[col]).slice(0, 4))).size > 1;
   }
-  V452.annualKey = rawData; V452.annualLen = rawData.length; V452.annual = ok ? col : null;
+  V452.annualKey = v621Ref(rawData); V452.annualLen = rawData.length; V452.annual = ok ? col : null;
   return V452.annual;
 }
 const V452_YEAR_RE = /\b(\d{4})-12-31\b/g;
@@ -30014,7 +30066,7 @@ function v452CommonCols() {
   try {
     if (!v48PanelActive()) return new Set();
     const P = V48.panel, dc = P.dateCol, unit = P.unit;
-    if (V452.commonCache.key === rawData && V452.commonCache.len === rawData.length && V452.commonCache.unit === unit) return V452.commonCache.set;
+    if (v621Deref(V452.commonCache.key) === rawData && V452.commonCache.len === rawData.length && V452.commonCache.unit === unit) return V452.commonCache.set;
     const set = new Set();
     Object.keys(rawData[0]).forEach(c => {
       if (c === dc || c === unit) return;
@@ -30027,7 +30079,7 @@ function v452CommonCols() {
       }
       if (ok && numeric && byDate.size < rawData.length && new Set(Array.from(byDate.values()).map(String)).size > 1) set.add(c);
     });
-    V452.commonCache = { key: rawData, len: rawData.length, unit, set };
+    V452.commonCache = { key: v621Ref(rawData), len: rawData.length, unit, set };
     return set;
   } catch (e) { return new Set(); }
 }
@@ -30130,7 +30182,7 @@ function v452RenderRank() {
   if (groups.length) notes.push(`<b>Categorical variables</b> (${groups.map(g => v452Esc(g.of)).join(', ')}) are one row each: η is the correlation ratio of the target on all the categories (η² = share of the variance they explain). Click a row to see each category's mean and the r of its single dummy, which is always small when the category is a small share of the rows.`);
   const com = items.filter(x => x.common);
   if (com.length) {
-    const nd = Math.max.apply(null, com.map(x => x.dates || 0));
+    const nd = v621Max(com.map(x => x.dates || 0));
     notes.push(`<b>Common variables</b>: ${com.map(x => v452Esc(x.f)).join(', ')} take the same value for every ${v452Esc(V48.panel.unit)} at a given date. Their correlations rest on ${nd} dates, not ${(com[0].n || 0).toLocaleString()} rows, so they are less reliable than they look.`);
   }
   h += `<div style="font-size:11px; color:var(--muted); margin-top:6px; line-height:1.55;">${notes.join('<br>')}</div>`;
@@ -31419,7 +31471,7 @@ function v46RenderEnsembleTable() {
   const best = {};
   cols.forEach(([k, , , dir]) => {
     const v = ensembleResultsData.map(r => r.cvm && r.cvm.m[k] ? r.cvm.m[k].mean : NaN).filter(Number.isFinite);
-    best[k] = v.length ? (dir === 'min' ? Math.min(...v) : Math.max(...v)) : NaN;
+    best[k] = v.length ? (dir === 'min' ? v621Min(v) : v621Max(v)) : NaN;
   });
   const selMark = k => k === key ? '<br><span class="x49-selmetric">selection metric</span>' : '';
   const nCvFolds = (ensembleResultsData.find(r => r.cvm) || {}).cvm;
@@ -32110,7 +32162,7 @@ function v46RocUpdate(t, fromDrag) {
   const focus = v46RocFocus(models), c = v45Costs();
   ['cv', 'ins', 'test'].forEach(part => { if (part !== 'ins' || V46.roc.inOpen) v46RocUpdatePart(part, focus, t, c); });
   const cost = V46.roc.charts.cost;
-  if (cost) { const vl = cost.data.datasets.find(d => d._vline); const ys = cost.data.datasets.filter(d => !d._vline).reduce((a, d) => a.concat(d.data.map(p => p.y)), []).filter(Number.isFinite); vl.data = [{ x: t, y: 0 }, { x: t, y: ys.length ? Math.max(...ys) : 1 }]; cost.update('none'); }
+  if (cost) { const vl = cost.data.datasets.find(d => d._vline); const ys = cost.data.datasets.filter(d => !d._vline).reduce((a, d) => a.concat(d.data.map(p => p.y)), []).filter(Number.isFinite); vl.data = [{ x: t, y: 0 }, { x: t, y: ys.length ? v621Max(ys) : 1 }]; cost.update('none'); }
   const tv = document.getElementById('v45RocTval'); if (tv) tv.textContent = t.toFixed(2);
   const sl = document.getElementById('v45RocT'); if (sl && !fromDrag) sl.value = t.toFixed(2);
   const note = document.getElementById('v45RocNote');
@@ -32575,7 +32627,7 @@ v46RocUpdate = function (t, fromDrag) {
   const focus = v46RocFocus(models), c = v45Costs();
   ['cv', 'ins', 'test'].forEach(part => { if (part !== 'ins' || V46.roc.inOpen) v46RocUpdatePart(part, focus, t, c); });
   const cost = V46.roc.charts.cost;
-  if (cost) { const vl = cost.data.datasets.find(d => d._vline); const ys = cost.data.datasets.filter(d => !d._vline).reduce((a, d) => a.concat(d.data.map(p => p.y)), []).filter(Number.isFinite); vl.data = [{ x: t, y: 0 }, { x: t, y: ys.length ? Math.max(...ys) : 1 }]; cost.update('none'); }
+  if (cost) { const vl = cost.data.datasets.find(d => d._vline); const ys = cost.data.datasets.filter(d => !d._vline).reduce((a, d) => a.concat(d.data.map(p => p.y)), []).filter(Number.isFinite); vl.data = [{ x: t, y: 0 }, { x: t, y: ys.length ? v621Max(ys) : 1 }]; cost.update('none'); }
   const tv = document.getElementById('v45RocTval'); if (tv) tv.textContent = t.toFixed(2);
   const sl = document.getElementById('v45RocT'); if (sl && !fromDrag) sl.value = t.toFixed(2);
   const note = document.getElementById('v45RocNote');
@@ -33970,9 +34022,9 @@ function x47IsC() {
   try {
     const tgt0 = (document.getElementById('targetSelect') || {}).value, tt0 = (document.getElementById('taskTypeSelect') || {}).value;
     const M = X47.isCMemo;
-    if (M.data === rawData && M.n === (rawData ? rawData.length : 0) && M.tgt === tgt0 && M.tt === tt0 && M.gs === globalState) return M.v;
+    if (v621Deref(M.data) === rawData && M.n === (rawData ? rawData.length : 0) && M.tgt === tgt0 && M.tt === tt0 && M.gs === globalState) return M.v;
     const v = x47IsCCompute();
-    X47.isCMemo = { data: rawData, n: rawData ? rawData.length : 0, tgt: tgt0, tt: tt0, gs: globalState, v };
+    X47.isCMemo = { data: v621Ref(rawData), n: rawData ? rawData.length : 0, tgt: tgt0, tt: tt0, gs: globalState, v };
     return v;
   } catch (e) { return x47IsCCompute(); }
 }
@@ -36107,7 +36159,7 @@ function* q50OOFG(ctx) {
 function x47ProbeThen(algorithms, hpMode, k, X, y, isC, scalingType, pr, nested, next) {
   const grids = algorithms.map(al => getGridSpace(al.id, hpMode, al.kernel));
   X47.probe = null;
-  if (X47.replay || !X || X.length < 20 || Math.max.apply(null, grids.map(g => g.length)) < 6) { next(); return; }
+  if (X47.replay || !X || X.length < 20 || v621Max(grids.map(g => g.length)) < 6) { next(); return; }
   const probe = {};
   const n = X.length, m = Math.max(10, Math.floor(n * (k - 1) / k));
   const Xtr = X.slice(0, m), ytr = y.slice(0, m), Xva = X.slice(m, Math.min(n, m + 20));
@@ -36606,15 +36658,15 @@ function x48Balance(X, y, k, method) {
     for (let i = 0; i < n; i++) w[i] = n / (present.length * byC[y[i]].length);
     return { X, y, w };
   }
-  const rnd = v45Rng(20261001 ^ (n * 7919 + Math.min(...present.map(a => a.length))));
+  const rnd = v45Rng(20261001 ^ (n * 7919 + v621Min(present.map(a => a.length))));
   if (method === 'under') {
-    const mn = Math.min(...present.map(a => a.length));
+    const mn = v621Min(present.map(a => a.length));
     const keep = [];
     byC.forEach(a => { if (a.length) fisherYatesShuffle(a.slice(), rnd).slice(0, mn).forEach(i => keep.push(i)); });
     keep.sort((a, b) => a - b);
     return { X: keep.map(i => X[i]), y: keep.map(i => y[i]), w: null };
   }
-  const mx = Math.max(...present.map(a => a.length));
+  const mx = v621Max(present.map(a => a.length));
   const addX = [], addY = [];
   const P = X[0].length;
   byC.forEach((ci, c) => {
@@ -37988,7 +38040,7 @@ function x48RoContext() {
   // origins: the dates of the Test Set rows
   const vRaw = (st.valIdx || []).map(i => st.rawRowIdx ? st.rawRowIdx[i] : i).filter(i => Number.isFinite(i));
   const tsPeriods = Array.from(new Set(vRaw.map(i => P[i]))).sort((a, b) => a - b);
-  const pMin = Math.min(...P), pMax = Math.max(...P);
+  const pMin = v621Min(P), pMax = v621Max(P);
   const origins = tsPeriods.filter(T => T < pMax);
   if (!origins.length) return { ok: false, why: 'No Test Set date has a later date to forecast.' };
   const freq = cal ? cal.freq : null;
@@ -38287,7 +38339,7 @@ function x48RoShow() {
   if (R.models.length > 1) {
     const met = R.isC ? 'Log loss' : 'RMSE';
     h += `<h4>${met} by horizon, every model</h4><div class="table-container"><table class="metrics-table"><thead><tr><th>Model</th>${Array.from({ length: R.H }, (_, i) => `<th>h = ${i + 1}</th>`).join('')}</tr></thead><tbody>`;
-    const best = Array.from({ length: R.H }, (_, i) => Math.min(...R.models.map(M => M.rows[i] && M.rows[i].n ? (R.isC ? M.rows[i].ll : M.rows[i].rmse) : Infinity)));
+    const best = Array.from({ length: R.H }, (_, i) => v621Min(R.models.map(M => M.rows[i] && M.rows[i].n ? (R.isC ? M.rows[i].ll : M.rows[i].rmse) : Infinity)));
     R.models.forEach(M => { h += `<tr class="${M.focus ? 'x48-selrow' : ''}"><td style="text-align:left;">${x48E(M.label)}${M.focus ? ' <span class="x47-algo-sub">used in the other tabs</span>' : ''}</td>` + M.rows.map((r, i) => { const v = r.n ? (R.isC ? r.ll : r.rmse) : NaN; return `<td>${Number.isFinite(v) ? (v === best[i] ? '<b>' + f4(v) + '</b>' : f4(v)) : 'N/A'}</td>`; }).join('') + `</tr>`; });
     const M0 = R.models[0];
     const brow = (lab, key) => `<tr class="x48-benchrow"><td style="text-align:left;"><i>${lab}</i> (benchmark)</td>` + M0.rows.map(r => `<td>${r.n ? f4(r[key]) : 'N/A'}</td>`).join('') + `</tr>`;
@@ -38872,7 +38924,7 @@ function x49CvData() {
     try { const b = buildNaiveBenchmark(st); rw = !!(b && b.isRW); } catch (e) {}
     f0.forEach(f => {
       const scored = new Set(f.idx);
-      const lo = Math.min(...f.idx);
+      const lo = v621Min(f.idx);
       const fit = [];
       for (let i = 0; i < ytr.length; i++) { if (scored.has(i)) continue; if (ts && i > lo) continue; fit.push(ytr[i]); }
       const mu = fit.length ? fit.reduce((a, b) => a + b, 0) / fit.length : safeMean(ytr);
@@ -38924,7 +38976,7 @@ function x49ResultHTML(R, where) {
   let h = '';
   if (R.spa) {
     const S = R.spa, nb = D.models.length;
-    const best = S.dbar.indexOf(Math.max(...S.dbar));
+    const best = S.dbar.indexOf(v621Max(S.dbar));
     const vRC = S.rc.p < 0.05 ? `<span class="x49-v-better">a model beats the benchmark</span>` : `<span class="x49-v-tied">no model beats the benchmark</span>`;
     const vSPA = S.spa.p < 0.05 ? `<span class="x49-v-better">a model beats the benchmark</span>` : `<span class="x49-v-tied">no model beats the benchmark</span>`;
     h += `<div class="x49-test"><div class="x49-test-title"><span class="x49-tag">TEST</span><b>Reality Check and SPA test</b>: does any of the ${nb} models beat the benchmark (${v41Esc(where === 'cv' ? D.benchLabel : (D.bench ? D.bench.label : 'benchmark'))}) after allowing for all the models compared?</div>
@@ -41155,7 +41207,7 @@ function x491OfRender() {
   let h = `<div class="x491-of-verdict v${ov}"><span class="x491-of-badge x491-lv${ov}">${X491_LV[ov]}</span><div><b>${v41Esc(m.label)}</b>, ${v41Esc(E.label)}. ${ovText}${pending}<span class="x47-explain" style="display:inline;">${strongIn}</span></div></div>`;
   const rows = [
     [1, 'Gap: Training vs CV', `Training ${E.fmt(m.train)} · CV ${E.fmt(m.cvMean)}<br>${vs[1].txt || ''}`, 'The score on the rows the model learned from (in-sample) against the average score on the validation folds, which the model did not see. A large gap means the model memorised the training rows.'],
-    [2, 'Fold spread', Number.isFinite(m.cvSd) ? `${E.fmt(Math.min(...m.cvVals))} to ${E.fmt(Math.max(...m.cvVals))} over ${m.nFolds} folds<br>${vs[2].txt || ''}` : 'N/A', 'How much the score varies from one validation fold to the next. A wide spread means the result depends on which rows the model happens to see.'],
+    [2, 'Fold spread', Number.isFinite(m.cvSd) ? `${E.fmt(v621Min(m.cvVals))} to ${E.fmt(v621Max(m.cvVals))} over ${m.nFolds} folds<br>${vs[2].txt || ''}` : 'N/A', 'How much the score varies from one validation fold to the next. A wide spread means the result depends on which rows the model happens to see.'],
     [3, 'CV vs Nested CV', Number.isFinite(m.nested) ? `CV ${E.fmt(m.cvMean)} · Nested CV ${E.fmt(m.nested)}<br>${vs[3].txt}` : (E.isMC ? 'Not available for multi-class runs' : 'Not run: tick <b>Nested cross-validation</b> in group 5 (Expert view)'), 'Searching many hyperparameter settings can overfit the validation folds themselves. Nested CV repeats the whole search inside each fold; if it scores clearly worse than the plain CV, the tuning was optimistic.'],
     [4, 'Test Set vs CV', `Test Set ${E.fmt(m.test)} · CV ${E.fmt(m.cvMean)}${Number.isFinite(m.cvSe) ? ` (SE ${E.fmt(m.cvSe)})` : ''}<br>${vs[4].txt || ''}`, 'The model chosen by CV is scored once on the Test Set. A Test Set score much worse than the CV score (in standard errors of the CV mean) means the choice was lucky on the folds: the winner\'s curse.'],
     [5, 'Benchmark (Test Set)', m.bench ? `${v41Esc(m.bench.metric)}: model ${m.bench.fmt(m.bench.vM)} · ${v41Esc(m.bench.label)} ${m.bench.fmt(m.bench.vB)}<br>${vs[5].txt || ''} (${v41Esc(m.bench.test)})` : 'N/A', 'A model that has learned noise does not beat a simple rule on new data. Better with p < 0.05: no sign; better but not significant: mild; worse: strong.'],
@@ -41247,13 +41299,13 @@ function x491OfRun67() {
     vc.vals.forEach((v, i) => cvTasks(Object.assign({}, base, { [vc.hp]: v }), null, 1, true, () => `Validation curve: ${vc.label} = ${v45FmtParam(vc.hp, v)} (${i + 1} of ${vc.vals.length})`,
       r => { R.tr[i] = r.tr; R.va[i] = r.va; R.trSd[i] = r.trSd; R.vaSd[i] = r.vaSd; }));
     tasks.push({ w: 0, run: () => {
-      const cxEnd = Math.max(...vc.vals.map(vc.cx));
+      const cxEnd = v621Max(vc.vals.map(vc.cx));
       R.chosenIdx = vc.vals.findIndex(v => v === chosen);
       const hpName = vc.label.split(' (')[0];
       R.chosenTxt = (m.id === 'logit' && !tuned) ? 'no penalty (λ = 0)' : `${hpName} = ${v45FmtParam(vc.hp, chosen)}${tuned ? '' : ' (default)'}`;
       R.atEnd = (m.id === 'logit' && !tuned) ? false : vc.cx(chosen) >= cxEnd;
       const sc = R.va.map(v => Number.isFinite(v) ? (E.loss ? -v : v) : -Infinity);
-      const bi = sc.indexOf(Math.max(...sc));
+      const bi = sc.indexOf(v621Max(sc));
       R.bestTxt = bi >= 0 ? `${hpName} = ${v45FmtParam(vc.hp, vc.vals[bi])}` : 'N/A';
       R.dirTxt = `more flexible towards ${vc.cx(vc.vals[0]) > vc.cx(vc.vals[vc.vals.length - 1]) ? 'the left' : 'the right'}`;
       if (m.id === 'logit' && !tuned) R.note = 'unpenalised (λ = 0) in this run';
@@ -41273,7 +41325,7 @@ function x491OfRun67() {
   tasks.push({ w: 0, run: () => {
     const s = P.scores.filter(Number.isFinite);
     const better = v => E.loss ? v <= P.real : v >= P.real;
-    P.B = s.length; P.mean = x491Mean(s); P.min = Math.min(...s); P.max = Math.max(...s);
+    P.B = s.length; P.mean = x491Mean(s); P.min = v621Min(s); P.max = v621Max(s);
     P.p = (1 + s.filter(better).length) / (1 + s.length);
     P.leak = E.isC && !E.isMC && E.key === 'auc' && P.mean > 0.6;
     if (E.isMC && E.key === 'auc') P.leak = P.mean > 0.6;
@@ -42033,7 +42085,7 @@ function x50ApplySettings(cfg, info, kind) {
     try {
       const vals = rawData.map(r => r[cfg.target]).filter(v => v !== null && v !== undefined && v !== '');
       const cnt = {}; vals.forEach(v => { cnt[v] = (cnt[v] || 0) + 1; });
-      minShare = Math.min(...Object.values(cnt)) / vals.length;
+      minShare = v621Min(Object.values(cnt)) / vals.length;
       X50.minShare = minShare; X50.minClass = Object.keys(cnt).reduce((a, b) => cnt[a] <= cnt[b] ? a : b);
     } catch (e) {}
     x50Set('imbHandling', minShare < 0.20 ? 'weights' : 'none');
@@ -42431,7 +42483,7 @@ function x50EffectKind(S, kind, g, E) {
     if (b[up] - a[up] < 0.02) return { t: 'flat' };
     return { t: 'mc', cls: String(S.labels[up]), low: a[dn] - b[dn] >= 0.02 && dn !== up ? String(S.labels[dn]) : null };
   }
-  const ys = pts.map(p => p.y), lo = Math.min(...ys), hi = Math.max(...ys);
+  const ys = pts.map(p => p.y), lo = v621Min(ys), hi = v621Max(ys);
   let spread = 1;
   if (kind === 'reg') { const mu = x50Mean(S.ytr); spread = Math.sqrt(x50Mean(S.ytr.map(v => (v - mu) * (v - mu)))) || 1; }
   if (!(hi - lo >= (kind === 'reg' ? 0.02 * spread : 0.01))) return { t: 'flat' };
@@ -42487,14 +42539,14 @@ function x50Importance(S, kind) {
 /* the "Effect" cell of the predictors table */
 function x50EffNum(v) { return typeof v === 'number' ? x50Fmt(v) : x50Esc(v); }
 function x50Spark(pts, cat) {
-  const W = 96, H = 26, ys = pts.map(p => p[1]), lo = Math.min(...ys), hi = Math.max(...ys), sp = hi - lo || 1;
+  const W = 96, H = 26, ys = pts.map(p => p[1]), lo = v621Min(ys), hi = v621Max(ys), sp = hi - lo || 1;
   const tip = pts.map(p => `${typeof p[0] === 'number' ? x50Fmt(p[0]) : p[0]}: ${x50Fmt(p[1])}`).join('\n');
   let g = '';
   if (cat) {
     const bw = Math.max(3, Math.min(14, Math.floor((W - 2) / pts.length) - 2));
     pts.forEach((p, i) => { const hh = 3 + (H - 5) * (p[1] - lo) / sp; g += `<rect x="${(1 + i * (bw + 2)).toFixed(1)}" y="${(H - 1 - hh).toFixed(1)}" width="${bw}" height="${hh.toFixed(1)}" rx="1.5" style="fill:var(--accent, #0369A1);opacity:${p[1] === hi ? 1 : 0.4}"/>`; });
   } else {
-    const xs = pts.map(p => p[0]), xl = Math.min(...xs), xh = Math.max(...xs), xr = xh - xl || 1;
+    const xs = pts.map(p => p[0]), xl = v621Min(xs), xh = v621Max(xs), xr = xh - xl || 1;
     const P = pts.map(p => [2 + (W - 4) * (p[0] - xl) / xr, H - 3 - (H - 6) * (p[1] - lo) / sp]);
     g = `<polyline points="${P.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' ')}" fill="none" style="stroke:var(--accent, #0369A1)" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>`;
     const iH = ys.indexOf(hi); g += `<circle cx="${P[iH][0].toFixed(1)}" cy="${P[iH][1].toFixed(1)}" r="2.6" style="fill:var(--accent, #0369A1)"/>`;
@@ -42538,7 +42590,7 @@ function x50ScoreCI(S, kind, info) {
       const a = calculateROCAUC(yy, pp); if (Number.isFinite(a)) stats.push(a);
     }
   } else if (kind === 'mc') {
-    const ok = S.yva.map((y, i) => { const P = S.PVa[i]; return P.indexOf(Math.max(...P)) === y ? 1 : 0; });
+    const ok = S.yva.map((y, i) => { const P = S.PVa[i]; return P.indexOf(v621Max(P)) === y ? 1 : 0; });
     what = 'acc'; val = x50Mean(ok);
     for (let b = 0; b < B; b++) { let s = 0; for (let i = 0; i < n; i++) s += ok[Math.floor(rnd() * n)]; stats.push(s / n); }
   } else {
@@ -42606,7 +42658,7 @@ function x50NextForecasts(S, kind, info) {
   if (unitCol) {
     const last = {}; idx.forEach(i => { const u = String(rawData[i][unitCol]); if (last[u] === undefined || i > last[u]) last[u] = i; });
     idx = Object.keys(last).map(u => last[u]);
-  } else idx = [Math.max(...idx)];
+  } else idx = [v621Max(idx)];
   const q = !S.mc && kind === 'reg' && S.v45 && S.v45.pi && Number.isFinite(S.v45.pi.q) ? S.v45.pi.q : NaN;
   const thr = kind === 'bin' ? v45ThrFor(S.r, v46Threshold()) : 0.5;
   const out = idx.map(i => {
@@ -42618,7 +42670,7 @@ function x50NextForecasts(S, kind, info) {
     const o = { idx: i, date: d.text, approx: d.approx, label: x50DateLabel(d.text, info.freq), unit: unitCol ? String(rawData[i][unitCol]) : null, filled: v.miss.filter(f => x50ColsOf(S.model, S.feats.length).indexOf(S.feats.indexOf(f)) >= 0) };
     if (kind === 'reg') { o.pred = pr; o.lo = pr - q; o.hi = pr + q; }
     else if (kind === 'bin') { o.prob = pr; o.cls = pr >= thr ? st.positiveLabel : st.negativeLabel; o.thr = thr; }
-    else { const c = pr.indexOf(Math.max(...pr)); o.cls = S.labels[c]; o.prob = pr[c]; o.probs = pr; }
+    else { const c = pr.indexOf(v621Max(pr)); o.cls = S.labels[c]; o.prob = pr[c]; o.probs = pr; }
     return o;
   });
   return { h, rows: out.slice(0, 50), nUnits: out.length, unitCol };
@@ -42644,7 +42696,7 @@ function x50ChartData(S, kind, info) {
   }
   // multi-class: share of each actual class that was predicted correctly
   const k = S.k, tot = new Array(k).fill(0), ok = new Array(k).fill(0);
-  S.yva.forEach((y, i) => { tot[y]++; const P = S.PVa[i]; if (P.indexOf(Math.max(...P)) === y) ok[y]++; });
+  S.yva.forEach((y, i) => { tot[y]++; const P = S.PVa[i]; if (P.indexOf(v621Max(P)) === y) ok[y]++; });
   return { type: 'mcbar', labels: S.labels.slice(), share: tot.map((t, c) => t ? ok[c] / t : NaN), n: tot };
 }
 
@@ -42759,7 +42811,7 @@ function x50Summarize(cfg, fixes) {
     Object.assign(plain, { acc: ok / S.yva.length, majAcc, majLabel: maj === 1 ? st.positiveLabel : st.negativeLabel, tp, P, fp, N, thr });
   } else {
     const acc = S.Rs.mVa.acc;
-    const share = X48.lastRun.share; const maj = share.indexOf(Math.max(...share));
+    const share = X48.lastRun.share; const maj = share.indexOf(v621Max(share));
     const majAcc = x50Mean(S.yva.map(y => y === maj ? 1 : 0));
     Object.assign(plain, { acc, majAcc, majLabel: S.labels[maj], k: S.k });
   }
@@ -42796,7 +42848,7 @@ function x50Summarize(cfg, fixes) {
   // v6.1 (A5, A6, A9): what the confusion matrix, the cut-off slider and the dot chart are drawn from; (A7) the variables
   try {
     if (kind === 'bin') out.pts = { p: Array.from(S.rawVal, v => Number.isFinite(v) ? v : null), y: Array.from(S.yva) };
-    if (kind === 'mc') { const k = S.k, m = Array.from({ length: k }, () => new Array(k).fill(0)); S.yva.forEach((y, i) => { const P = S.PVa[i]; m[y][P.indexOf(Math.max(...P))]++; }); out.cm = { labels: S.labels.map(String), m }; }
+    if (kind === 'mc') { const k = S.k, m = Array.from({ length: k }, () => new Array(k).fill(0)); S.yva.forEach((y, i) => { const P = S.PVa[i]; m[y][P.indexOf(v621Max(P))]++; }); out.cm = { labels: S.labels.map(String), m }; }
   } catch (e) { console.error('x50 cut-off data', e); }
   try { out.vars = x50VarsInfo(S, kind, info); } catch (e) { console.error('x50 vars', e); out.vars = null; }
   out.secs = Math.round((Date.now() - X50.t0) / 1000);
@@ -43455,7 +43507,7 @@ function x50DrawChart(R, cv, light) {
     ds.push({ label: 'Actual', data: c.actual, borderColor: txt, backgroundColor: txt, pointRadius: 2, borderWidth: 1.5, fill: false, tension: 0 });
     cfg = { type: 'line', data: { labels: c.labels, datasets: ds }, options: { responsive: !light, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { labels: { color: mut, filter: i => i.text !== '' } } }, scales: { x: ax(''), y: ax(R.target) } } };
   } else if (c.type === 'scatter') {
-    const all = c.actual.concat(c.pred).filter(Number.isFinite), lo = Math.min(...all), hi = Math.max(...all);
+    const all = c.actual.concat(c.pred).filter(Number.isFinite), lo = v621Min(all), hi = v621Max(all);
     cfg = { type: 'scatter', data: { datasets: [{ label: 'Test Set rows', data: c.actual.map((a, i) => ({ x: a, y: c.pred[i] })), backgroundColor: acc + 'aa', pointRadius: 3 }, { type: 'line', label: 'Forecast = actual', data: [{ x: lo, y: lo }, { x: hi, y: hi }], borderColor: mut, borderDash: [5, 4], pointRadius: 0, borderWidth: 1 }] },
       options: { responsive: !light, maintainAspectRatio: false, animation: false, plugins: { legend: { labels: { color: mut } } }, scales: { x: Object.assign(ax(`Actual ${R.target}`), { type: 'linear' }), y: ax(`Forecast ${R.target}`) } } };
   } else if (c.type === 'prob') {
@@ -43582,7 +43634,7 @@ function x50PredictNew(rows0, fileName) {
     const p = pred[i];
     if (kind === 'reg') { o.Forecast = p; o['Lower 90%'] = Number.isFinite(q) ? p - q : ''; o['Upper 90%'] = Number.isFinite(q) ? p + q : ''; }
     else if (kind === 'bin') { o['Forecast class'] = p >= thr ? String(R.posLabel) : String(R.negLabel); o[`Probability of ${R.posLabel}`] = p; }
-    else { const c = p.indexOf(Math.max(...p)); o['Forecast class'] = S.labels[c]; o.Probability = p[c]; S.labels.forEach((l, cc) => { o[`P(${l})`] = p[cc]; }); }
+    else { const c = p.indexOf(v621Max(p)); o['Forecast class'] = S.labels[c]; o.Probability = p[c]; S.labels.forEach((l, cc) => { o[`P(${l})`] = p[cc]; }); }
     const n = notes[i], bits = [];
     if (n.outside.length) bits.push(`Less reliable: ${n.outside.join(', ')} outside the training range`);
     if (n.filled.length) bits.push(`${n.filled.join(', ')} missing: filled with the training median`);
@@ -45690,7 +45742,7 @@ function x53GrangerApplies(ctx) {
 function x53DefaultLags() {
   const specs = (typeof derivedSpecs !== 'undefined' ? derivedSpecs : []);
   const lags = specs.filter(s => s.type === 'lag').map(s => +s.param).filter(Number.isFinite);
-  return Math.max(1, lags.length ? Math.max(...lags) : 1);
+  return Math.max(1, lags.length ? v621Max(lags) : 1);
 }
 /* the original target series per raw row: numbers, the 0/1 code (two classes) or the class code */
 function x53TargetSeries(ctx) {
@@ -45973,7 +46025,7 @@ function x53Agg(th, se) {
   const s = (up - theta) / 1.96;
   const p = 2 * x53NormSF(Math.abs(theta / s));   // as DoubleML's summary: the aggregated t = θ / SE
   const lo = x53Median(th.map((t, r) => t - X53_Z * se[r])), hi = x53Median(th.map((t, r) => t + X53_Z * se[r]));
-  return { theta, se: s, p, ciLo: lo, ciHi: hi, min: Math.min(...th), max: Math.max(...th), all: th.slice(), allSe: se.slice() };
+  return { theta, se: s, p, ciLo: lo, ciHi: hi, min: v621Min(th), max: v621Max(th), all: th.slice(), allSe: se.slice() };
 }
 
 function x53LearnerSpec(ctx, choice) {
@@ -46035,7 +46087,7 @@ async function x53RunDml() {
       const ate = G0.map((g0, r) => x53Irm(y, d, g0, G1[r], M[r], false)), att = G0.map((g0, r) => x53Irm(y, d, g0, G1[r], M[r], true));
       out.irm = { ate: x53Agg(ate.map(o => o.theta), ate.map(o => o.se)), att: x53Agg(att.map(o => o.theta), att.map(o => o.se)) };
       const all = [].concat(...M);
-      out.overlap = { min: Math.min(...all), max: Math.max(...all), extreme: all.filter(v => v < 0.05 || v > 0.95).length / all.length, clipped: all.filter(v => v < 0.01 || v > 0.99).length / all.length };
+      out.overlap = { min: v621Min(all), max: v621Max(all), extreme: all.filter(v => v < 0.05 || v > 0.95).length / all.length, clipped: all.filter(v => v < 0.01 || v > 0.99).length / all.length };
     }
     return out;
   });
@@ -46301,9 +46353,9 @@ function x53DmlPlain(D) {
 /* ---------- Refutation card ---------- */
 function x53Hist(vals, mark) {
   const v = vals.filter(Number.isFinite); if (!v.length) return '';
-  const lo = Math.min(...v, mark), hi = Math.max(...v, mark), span = (hi - lo) || 1, B = 20;
+  const lo = Math.min(v621Min(v), mark), hi = Math.max(v621Max(v), mark), span = (hi - lo) || 1, B = 20;
   const cnt = new Array(B).fill(0); v.forEach(x => cnt[Math.min(B - 1, Math.floor((x - lo) / span * B))]++);
-  const W = 360, H = 110, mx = Math.max(...cnt);
+  const W = 360, H = 110, mx = v621Max(cnt);
   const bars = cnt.map((c, i) => `<rect x="${(i * W / B + 1).toFixed(1)}" y="${(H - 18 - (H - 30) * c / mx).toFixed(1)}" width="${(W / B - 2).toFixed(1)}" height="${((H - 30) * c / mx).toFixed(1)}" class="x53-hbar"/>`).join('');
   const xm = (mark - lo) / span * W;
   return `<svg class="x53-hist" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Placebo estimates and the real estimate">${bars}<line x1="${xm.toFixed(1)}" x2="${xm.toFixed(1)}" y1="4" y2="${H - 18}" class="x53-hmark"/>` +
@@ -46326,7 +46378,7 @@ function x53RefuteHTML(forReport) {
   const q = (a, p) => { const s = a.filter(Number.isFinite).sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))] : NaN; };
   h += `<div class="table-container"><table class="metrics-table x53-tbl"><thead><tr><th style="text-align:left;">Check</th><th style="text-align:left;">Result</th><th>Verdict</th></tr></thead><tbody>`;
   h += `<tr><td style="text-align:left;"><b>1. Placebo treatment</b><div class="x53-sub">${x53Esc(F.treat)} shuffled ${pl.n} times, the model for D refitted with the same hyperparameters</div></td><td style="text-align:left;">Placebo θ: mean ${x53Fmt(x53Mean(pl.thetas))}, 95% of them between ${x53Fmt(q(pl.thetas, 0.025))} and ${x53Fmt(q(pl.thetas, 0.975))}; real θ = ${x53Fmt(D.plr.theta)}. Permutation p = ${x53P(pl.p)}.${forReport ? '' : x53Hist(pl.thetas, D.plr.theta)}</td><td>${V(pl.pass)}</td></tr>`;
-  h += `<tr><td style="text-align:left;"><b>2. Random subsamples</b><div class="x53-sub">${sb.n} runs on 80% of the rows</div></td><td style="text-align:left;">Mean θ ${x53Fmt(sb.mean)} (from ${x53Fmt(Math.min(...sb.thetas))} to ${x53Fmt(Math.max(...sb.thetas))}); original 95% CI ${x53Fmt(D.plr.ciLo)} to ${x53Fmt(D.plr.ciHi)}.</td><td>${V(sb.pass)}</td></tr>`;
+  h += `<tr><td style="text-align:left;"><b>2. Random subsamples</b><div class="x53-sub">${sb.n} runs on 80% of the rows</div></td><td style="text-align:left;">Mean θ ${x53Fmt(sb.mean)} (from ${x53Fmt(v621Min(sb.thetas))} to ${x53Fmt(v621Max(sb.thetas))}); original 95% CI ${x53Fmt(D.plr.ciLo)} to ${x53Fmt(D.plr.ciHi)}.</td><td>${V(sb.pass)}</td></tr>`;
   const st = se.bench.find(b => b.name === se.strongest);
   h += `<tr><td style="text-align:left;"><b>3. Sensitivity to an omitted confounder</b><div class="x53-sub">Chernozhukov, Cinelli, Newey, Sharma and Syrgkanis (2022)</div></td><td style="text-align:left;">Robustness value ${(100 * se.rv).toFixed(1)}%: a hidden confounder that explains ${(100 * se.rv).toFixed(1)}% of the residual variation of both ${x53Esc(D.target)} and ${x53Esc(D.treat)} would bring θ to 0 (${(100 * se.rva).toFixed(1)}% would make it insignificant at 5%).` +
     (st ? ` A confounder as strong as <b>${x53Esc(st.name)}</b>, the strongest observed control, ${se.removes1 ? '<b>would</b>' : 'would not'} remove the effect; one twice as strong ${se.removes2 ? '<b>would</b>' : 'would not'}.` + (st.cfd >= 0.9999 ? ` (cf_d of ${x53Esc(st.name)} is at its cap of 1: without it, the part of ${x53Esc(D.treat)} the controls do not explain at least doubles, so a hidden confounder this strong would leave the size of the effect open.)` : '') : '') + `</td><td>${V(se.pass)}</td></tr>`;
@@ -47010,7 +47062,7 @@ function x54LiveUpdate() {
   names.forEach((n, i) => { if (i < (L.cur < 0 ? 0 : L.cur)) { const s = x54Score(i); if (s && Number.isFinite(s.v)) done.push({ i, s }); } });
   let best = null;
   if (done.length) { const sgn = done[0].s.better === 'min' ? 1 : -1; best = done.reduce((a, b) => (sgn * b.s.v < sgn * a.s.v ? b : a)); }
-  const vals = done.map(d => d.s.v), lo = Math.min(...vals), hi = Math.max(...vals);
+  const vals = done.map(d => d.s.v), lo = v621Min(vals), hi = v621Max(vals);
   const width = s => { if (!done.length) return 0; if (hi === lo) return 100; const t = (s.v - lo) / (hi - lo); return Math.round(35 + 65 * (s.better === 'min' ? 1 - t : t)); };
   const t = document.getElementById('x54LbTitle');
   if (t && done.length) t.innerHTML = `Models so far <span class="x54-sub">· CV score: ${x54Esc(done[0].s.name)}, ${done[0].s.better === 'min' ? 'lower' : 'higher'} is better</span>`;
@@ -49361,7 +49413,7 @@ function* q52LagCvG(S, sets, out) {
   const algo = (document.getElementById('algorithmSelect') || {}).value || 'knn';
   const feats = Array.from(document.querySelectorAll('.feature-checkbox:checked')).map(c => c.value)
     .filter(f => f in (enc[0] || {}) && f !== tgt && !q52TargetLagOf(f, tgt) && !isMetaVariable(f, []));
-  const maxLag = Math.max(...sets[sets.length - 1].lags);
+  const maxLag = v621Max(sets[sets.length - 1].lags);
   // the rows: target date in the training period, every lag up to the largest available (a common sample)
   const R = [];
   for (let i = 0; i < y.length; i++) {
@@ -49823,13 +49875,13 @@ function q52CmpOpen() {
     const ks = new Set(runs.map(r => r.cvk));
     const vals = runs.map(r => r.cvv);
     const dirHi = ks.size === 1 ? !!Q52_HIGHER[String(runs[0].cvk)] : null;
-    const best = dirHi === null ? null : (dirHi ? Math.max(...vals.filter(Number.isFinite)) : Math.min(...vals.filter(Number.isFinite)));
+    const best = dirHi === null ? null : (dirHi ? v621Max(vals.filter(Number.isFinite)) : v621Min(vals.filter(Number.isFinite)));
     h += `<tr><td>CV score (${q52Esc(ks.size === 1 ? String(runs[0].cvk).toUpperCase() : 'selection metric')})</td>${runs.map(r => `<td class="${best !== null && r.cvv === best ? 'q52-better' : ''}">${Number.isFinite(r.cvv) ? (typeof v46FmtSel === 'function' ? v46FmtSel(r.cvv, isC, r.cvk) : r.cvv.toFixed(4)) : 'N/A'}</td>`).join('')}</tr>`;
   }
   M.forEach(([k, lab, d, dir]) => {
     const vals = runs.map(r => r.m ? r.m[k] : NaN);
     const fin = vals.filter(Number.isFinite); if (!fin.length) return;
-    const best = dir > 0 ? Math.max(...fin) : Math.min(...fin);
+    const best = dir > 0 ? v621Max(fin) : v621Min(fin);
     h += `<tr><td>${q52Esc(lab)} <span class="q52-dir">${dir > 0 ? '↑ better' : '↓ better'}</span></td>${vals.map(v => `<td class="${fin.length > 1 && v === best ? 'q52-better' : ''}">${Number.isFinite(v) ? v.toFixed(d) : 'N/A'}</td>`).join('')}</tr>`;
   });
   h += `</tbody></table></div><div class="feat-hint">The better value of each row is marked. The CV score is how the runs should be compared; the Test Set is the final check.</div>`;
@@ -50702,7 +50754,7 @@ function q53PanelInfo(u, t) {
   rawData.forEach(r => { const a = r[u], b = r[t]; if (a === '' || a === null || a === undefined || b === '' || b === null || b === undefined) return;
     const k = String(a) + '\u0001' + String(b); if (seen.has(k)) { dup++; if (!dupEx) dupEx = `${a}, ${b}`; } seen.add(k);
     units.add(String(a)); times.add(String(b)); T[String(a)] = (T[String(a)] || 0) + 1; n++; });
-  const Ti = Object.values(T), Tmin = Math.min(...Ti), Tmax = Math.max(...Ti);
+  const Ti = Object.values(T), Tmin = v621Min(Ti), Tmax = v621Max(Ti);
   return { n, Ne: units.size, Nt: times.size, Tmin, Tmax, Tavg: n / Math.max(1, units.size), balanced: Tmin === Tmax && Tmax === times.size, dup, dupEx };
 }
 function q53PanelNote() {
@@ -50934,7 +50986,7 @@ function q53Hausman(fe, re, isTD) {
   const q = nm.map((_, a) => fe.coef[iF[a]] - re.coef[iR[a]]);
   const V = nm.map((_, a) => nm.map((__, b) => fe.Vclass[iF[a]][iF[b]] - re.Vclass[iR[a]][iR[b]]));
   const eg = EC.la.eigSym(V);
-  const mx = Math.max(...eg.values.map(Math.abs)) || 1;
+  const mx = v621Max(eg.values.map(Math.abs)) || 1;
   let H = 0, df = 0, neg = 0;
   eg.values.forEach((lam, c) => {
     if (lam > 1e-12 * mx) { const v = eg.vectors.map(row => row[c]); const z = v.reduce((s, x, a) => s + x * q[a], 0); H += z * z / lam; df++; }
@@ -51029,7 +51081,7 @@ function q53Prepare() {
       rows.forEach(r => { r[nm] = ''; });
       by.forEach(ix => ix.forEach((i, a) => { if (a - l >= 0) { const v = rawData[ix[a - l]][L.v]; rows[i][nm] = (v === '' || v === null || v === undefined) ? '' : Number(v); } }));
     }));
-    notes.push(`Lags are taken within each ${U}, in the order of ${Tm} (the first ${Math.max(...lagSpec.map(L => Math.max(...L.lags)))} period(s) of each unit are lost).` +
+    notes.push(`Lags are taken within each ${U}, in the order of ${Tm} (the first ${v621Max(lagSpec.map(L => v621Max(L.lags)))} period(s) of each unit are lost).` +
       (lagSpec.some(L => L.v === y) ? ` With fixed effects, a lagged dependent variable is biased when the number of periods is small (Nickell 1981); dynamic panel GMM (Arellano-Bond) is not in this version.` : ''));
   }
   spec.x = spec.x.concat(lagNames); spec.lags = [];
@@ -51141,7 +51193,7 @@ function q53RenderEst() {
   const r = st.res, P = r.panel.P, two = r.panel.two, isTD = q53IsTD(st);
   const first = box.querySelector('.card');
   if (first) {
-    const line = `<div class="q53-pline"><b>Panel:</b> ${P.Ng} units (${q53Esc(P.unit)}) × ${P.Nh} periods (${q53Esc(P.time)}), ${P.balanced ? 'balanced' : `unbalanced, ${Math.min(...P.Ti)} to ${Math.max(...P.Ti)} periods per unit`}. Effects: ${r.model === 'pooled' ? 'none' : r.model === 'fe' ? 'fixed' : 'random'} unit effects${two ? ', time effects (one per period)' : ''}.</div>`;
+    const line = `<div class="q53-pline"><b>Panel:</b> ${P.Ng} units (${q53Esc(P.unit)}) × ${P.Nh} periods (${q53Esc(P.time)}), ${P.balanced ? 'balanced' : `unbalanced, ${v621Min(P.Ti)} to ${v621Max(P.Ti)} periods per unit`}. Effects: ${r.model === 'pooled' ? 'none' : r.model === 'fe' ? 'fixed' : 'random'} unit effects${two ? ', time effects (one per period)' : ''}.</div>`;
     const h3 = first.querySelector('h3'); if (h3) h3.insertAdjacentHTML('afterend', line);
   }
   let h = '';
@@ -51156,7 +51208,7 @@ function q53RenderEst() {
   if (r.model === 're') fit.push(['σ_u (unit effects)', estFmt(Math.sqrt(r.sigma2u), 4)], ['σ_e (idiosyncratic error)', estFmt(Math.sqrt(r.sigma2e), 4)], ['ρ = σ_u² / (σ_u² + σ_e²)', estFmt(r.rho, 4)],
     ['θ (weight on the unit means)', P.balanced ? estFmt(r.thetaMin, 4) : `${estFmt(r.thetaMin, 4)} to ${estFmt(r.thetaMax, 4)} (median ${estFmt(r.thetaMed, 4)})`]);
   if (r.model === 'pooled') fit.push(['Std. error of the regression', estFmt(r.sigma, 4)]);
-  fit.push(['Residual sum of squares', estFmt(r.ssr, 4)], ['Observations', r.n], ['Units', P.Ng], ['Periods per unit', P.balanced ? String(P.Nh) : `${Math.min(...P.Ti)} to ${Math.max(...P.Ti)} (average ${estFmt(r.n / P.Ng, 1)})`]);
+  fit.push(['Residual sum of squares', estFmt(r.ssr, 4)], ['Observations', r.n], ['Units', P.Ng], ['Periods per unit', P.balanced ? String(P.Nh) : `${v621Min(P.Ti)} to ${v621Max(P.Ti)} (average ${estFmt(r.n / P.Ng, 1)})`]);
   h += estCard('Fit', estStatsTable(fit) + (r.model === 're' ? `<div class="est-muted" style="margin-top:6px;">Random effects is GLS: each variable minus θ times its unit mean, θ = 1 − √(σ_e² / (T_i σ_u² + σ_e²)). θ = 0 is pooled OLS, θ = 1 fixed effects. Variance components by Swamy and Arora (1972).</div>` : ''));
   h += estCard('Pooled OLS, fixed and random effects side by side', q53SideBySide(st));
   if (r.model === 'fe' && r.effects) {
@@ -51279,7 +51331,7 @@ EST_REFS.panel = ['Baltagi, B. H. (2021). <i>Econometric Analysis of Panel Data<
       const what = { pooled: 'pooled OLS', fe: two ? 'the two-way fixed-effects (within) estimator, which removes the unit and the period means' : 'the fixed-effects (within) estimator, which removes the unit means',
         re: 'random-effects GLS with the Swamy-Arora (1972) variance components' }[r.model];
       const regs = r.names.filter(n => n !== 'const' && !r.isTD(n));
-      const ps = [`The data form a panel of ${Pn.Ng} units (${estEsc(Pn.unit)}) observed over ${Pn.Nh} periods (${estEsc(Pn.time)})${Pn.balanced ? ' (balanced)' : `, unbalanced (${Math.min(...Pn.Ti)} to ${Math.max(...Pn.Ti)} periods per unit)`}. ${estEsc(m.y)} was regressed on ${regs.length ? regs.map(estEsc).join(', ') : 'no regressor'}${terms.length ? ', with ' + terms.join(', ') : ''}${two && r.model !== 'fe' ? ', and one dummy per period (time effects)' : ''}, by ${what}.`,
+      const ps = [`The data form a panel of ${Pn.Ng} units (${estEsc(Pn.unit)}) observed over ${Pn.Nh} periods (${estEsc(Pn.time)})${Pn.balanced ? ' (balanced)' : `, unbalanced (${v621Min(Pn.Ti)} to ${v621Max(Pn.Ti)} periods per unit)`}. ${estEsc(m.y)} was regressed on ${regs.length ? regs.map(estEsc).join(', ') : 'no regressor'}${terms.length ? ', with ' + terms.join(', ') : ''}${two && r.model !== 'fe' ? ', and one dummy per period (time effects)' : ''}, by ${what}.`,
         `Standard errors: ${estEsc(r.covLabel)}${r.covType !== 'nonrobust' ? `, with the factor G/(G−1)·(N−1)/(N−K) and t inference with G−1 degrees of freedom (as Stata's xtreg${r.model === 'fe' ? '; K counts the coefficients and the effects not nested in the clusters' : ''})` : ''}. Pooled OLS, fixed and random effects were all estimated on the same sample and compared with the F test for unit effects, the Breusch-Pagan (1980) LM test, the Hausman (1978) test and its robust version (Mundlak 1978; Wooldridge 2010); serial correlation was tested with Wooldridge's (2002) test. The implementation was checked against linearmodels.`];
       P.splice(1, 0, ...ps);
     } catch (e) { console.error('q53 methods', e); }
@@ -51426,7 +51478,7 @@ function q53pSample(n, m, seed) {
   return idx.slice(0, m).sort((a, b) => a - b);
 }
 function q53pSilhouette(Z, lab, idx) {
-  const I = idx || Z.map((_, i) => i), m = I.length, k = Math.max(...Array.from(I, i => lab[i])) + 1;
+  const I = idx || Z.map((_, i) => i), m = I.length, k = v621Max(Array.from(I, i => lab[i])) + 1;
   if (k < 2) return NaN;
   const L = I.map(i => lab[i]), cnt = new Array(k).fill(0); L.forEach(v => cnt[v]++);
   let tot = 0;
@@ -51650,7 +51702,7 @@ function q53pScatter(pts, groups, levels, opts) {
   opts = opts || {};
   const W = 520, H = 360, pad = 36;
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  let x0 = v621Min(xs), x1 = v621Max(xs), y0 = v621Min(ys), y1 = v621Max(ys);
   if (opts.arrows) opts.arrows.forEach(a => { x0 = Math.min(x0, a.x); x1 = Math.max(x1, a.x); y0 = Math.min(y0, a.y); y1 = Math.max(y1, a.y); });
   const sx = v => pad + (v - x0) / ((x1 - x0) || 1) * (W - 2 * pad), sy = v => H - pad - (v - y0) / ((y1 - y0) || 1) * (H - 2 * pad);
   let s = `<svg class="q53p-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${q53Esc(opts.title || 'scatter')}">`;
@@ -51705,7 +51757,7 @@ function q53pProfile(R) {
   let h = `<div class="table-container" style="max-height:340px;"><table class="metrics-table x53-tbl"><thead><tr><th style="text-align:left;">Variable</th><th>All rows</th>${Array.from({ length: k }, (_, c) => `<th><span class="q53p-dot" style="background:${Q53P_COL[c % Q53P_COL.length]}"></span>Group ${c + 1}<div class="x53-sub">${R.sizes[c]} rows</div></th>`).join('')}</tr></thead><tbody>`;
   R.names.forEach((nm, j) => {
     const all = R.mean[j];
-    const vals = R.prof.map(p => p[j]), lo = Math.min(...vals), hi = Math.max(...vals);
+    const vals = R.prof.map(p => p[j]), lo = v621Min(vals), hi = v621Max(vals);
     h += `<tr><td style="text-align:left;">${q53Esc(nm)}</td><td>${q53pFmt(all)}</td>${vals.map(v => `<td class="${v === hi && k > 1 ? 'q53p-hi' : v === lo && k > 1 ? 'q53p-lo' : ''}">${q53pFmt(v)}</td>`).join('')}</tr>`;
   });
   return h + `</tbody></table></div><div class="x53-note">Averages of each variable in each group, in the original units. The highest group average of each variable is in bold and shaded, the lowest shaded light amber.</div>`;
@@ -51742,7 +51794,7 @@ function q53pKmHTML(forReport) {
 function q53pKmPlain(R) {
   const e = R.elbow.find(x => x.k === R.k), sil = e ? e.sil : NaN;
   const strength = sil > 0.5 ? 'a clear structure' : sil > 0.25 ? 'a weak structure: the groups touch' : 'hardly any structure: the rows form one cloud and the split is somewhat arbitrary';
-  const big = R.names.map((nm, j) => { const v = R.prof.map(p => p[j]); return { nm, spread: (Math.max(...v) - Math.min(...v)) / (Math.abs(R.mean[j]) + 1e-12) }; }).sort((a, b) => b.spread - a.spread).slice(0, 2).map(x => q53Esc(x.nm));
+  const big = R.names.map((nm, j) => { const v = R.prof.map(p => p[j]); return { nm, spread: (v621Max(v) - v621Min(v)) / (Math.abs(R.mean[j]) + 1e-12) }; }).sort((a, b) => b.spread - a.spread).slice(0, 2).map(x => q53Esc(x.nm));
   let t = `The rows fall into ${R.k} groups (silhouette ${q53pFmt(sil, 2)}: ${strength}). The groups differ most in ${big.join(' and ')}. `;
   if (R.cls) t += `Compared with ${q53Esc(R.cls.name)}, the groups are ${q53pAriWords(R.cls.ari)} (adjusted Rand index ${q53pFmt(R.cls.ari, 2)}; 1 = identical, 0 = no better than chance). `;
   return t + 'Groups found this way describe the data; they are not causes, and other variables or another k can give other groups.';
@@ -51786,7 +51838,7 @@ function q53pPcaHTML(forReport) {
   h += `<div class="q53p-ct">Loadings (the weight of each variable in each component)</div><div class="table-container" style="max-height:340px;"><table class="metrics-table x53-tbl"><thead><tr><th style="text-align:left;">Variable</th>${Array.from({ length: M }, (_, c) => `<th>PC${c + 1}</th>`).join('')}</tr></thead><tbody>${R.names.map((nm, j) => `<tr><td style="text-align:left;">${q53Esc(nm)}</td>${Array.from({ length: M }, (_, c) => { const v = R.vecs[c][j]; return `<td class="${Math.abs(v) >= 0.4 ? 'q53p-big' : ''}">${q53pFmt(v)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
     <div class="x53-note">Bold: loadings of 0.4 or more in absolute value. The sign of a component is arbitrary (here its largest loading is positive, as in scikit-learn); what matters is which variables move together.</div>`;
   if (d >= 2) {
-    const mxS = Math.max(...R.plot.pts.map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) || 1, mxL = Math.max(...R.names.map((_, j) => Math.max(Math.abs(R.vecs[0][j]), Math.abs(R.vecs[1][j])))) || 1;
+    const mxS = v621Max(R.plot.pts.map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) || 1, mxL = v621Max(R.names.map((_, j) => Math.max(Math.abs(R.vecs[0][j]), Math.abs(R.vecs[1][j])))) || 1;
     const f = 0.85 * mxS / mxL, arrows = R.names.length <= 25 ? R.names.map((nm, j) => ({ name: nm, x: R.vecs[0][j] * f, y: R.vecs[1][j] * f })) : null;
     const G = R.plot.grp;
     h += `<div class="q53p-ct">Biplot: the rows on PC1 and PC2${G ? `, coloured by ${q53Esc(G.name)}` : ''}${arrows ? ', with the variables as arrows' : ''}</div>${q53pScatter(R.plot.pts, G ? G.labels : null, G ? G.levels : [''], { arrows, xlab: `PC1 (${q53pPct(R.ratio[0])})`, ylab: `PC2 (${q53pPct(R.ratio[1])})`, title: 'Biplot' })}
@@ -52159,7 +52211,7 @@ X52_NOTES.panel = ['The script writes the estimators and tests out in numpy (the
       if (r.covType === 'clusterTime' && P.Nh < 30) add('warn', `Few clusters (${P.Nh} periods)`, 'Clustered standard errors rely on many clusters; with fewer than about 30 to 50 they can be too small.');
       const sp = st.meta.spec || {};
       if (r.model === 'fe' && (sp.lags || []).some(L => L.v === st.meta.y) && P.Nh < 30) add('warn', 'Lagged dependent variable with fixed effects', `With ${P.Nh} periods the within estimator of a dynamic panel is biased (Nickell 1981). Dynamic panel GMM (Arellano-Bond) is planned for a later version.`);
-      if (!P.balanced) add('info', 'Unbalanced panel', `Units have ${Math.min(...P.Ti)} to ${Math.max(...P.Ti)} periods. The estimators allow this; it matters only if units drop out for reasons related to the outcome.`);
+      if (!P.balanced) add('info', 'Unbalanced panel', `Units have ${v621Min(P.Ti)} to ${v621Max(P.Ti)} periods. The estimators allow this; it matters only if units drop out for reasons related to the outcome.`);
     } catch (e) { console.error('q53 checklist', e); }
     return items;
   };
@@ -52569,7 +52621,7 @@ class Q54Writer {
     // column widths from the longest text of each column (9-point text: about 100 twips a character), within the page
     const need = new Array(ncol).fill(4);
     rows.forEach(r => { let c = 0; Array.from(r.cells).filter(td => !this.skip(td)).forEach(td => { const sp = Math.max(1, td.colSpan || 1);
-      const longest = Math.max(...this.text(td).split(/\s+/).map(w => w.length), 0), len = Math.min(42, this.text(td).length);
+      const longest = Math.max(v621Max(this.text(td).split(/\s+/).map(w => w.length)), 0), len = Math.min(42, this.text(td).length);
       for (let k = 0; k < sp && c + k < ncol; k++) need[c + k] = Math.max(need[c + k], Math.max(longest, Math.ceil(len / (len > 24 ? 2 : 1))) / sp);
       c += sp; }); });
     const avail = ctx.cell ? 4000 : Q54_PAGE_W;
@@ -52807,7 +52859,7 @@ function q54PatternSvgs() {
     }
     if (P.hc) { const f = fix(q53pDendro(P.hc), `Dendrogram (${P.hc.link} linkage)`); if (f) out.push(Object.assign({ name: `Patterns_dendrogram_${P.hc.link}` }, f)); }
     if (P.pca && P.pca.values.length >= 2) {
-      const R = P.pca, mxS = Math.max(...R.plot.pts.map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) || 1, mxL = Math.max(...R.names.map((_, j) => Math.max(Math.abs(R.vecs[0][j]), Math.abs(R.vecs[1][j])))) || 1;
+      const R = P.pca, mxS = v621Max(R.plot.pts.map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) || 1, mxL = v621Max(R.names.map((_, j) => Math.max(Math.abs(R.vecs[0][j]), Math.abs(R.vecs[1][j])))) || 1;
       const fct = 0.85 * mxS / mxL, arrows = R.names.length <= 25 ? R.names.map((nm, j) => ({ name: nm, x: R.vecs[0][j] * fct, y: R.vecs[1][j] * fct })) : null, G = R.plot.grp;
       const f = fix(q53pScatter(R.plot.pts, G ? G.labels : null, G ? G.levels : [''], { arrows, xlab: `PC1 (${q53pPct(R.ratio[0])})`, ylab: `PC2 (${q53pPct(R.ratio[1])})`, title: 'Biplot' }), 'PCA biplot');
       if (f) out.push(Object.assign({ name: 'Patterns_PCA_biplot' }, f));
@@ -53311,7 +53363,7 @@ function q60ABRank(su) {
   const vs = t => { const { A, B } = su.build(t), Ai = la.inv(A); if (!Ai) return null; const S = la.mm(Ai, B), M = la.mm(S, la.T(S)), v = []; for (let i = 0; i < K; i++) for (let j = 0; j <= i; j++) v.push(M[i][j]); return v; };
   const J = []; for (let k = 0; k < n; k++) { const a = th.slice(), b = th.slice(); a[k] += 1e-6; b[k] -= 1e-6; const va = vs(a), vb = vs(b); if (!va || !vb) return { ok: false, rank: 0, n }; J.push(va.map((v, i) => (v - vb[i]) / 2e-6)); }
   const JtJ = la.zeros(n, n); for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) JtJ[a][b] = J[a].reduce((s, v, i) => s + v * J[b][i], 0);
-  const ev = la.eigSym(JtJ).values, mx = Math.max(...ev.map(Math.abs)), rank = ev.filter(v => v > 1e-9 * mx).length;
+  const ev = la.eigSym(JtJ).values, mx = v621Max(ev.map(Math.abs)), rank = ev.filter(v => v > 1e-9 * mx).length;
   return { ok: rank === n, rank, n };
 }
 function q60ABFit(Sig, T, mask, start, quick) {
@@ -54499,10 +54551,10 @@ function q60FirstKey(v, tkeys) {
   if (Number.isFinite(num) && num === 0) return q60NEVER;
   // a time label exactly as in the time column (e.g. "2004Q1", "2004-03-31")
   if (T) {
-    if (!q60FirstKey.c || q60FirstKey.c.T !== T || q60FirstKey.c.data !== rawData || q60FirstKey.c.n !== rawData.length) {
+    if (!q60FirstKey.c || q60FirstKey.c.T !== T || v621Deref(q60FirstKey.c.data) !== rawData || q60FirstKey.c.n !== rawData.length) {
       const tk = q53TimeKeys(T), m = new Map();
       rawData.forEach((r, i) => { const tv = r[T]; if (tv !== null && tv !== undefined && tk[i] !== null && !m.has(String(tv).trim())) m.set(String(tv).trim(), tk[i]); });
-      q60FirstKey.c = { T, data: rawData, n: rawData.length, m };
+      q60FirstKey.c = { T, data: v621Ref(rawData), n: rawData.length, m };
     }
     if (q60FirstKey.c.m.has(s)) return q60FirstKey.c.m.get(s);
   }
@@ -55365,7 +55417,7 @@ async function q64GetAll(path, params) {
   while (first.total !== null && off < first.total && first.rows.length) {
     const r = await q64Get(path, Object.assign({}, params, { offset: off }));
     if (!r.rows.length) break;
-    rows.push(...r.rows); off += r.rows.length;
+    for (let q = 0; q < r.rows.length; q++) rows.push(r.rows[q]); off += r.rows.length;
   }
   return { rows, total: first.total };
 }
@@ -56040,7 +56092,7 @@ function q66Fit(S, sets) {
     rows.push({ i, it, yv: yy, x });
   }
   const n = rows.length, base = useYt ? 1 : 0, K = base + order.length;
-  if (n < K + 5) return { err: `Too few training rows (${n}) for ${Math.max(...lagsAll)} lags: lower Max lags.` };
+  if (n < K + 5) return { err: `Too few training rows (${n}) for ${v621Max(lagsAll)} lags: lower Max lags.` };
   const my = rows.reduce((a, r) => a + r.yv, 0) / n;
   const mx = new Float64Array(K); rows.forEach(r => { for (let j = 0; j < K; j++) mx[j] += r.x[j]; }); for (let j = 0; j < K; j++) mx[j] /= n;
   const G = Array.from({ length: K }, () => new Float64Array(K)), b = new Float64Array(K); let sst = 0;
@@ -56158,7 +56210,7 @@ function q66LagsTxt(F, st) {
 function q66CritName(mode, C) { return mode === 'cv' ? `CV ${C.CV && C.CV.key ? C.CV.key.toUpperCase() : ''}` : (mode === 'bic' ? 'BIC' : 'AIC'); }
 /* numbers aligned on the decimal point: every number of a column is padded to the same width (monospaced digits), the block centred */
 function q66Al(txt, w, extra) { return `<span class="q66-num" style="min-width:${w}ch">${txt}</span>${extra !== undefined ? extra : ''}`; }
-function q66W(list) { return Math.max(1, ...list.map(t => String(t).length)); }
+function q66W(list) { return Math.max(1, v621Max(list.map(t => String(t).length))); }
 function q66Fix(v, d) { return Number.isFinite(v) ? v.toFixed(d) : '–'; }
 /* the rows the criterion keeps (light blue) and the rows of your choice (light green) */
 function q66RowCls(C, st) {
@@ -56777,7 +56829,7 @@ function q68ChartHTML(R, C, done) {
   const bestDone = done.length ? done.reduce((a, d) => (q68Higher() ? d.cv > a.cv : d.cv < a.cv) ? d : a) : null;
   const all = vals.concat(bestDone && R.kind !== 'one' ? [bestDone.cv] : []).filter(Number.isFinite);
   if (!all.length) return `<h4>Tuning ${q68Esc(C.label)}: CV ${q68Esc(q68Short())} of each setting</h4><div class="q68-chart q68-empty">the first setting is running…</div>`;
-  let lo = Math.min(...all), hi = Math.max(...all); if (hi - lo < 1e-9) { lo -= 0.01 * (Math.abs(lo) || 1); hi += 0.01 * (Math.abs(hi) || 1); }
+  let lo = v621Min(all), hi = v621Max(all); if (hi - lo < 1e-9) { lo -= 0.01 * (Math.abs(lo) || 1); hi += 0.01 * (Math.abs(hi) || 1); }
   const pad = 0.12 * (hi - lo); lo -= pad; hi += pad;
   const W = 330, H = 190, x0 = 40, x1 = 320, y0 = 160, y1 = 14;
   const X = i => n > 1 ? x0 + 8 + (x1 - x0 - 16) * (i - 1) / (n - 1) : (x0 + x1) / 2;
@@ -56800,7 +56852,7 @@ function q68ChartHTML(R, C, done) {
 }
 function q68FoldsHTML(R) {
   const F = R.lastFolds.folds.map(q68Disp).filter(Number.isFinite); if (F.length < 2) return '';
-  const lo = Math.min(...F), hi = Math.max(...F), span = (hi - lo) || 1;
+  const lo = v621Min(F), hi = v621Max(F), span = (hi - lo) || 1;
   const bars = F.map((v, i) => `<div class="q68-fb"><div class="q68-fbv" style="height:${Math.round(18 + 62 * (v - lo) / span)}%"></div><span>${q68Esc(q68Fmt(v))}</span><small>fold ${i + 1}</small></div>`).join('');
   return `<h4>Fold scores of setting ${R.lastFolds.n} (CV ${q68Esc(q68Short())})</h4><div class="q68-folds">${bars}</div>`;
 }
@@ -56809,7 +56861,7 @@ function q68CurveHTML(R, C) {
   if (!c || c.pts.length < 3) return '';
   const P = c.pts, W = 330, H = 120, x0 = 40, x1 = 320, y0 = 96, y1 = 10;
   const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
-  const xa = Math.min(...xs), xb = Math.max(...xs); let ya = Math.min(...ys), yb = Math.max(...ys); if (yb - ya < 1e-12) { yb = ya + 1e-6; }
+  const xa = v621Min(xs), xb = v621Max(xs); let ya = v621Min(ys), yb = v621Max(ys); if (yb - ya < 1e-12) { yb = ya + 1e-6; }
   const X = v => x0 + (x1 - x0) * (v - xa) / Math.max(1e-9, xb - xa), Y = v => y0 - (y0 - y1) * (v - ya) / (yb - ya);
   const what = { gb: 'training error, by number of trees', gbh: 'held-out loss, by number of trees (early stopping)', ann: 'training loss, by epoch', annh: 'held-out loss, by epoch (early stopping)' }[c.kind] || '';
   const fmt = v => Math.abs(v) >= 100 ? v.toFixed(0) : v.toPrecision(3);
@@ -57036,7 +57088,7 @@ function q70Solve(A0, b0) {
   const K = b0.length, A = A0.map(r => Float64Array.from(r)), b = Float64Array.from(b0), piv = [], keep = new Array(K).fill(true);
   // Gaussian elimination with partial pivoting; zero pivots -> column dropped
   const M = A.map((r, i) => { const z = new Float64Array(K + 1); z.set(r); z[K] = b[i]; return z; });
-  const scale = Math.max(1e-300, ...A0.map((r, i) => Math.abs(r[i])));
+  const scale = Math.max(1e-300, v621Max(A0.map((r, i) => Math.abs(r[i]))));
   let row = 0; const cols = [];
   for (let c = 0; c < K && row < K; c++) {
     let best = row; for (let r = row + 1; r < K; r++) if (Math.abs(M[r][c]) > Math.abs(M[best][c])) best = r;
@@ -57428,7 +57480,10 @@ function q70DataKey(a) { return [q70Ref(a), Q70.dataVer, q70Sample(a)].join('|')
       const C = Q70.encMemo;
       if (key && C && C.key === key) return C.rows.map(r => Object.assign({}, r));
       const rows = o.apply(this, arguments);
-      if (key && Array.isArray(rows)) Q70.encMemo = { key, rows: rows.map(r => Object.assign({}, r)) };
+      // v6.2.1 (A7): no stored copy for large data (a full extra copy of the data); they are encoded again when needed
+      const big = Array.isArray(rows) && rows.length && rows.length * Object.keys(rows[0]).length > 3e6;
+      if (big) Q70.encMemo = null;
+      else if (key && Array.isArray(rows)) Q70.encMemo = { key, rows: rows.map(r => Object.assign({}, r)) };
       return rows;
     };
   } catch (e) { console.error('q70 memo enc', e); }
@@ -57546,7 +57601,7 @@ if CHECK_DOWNLOAD:
 /* E: the same number of decimals in a column (4, or 2 when the values reach 1,000) */
 function q70Dec(arr, i) {
   if (!arr) return '0.0000';
-  const mx = Math.max(...Array.from(arr).filter(Number.isFinite).map(Math.abs));
+  const mx = v621Max(Array.from(arr).filter(Number.isFinite).map(Math.abs));
   const v = arr[i]; if (!Number.isFinite(v)) return '–';
   return mx >= 1000 ? v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v.toFixed(4);
 }
@@ -57793,7 +57848,7 @@ function q70Newton(ll, grad, hess, th0, opts) {
     if (Hi) step = EC.la.mv(Hi, g); else step = g.map(v => v * 1e-3);
     let t = 1, thn = th, fn = f;
     for (let ls = 0; ls < 60; ls++) { thn = th.map((v, j) => v + t * step[j]); fn = ll(thn); if (Number.isFinite(fn) && fn >= f - 1e-12) break; t /= 2; }
-    const ch = Math.max(...step.map((v, j) => Math.abs(t * v) / Math.max(1, Math.abs(th[j]))));
+    const ch = v621Max(step.map((v, j) => Math.abs(t * v) / Math.max(1, Math.abs(th[j]))));
     const df = fn - f; th = thn; f = fn;
     if (ch < 1e-11 || (Math.abs(df) < 1e-13 * Math.max(1, Math.abs(f)) && it > 2)) { conv = true; it++; break; }
   }
@@ -57858,7 +57913,7 @@ function q70QrFit(y, X, q) {
       e = e < 0 ? q * e : (1 - q) * e;
       w[i] = 1 / Math.abs(e);
     }
-    diff = Math.max(...beta.map((v, j) => Math.abs(v - b0[j])));
+    diff = v621Max(beta.map((v, j) => Math.abs(v - b0[j])));
     hist.push(beta.slice());
     if (it >= 300 && it % 100 === 0) { let cyc = false; for (let ii = 2; ii < 10 && ii <= hist.length; ii++) if (hist[hist.length - ii].every((v, j) => v === beta[j])) cyc = true; if (cyc) break; }
   }
@@ -58436,7 +58491,7 @@ function q70Eig(A0) {
 }
 function q70Pinv(A) {
   const n = A.length; if (!n) return [];
-  const E = q70Eig(A), mx = Math.max(...E.vals.map(Math.abs)), tol = 1e-15 * mx * 1;
+  const E = q70Eig(A), mx = v621Max(E.vals.map(Math.abs)), tol = 1e-15 * mx * 1;
   const out = Array.from({ length: n }, () => new Float64Array(n));
   for (let k = 0; k < n; k++) {
     const l = E.vals[k]; if (Math.abs(l) <= tol) continue; const il = 1 / l;
@@ -58506,7 +58561,7 @@ function q70GmmEstimate() {
   xs.forEach((v, j) => { const ty = xtype(v); if (ty === 'pre') gmmVars.push({ name: v, arr: G[j + 1], minL: 1, maxL: lagMax }); else if (ty === 'endo') gmmVars.push({ name: v, arr: G[j + 1], minL: 2, maxL: lagMax }); });
   const ivVars = xs.filter(v => xtype(v) === 'exo').map(v => ({ name: v, get: (i, t) => G[xs.indexOf(v) + 1][i][t] }));
   const lgmm = gmmVars.map(g => ({ name: g.name, arr: g.arr, minL: Math.max(g.minL - 1, 0) }));
-  const maxLag = p, maxLmin = Math.max(0, ...lgmm.map(g => g.minL));
+  const maxLag = p, maxLmin = Math.max(0, v621Max(lgmm.map(g => g.minL)));
   const fLev = Math.max(maxLag, maxLmin), fDif = fLev + 1, last = T - 1;
   if (fDif + 2 > last) return { error: `Not enough periods: ${T} periods, the differenced equation starts at period ${fDif + 1}. Use fewer lags of the dependent variable.` };
   if (timed) for (let t = fDif; t <= last; t++) { const td = { name: `${D.Tm}[${D.tLabel[t]}]`, get: (i, tt) => present[i][tt] ? (tt === t ? 1 : 0) : NaN }; regs.push(td); ivVars.push(td); }
@@ -58652,7 +58707,7 @@ function q70GmmEstimate() {
   const se = names.map((_, k) => Math.sqrt(Math.max(0, S.vcov[k][k])));
   const res = q70Wrap(names, S.beta, S.vcov, D.c.alpha, { model: sys ? 'System GMM' : 'Difference GMM', covLabel: D.steps === 2 ? 'Two-step, Windmeijer-corrected' : 'One-step, robust', covType: 'robust',
     n: nObs, k: K, gmm: { N, T, nInstr: H, hansen: { stat: hansen, df: hDf, p: EC.dist.chi2P(hansen, hDf) }, sargan, ar, steps: D.steps, sys, collapse, timed, p, lagMax, gmmVars: gmmVars.map(g => [g.name, g.minL, g.maxL]),
-      ivVars: ivVars.map(v => v.name).filter(n => !/\[/.test(n)), nTD: timed ? last - fDif + 1 : 0, obsMin: Math.min(...obsPer), obsMax: Math.max(...obsPer), obsAvg: nObs / N, unit: D.U, time: D.Tm, xs, types: Object.assign({}, D.types) },
+      ivVars: ivVars.map(v => v.name).filter(n => !/\[/.test(n)), nTD: timed ? last - fDif + 1 : 0, obsMin: v621Min(obsPer), obsMax: v621Max(obsPer), obsAvg: nObs / N, unit: D.U, time: D.Tm, xs, types: Object.assign({}, D.types) },
     warnings: [] });
   if (H > N) res.warnings.push(`${H} instruments for ${N} units: more instruments than units weakens the Hansen test (p-values near 1) and biases the estimates towards OLS / fixed effects. Collapse the instruments or limit their lags.`);
   if (N <= T) res.warnings.push(`A long panel (${T} periods, ${N} units): GMM is designed for many units and few periods.`);
@@ -59281,8 +59336,8 @@ function a58OrbitRender() {
   if (!D) { card.style.display = 'none'; return; }
   const items = D.items.filter(it => Number.isFinite(it.v));
   if (items.length < 2) { card.style.display = 'none'; return; }
-  const best = D.higher ? Math.max(...items.map(i => i.v)) : Math.min(...items.map(i => i.v));
-  const worst = D.higher ? Math.min(...items.map(i => i.v)) : Math.max(...items.map(i => i.v));
+  const best = D.higher ? v621Max(items.map(i => i.v)) : v621Min(items.map(i => i.v));
+  const worst = D.higher ? v621Min(items.map(i => i.v)) : v621Max(items.map(i => i.v));
   const span = Math.abs(best - worst) || 1;
   const R0 = 70, R1 = 285, cx = 310, cy = 310;
   const rad = v => R0 + (Math.abs(best - v) / span) * (R1 - R0);
@@ -59541,7 +59596,7 @@ function x59McForecast(rowsIn, fileName) {
   if (S.preproc.outlierBounds) { use = applyOutlierBounds(use, S.preproc.outlierBounds, false); notes.push('The outlier bounds fitted on the training rows were applied (clipping only).'); }
   const X0 = use.map(r => feats.map(f => { const v = Number(r[f]); return Number.isFinite(v) ? v : 0; }));
   // extrapolation check on the raw scale
-  const mn = feats.map((_, j) => Math.min(...S.Xtr0.map(r => r[j]))), mx = feats.map((_, j) => Math.max(...S.Xtr0.map(r => r[j])));
+  const mn = feats.map((_, j) => v621Min(S.Xtr0.map(r => r[j]))), mx = feats.map((_, j) => v621Max(S.Xtr0.map(r => r[j])));
   let nOut = 0; X0.forEach(r => { if (r.some((v, j) => v < mn[j] || v > mx[j])) nOut++; });
   if (nOut) notes.push(`<span class="x59-warnt">⚠ ${nOut} of ${X0.length} row(s) have a predictor outside the range seen in training: treat those forecasts with caution (trees cannot extrapolate; linear and kernel models extrapolate without warning).</span>`);
   const X = typeof S.scaled.scaleRow === 'function' ? X0.map(S.scaled.scaleRow) : X0;
@@ -61065,7 +61120,7 @@ function x61Reasons(S, kind, X, Xraw, pred, keep) {
   const n = X.length; if (!n || n > 20000) return null;
   const groups = x50VarGroups(S, keep); if (!groups.length) return null;
   const med = j => { const v = S.Xtr.map(r => r[j]).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
-  const cls = kind === 'mc' ? pred.map(p => p.indexOf(Math.max(...p))) : null;
+  const cls = kind === 'mc' ? pred.map(p => p.indexOf(v621Max(p))) : null;
   const score = M => { if (kind === 'mc') { const P = S.model.proba(M); return P.map((p, i) => p[cls[i]]); } return Array.from(S.model.predict(M)); };
   const base = kind === 'mc' ? pred.map((p, i) => p[cls[i]]) : Array.from(pred);
   let spread = 1;
@@ -61102,9 +61157,9 @@ function x61NpToggle(i) {
 function x61CmpCard(R) {
   const M = (R.models || []).filter(m => Number.isFinite(m.cv)); if (M.length < 2) return '';
   const se = m => Number.isFinite(m.cvSe) ? m.cvSe : 0;
-  let lo = Math.min(...M.map(m => m.cv - se(m))), hi = Math.max(...M.map(m => m.cv + se(m)));
+  let lo = v621Min(M.map(m => m.cv - se(m))), hi = v621Max(M.map(m => m.cv + se(m)));
   const pad = (hi - lo || Math.abs(hi) || 1) * 0.12; lo -= pad * 1.6; hi += pad * 0.4;
-  if (!R.loss && lo < 0 && Math.min(...M.map(m => m.cv)) >= 0) lo = 0;
+  if (!R.loss && lo < 0 && v621Min(M.map(m => m.cv)) >= 0) lo = 0;
   const x = v => Math.max(0, Math.min(100, 100 * (v - lo) / (hi - lo)));
   return `<div class="x50-card x50-wide x61-cmpc"><h3>Models compared <span class="x50-mute">cross-validation score on the training rows (${x50Esc(R.metric)}), ${R.loss ? 'lower' : 'higher'} is better</span></h3><div class="x61-cmp">` +
     M.map(m => `<div class="x61-cr${m.sel ? ' sel' : ''}"><span class="x61-cn">${x50Esc(m.label)}${m.cut ? ` <em title="${x50Esc(m.cut)}">*</em>` : ''}</span><span class="x61-ct"><i style="width:${x(m.cv).toFixed(1)}%"></i>${se(m) ? `<u style="left:${x(m.cv - se(m)).toFixed(1)}%; width:${(x(m.cv + se(m)) - x(m.cv - se(m))).toFixed(1)}%"></u>` : ''}</span><span class="x61-cv">${x50FmtM(R, m.cv)}${se(m) ? ` <small>± ${x50FmtM(R, m.cvSe)}</small>` : ''}</span><span class="x61-cs">${m.sel ? '<span class="v46-selbadge">selected by CV</span>' : ''}</span></div>`).join('') +
@@ -63352,7 +63407,7 @@ function x62IsTarget(f, T) { T = T || X62.targets; return T.some(t => f === t ||
 /* ---------- the columns that can be targets: exactly two values ---------- */
 function x62Candidates() {
   if (typeof rawData === 'undefined' || !rawData || !rawData.length) return [];
-  if (X62.candRef === rawData) return X62.cand;
+  if (v621Deref(X62.candRef) === rawData) return X62.cand;
   const out = [];
   Object.keys(rawData[0]).forEach(k => {
     if (k === '__ri') return;
@@ -63367,7 +63422,7 @@ function x62Candidates() {
     const nMiss = vals.filter(x62Miss).length;
     out.push({ name: k, pos, neg, nMiss });
   });
-  X62.candRef = rawData; X62.cand = out;
+  X62.candRef = v621Ref(rawData); X62.cand = out;
   return out;
 }
 function x62Pos(t) { const c = x62Candidates().find(c => c.name === t); return c ? c.pos : '1'; }
@@ -64338,7 +64393,7 @@ function x62RunImp(run) {
 }
 function x62ShowImp(run) {
   const o = document.getElementById('x62ImpOut'), R = run.imp; if (!o || !R) return;
-  const mx = Math.max(1e-12, ...R.rows.map(r => Math.max(r.avg, ...r.out)));
+  const mx = Math.max(1e-12, v621Max(R.rows.map(r => Math.max(r.avg, v621Max(r.out)))));
   const shade = v => { const a = Math.max(0, Math.min(1, v / mx)); return `background: rgba(31,119,180,${(0.08 + 0.5 * a).toFixed(3)});`; };
   o.innerHTML = `<div class="x62-scroll"><table class="x62-tab"><thead><tr><th>Predictor</th><th>Average over the outputs (± SD)</th>${run.T.map(t => `<th>${x62E(t)}</th>`).join('')}</tr></thead><tbody>${R.rows.map(r => `<tr><td>${x62E(r.f)}</td><td style="${shade(r.avg)}">${r.avg.toFixed(4)} <span class="x62-se">± ${r.sd.toFixed(4)}</span></td>${r.out.map(v => `<td style="${shade(v)}">${v.toFixed(4)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <div class="x62-note">Increase in log loss on the Test Set when the predictor is shuffled (mean of ${R.reps} shuffles). Negative values: the predictor does not help (noise). Darker = larger increase.</div>`;
@@ -64804,6 +64859,17 @@ function x62RestoreState(z) {
     const e = Q51_NEWS.find(x => x[0] === '6.2');
     if (e) e[2].push(...items); else Q51_NEWS.unshift(['6.2', 'November 2026', items]);
   } catch (e) { console.error('v62 news', e); }
+})();
+
+/* ---------- What's new in 6.2.1 ---------- */
+(function () {
+  try {
+    const items = [
+      ['<b>Large data:</b> data with more than about 100,000 rows no longer stop with "Maximum call stack size exceeded" (in the import preview, the descriptive statistics, the target ticks and elsewhere).', null, 1],
+      ['<b>Less memory:</b> the working copy of the data shares the rows of the loaded data, old copies are freed when a setting changes, and the preprocessed rows take about a third of the memory they took. A panel of 135,000 rows and 105 columns now trains, with Median imputation and an ANN with several outputs. The class scatter of the Data tab draws at most about 5,000 points on large data (every k-th row). No result changes.', null, 1]
+    ];
+    Q51_NEWS.unshift(['6.2.1', 'December 2026', items]);
+  } catch (e) { console.error('v621 news', e); }
 })();
 
 </script>
