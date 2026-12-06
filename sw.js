@@ -1,6 +1,6 @@
 /* 4Cast Lab offline copy: online, the latest files are fetched from the web site (a quick
    check when nothing changed); offline, the copy saved on the computer is used. */
-const CACHE = '4castlab-2';
+const CACHE = '4castlab-3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

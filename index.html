@@ -9530,7 +9530,7 @@ function withLightCharts(fn) {
    Either can be printed alone or the two combined into one document.
    =================================================================== */
 
-const APP_VERSION = '6.2.1';
+const APP_VERSION = '6.2.2';
 let currentReportHTML = '';
 let currentReportTitle = '';
 
@@ -9849,8 +9849,8 @@ function downloadReportHTML() {
     h2{font-size:15px;margin-top:20px;color:#334155;border-bottom:1px solid #e2e8f0;padding-bottom:4px}
     h3{font-size:13px;margin-top:12px;color:#475569}
     p{margin-top:8px;text-align:justify}
-    table{width:100%;border-collapse:collapse;margin-top:8px;font-size:11.5px}
-    th,td{border:1px solid #cbd5e1;padding:5px 7px}th{background:#f1f5f9;text-align:left}
+    table{width:100%;border-collapse:collapse;margin-top:8px;font-size:11.5px;border-top:2px solid #222;border-bottom:2px solid #222}
+    th,td{border:0;padding:5px 7px;background:transparent!important;color:inherit}th{text-align:left;border-bottom:1px solid #222}
     td{text-align:center}td:first-child{text-align:left}img{max-width:100%}ul{margin-left:18px}
   </style></head><body>${currentReportHTML}</body></html>`;
   const blob = new Blob([doc], { type: 'text/html' });
@@ -20094,7 +20094,7 @@ function v41CopyTable(table) {
   const tsv = m.map(r => r.join('\t')).join('\n');
   const clone = table.cloneNode(true);
   clone.querySelectorAll('.v41-sort, .v41-help, .info-hint, button, .sort-btn').forEach(x => x.remove());
-  const html = '<table border="1" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt;">' + clone.innerHTML + '</table>';
+  const html = (typeof x622JournalHTML === 'function') ? x622JournalHTML(clone) : '<table border="1" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt;">' + clone.innerHTML + '</table>';
   const done = () => v41Toast('Table copied. Paste it into Excel or Word.');
   try {
     if (navigator.clipboard && window.ClipboardItem) {
@@ -52641,11 +52641,11 @@ class Q54Writer {
         const align = (() => { const ta = (td.getAttribute('style') || '').match(/text-align\s*:\s*(left|right|center)/); if (ta) return ta[1] === 'left' ? 'left' : ta[1] === 'right' ? 'right' : 'center'; return ci === 0 ? 'left' : 'center'; })();
         const sub = [];
         const cctx = { cell: true, into: sub, align };
-        const fill = q54Fill(td) || (head ? 'F2F2F2' : null), tdc = q54TextColor(td);
+        const fill = null, tdc = null;   // v6.2.2: journal tables, no colours
         if (td.tagName === 'TH') { const rs = this.runs(td, tdc ? { b: true, color: tdc } : { b: true }); if (td.querySelector('table, img, ul, ol')) this.container(td, cctx); else this.para(rs, 'TableText', { into: sub, align }); }
         else { cctx.color = tdc; this.container(td, cctx); }
         if (!sub.length || !/<w:p[ >]/.test(sub[sub.length - 1]) || /^<w:tbl>/.test(sub[sub.length - 1])) sub.push('<w:p><w:pPr><w:pStyle w:val="TableText"/></w:pPr></w:p>');
-        out.push(`<w:tc><w:tcPr><w:tcW w:w="${w0}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ''}${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>${sub.join('')}</w:tc>`);
+        out.push(`<w:tc><w:tcPr><w:tcW w:w="${w0}" w:type="dxa"/>${span > 1 ? `<w:gridSpan w:val="${span}"/>` : ''}${head ? '<w:tcBorders><w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/></w:tcBorders>' : ''}${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>${sub.join('')}</w:tc>`);
       });
       for (; used < ncol; used++) out.push(`<w:tc><w:tcPr><w:tcW w:w="${widths[used]}" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:pStyle w:val="TableText"/></w:pPr></w:p></w:tc>`);
       out.push('</w:tr>');
@@ -52674,7 +52674,7 @@ class Q54Writer {
 <w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/><w:uiPriority w:val="1"/><w:semiHidden/></w:style>
 <w:style w:type="character" w:styleId="HTMLCode"><w:name w:val="HTML Code"/><w:basedOn w:val="DefaultParagraphFont"/><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="19"/></w:rPr></w:style>
 <w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>
-<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:uiPriority w:val="39"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/><w:left w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/><w:right w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="A6A6A6"/></w:tblBorders></w:tblPr></w:style>
+<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/><w:uiPriority w:val="39"/><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="12" w:space="0" w:color="000000"/><w:left w:val="nil"/><w:bottom w:val="single" w:sz="12" w:space="0" w:color="000000"/><w:right w:val="nil"/><w:insideH w:val="nil"/><w:insideV w:val="nil"/></w:tblBorders></w:tblPr></w:style>
 <w:style w:type="paragraph" w:styleId="Footer"><w:name w:val="footer"/><w:basedOn w:val="Normal"/><w:pPr><w:jc w:val="center"/></w:pPr><w:rPr><w:color w:val="808080"/><w:sz w:val="16"/></w:rPr></w:style>
 </w:styles>`;
     const lvl = (i, ordered) => ordered
@@ -65279,5 +65279,359 @@ function purgeNoteUpdate() {
   setTimeout(purgeNoteUpdate, 600); setTimeout(purgeNoteUpdate, 2500);
 })();
 </script>
+<style id="x622-style">
+/* =====================================================================
+   4Cast Lab v6.2.2: charts and tables (spec "4Cast Lab v6.2.2 - Spec:
+   charts and tables", 6 Dec 2026). Appearance only: every table keeps its
+   sorting, resizing, sticky header, Copy, Excel and help (T0).
+   ===================================================================== */
+
+/* ---------- T4: all tables on screen (option 2) ---------- */
+.metrics-table { width: auto !important; max-width: 100%; border-collapse: separate !important; border-spacing: 0; font-size: 14px; }
+.metrics-table th, .metrics-table td { border: 0 !important; border-bottom: 1px solid var(--border-soft, rgba(148, 163, 184, 0.35)) !important; padding: 8px 14px; }
+.metrics-table th { font-size: 13px; font-weight: 600; }
+.metrics-table thead tr:last-child > th,
+.metrics-table thead th[rowspan] { border-bottom: 2px solid var(--border) !important; }
+.metrics-table > tbody:first-child > tr:first-child > th { border-bottom: 2px solid var(--border) !important; }
+.metrics-table tbody tr:nth-child(even) > td { background-image: linear-gradient(rgba(127, 140, 160, 0.07), rgba(127, 140, 160, 0.07)); }
+.metrics-table td { font-size: 14px; }
+
+/* the model comparison table (Model Performance Metrics) */
+table.v46-perf { font-size: 14px !important; }
+.v46-perf th { font-size: 13px; }
+.v46-perf td { text-align: right; padding: 9px 14px; }
+.v46-perf td:first-child { text-align: left; }
+.v46-perf th.v46-g-cv, .v46-perf th.v46-g-test, .v46-perf th.v46-g-nest { border-radius: 8px 8px 0 0; padding-top: 9px; padding-bottom: 9px; }
+.v46-perf tr.v46-selrow > td:not(.v46-cv) { background-color: transparent !important; }
+.v46-perf tr.v46-selrow > td:first-child { background-color: var(--card, #fff) !important; box-shadow: inset 4px 0 0 var(--accent) !important; }
+.v46-perf tr.v46-selrow > td.v46-cv { background-color: rgba(219, 234, 254, 0.35) !important; }
+body.dark .v46-perf tr.v46-selrow > td.v46-cv { background-color: rgba(59, 130, 246, 0.12) !important; }
+.v46-selbadge { font-size: 11px !important; padding: 2px 8px !important; border-radius: 10px !important; margin-left: 8px !important; vertical-align: 1px; }
+.v46-perf thead th { cursor: default; }
+.v46-perf thead tr:last-child th, .v46-perf thead th[rowspan] { cursor: pointer; }
+
+/* ---------- T6: sort controls (option 2, pill) ---------- */
+.x622-pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; margin: -3px -6px; border-radius: 999px; cursor: pointer; white-space: nowrap; transition: background-color 0.12s, color 0.12s; }
+.x622-pill[data-ar]:not([data-ar=""])::after { content: attr(data-ar); font-weight: 700; font-size: 12px; }
+th.x622-sth { cursor: pointer; }
+th.x622-sth:hover .x622-pill, .v46-perf th:hover .x622-pill { background-color: rgba(2, 132, 199, 0.12); background-color: color-mix(in srgb, var(--accent) 14%, transparent); }
+.x622-pill.on, th.x622-sth:hover .x622-pill.on, .v46-perf th:hover .x622-pill.on { background-color: var(--accent) !important; color: var(--on-accent, #fff) !important; }
+th.x622-sth .v41-sort { display: none !important; }
+.v46-sorti { display: none !important; }
+
+/* ---------- T2: Multi-Criterion Feature Ranking (style C, bars) ---------- */
+.x622-rank th { font-size: 13px; font-weight: 600; text-align: right; }
+.x622-rank th:first-child { text-align: left; }
+.x622-rank td { text-align: right; font-size: 14.5px; }
+.x622-rank td:first-child { text-align: left; font-weight: 600; white-space: nowrap; }
+.x622-rank td:first-child::before { content: attr(data-rank); display: inline-block; min-width: 22px; height: 22px; line-height: 22px; padding: 0 3px; box-sizing: border-box; border-radius: 11px; background: var(--navy, #1F3864); color: var(--on-navy, #fff); font-size: 11.5px; font-weight: 600; text-align: center; margin-right: 10px; vertical-align: 1px; }
+.x622-rank td.x622-lo:first-child::before { background: rgba(148, 163, 184, 0.35); color: var(--text); }
+.x622-bar { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
+.x622-track { display: inline-block; width: 150px; height: 12px; }
+.x622-b { display: block; height: 12px; border-radius: 3px; background: var(--accent); min-width: 2px; }
+.x622-b.neg { background: #b45309; }
+.x622-ci { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.x622-rank th .info-hint { text-transform: none; letter-spacing: 0; }
+
+/* ---------- T3: Ranks by criterion (style D, heat map) ---------- */
+table.x622-heat td:not(:first-child) { text-align: center !important; border-left: 2px solid var(--card, #fff) !important; border-right: 2px solid var(--card, #fff) !important; }
+table.x622-heat tbody tr:nth-child(even) > td { background-image: none !important; }
+
+/* ---------- T5: reports on screen (journal) ---------- */
+.report-view table { border-collapse: collapse !important; border-top: 2px solid #222 !important; border-bottom: 2px solid #222 !important; }
+.report-view table th, .report-view table td { border: 0 !important; background: transparent !important; }
+.report-view table thead tr:last-child th, .report-view table > tbody:first-child > tr:first-child > th { border-bottom: 1px solid #222 !important; }
+</style>
+<script>
+/* =====================================================================
+   4Cast Lab v6.2.2: charts and tables (logic). See the style block above.
+   ===================================================================== */
+(function () {
+  const X622 = window.X622 = { accent: null };
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const arrow = d => d === 'desc' ? ' ↓' : d === 'asc' ? ' ↑' : '';
+
+  /* ---------- T6: generic tables (v41): the label in a pill, numbers high to low first ---------- */
+  function x622SyncV41(table) {
+    const head = v41HeaderRow(table); if (!head) return;
+    Array.from(head.cells).forEach(th => {
+      const pill = th.querySelector(':scope > .x622-pill'); if (!pill) return;
+      const d = th.classList.contains('v41-desc') ? 'desc' : th.classList.contains('v41-asc') ? 'asc' : '';
+      pill.classList.toggle('on', !!d); pill.setAttribute('data-ar', arrow(d));
+    });
+  }
+  function x622PillV41(table) {
+    const head = v41HeaderRow(table); if (!head) return;
+    Array.from(head.cells).forEach(th => {
+      if (th.querySelector(':scope > .x622-pill')) return;
+      const stop = n => n.nodeType === 1 && n.matches('.info-hint, .v41-help, .v41-sort, button, input, select, a');
+      const nodes = [];
+      for (const n of Array.from(th.childNodes)) { if (stop(n)) break; nodes.push(n); }
+      if (!nodes.length || !nodes.some(n => (n.textContent || '').trim())) return;
+      const pill = document.createElement('span'); pill.className = 'x622-pill'; pill.setAttribute('data-ar', '');
+      th.insertBefore(pill, nodes[0]); nodes.forEach(n => pill.appendChild(n));
+      th.classList.add('x622-sth');
+    });
+    x622SyncV41(table);
+  }
+  window.x622PillV41 = x622PillV41;
+  if (typeof v41MakeSortable === 'function') {
+    const oMake = v41MakeSortable;
+    v41MakeSortable = function (table) { const r = oMake.apply(this, arguments); try { x622PillV41(table); } catch (e) { console.error('x622 pill', e); } return r; };
+  }
+  if (typeof v41SortTable === 'function') {
+    v41SortTable = function (table, col, th) {
+      const head = v41HeaderRow(table);
+      const rows = v41BodyRows(table, head);
+      if (!rows.length) return;
+      rows.forEach((r, i) => { if (r.dataset.v41i === undefined) r.dataset.v41i = String(i); });
+      const vals = rows.map(r => v41ParseCell(r.cells[col] ? r.cells[col].innerText : ''));
+      const numeric = vals.filter(v => Number.isFinite(v.num)).length >= Math.max(1, Math.ceil(0.6 * vals.filter(v => v.str).length));
+      const cur = th.classList.contains('v41-asc') ? 'asc' : (th.classList.contains('v41-desc') ? 'desc' : 'none');
+      const seq = numeric ? ['none', 'desc', 'asc'] : ['none', 'asc', 'desc'];      // v6.2.2: numbers high to low first
+      const next = seq[(seq.indexOf(cur) + 1) % 3];
+      Array.from(head.cells).forEach(c => { c.classList.remove('v41-asc', 'v41-desc'); c.setAttribute('aria-sort', 'none'); });
+      let ordered;
+      if (next === 'none') {
+        ordered = rows.slice().sort((a, b) => Number(a.dataset.v41i) - Number(b.dataset.v41i));
+      } else {
+        th.classList.add(next === 'asc' ? 'v41-asc' : 'v41-desc');
+        th.setAttribute('aria-sort', next === 'asc' ? 'ascending' : 'descending');
+        const idx = rows.map((r, i) => i);
+        const dir = next === 'asc' ? 1 : -1;
+        idx.sort((i, j) => {
+          const a = vals[i], b = vals[j];
+          if (numeric) {
+            const fa = Number.isFinite(a.num), fb = Number.isFinite(b.num);
+            if (fa && fb && a.num !== b.num) return dir * (a.num - b.num);
+            if (fa !== fb) return fa ? -1 : 1;
+          } else if (a.str !== b.str) {
+            return dir * a.str.localeCompare(b.str, undefined, { numeric: true, sensitivity: 'base' });
+          }
+          return Number(rows[i].dataset.v41i) - Number(rows[j].dataset.v41i);
+        });
+        ordered = idx.map(i => rows[i]);
+      }
+      const parent = rows[0].parentNode;
+      ordered.forEach(r => parent.appendChild(r));
+      x622SyncV41(table);
+    };
+  }
+  if (typeof v41ResetAllSorts === 'function') {
+    const oReset = v41ResetAllSorts;
+    v41ResetAllSorts = function () { const r = oReset.apply(this, arguments); try { document.querySelectorAll('table[data-v41sort="1"]').forEach(x622SyncV41); } catch (e) {} return r; };
+  }
+  // tables made sortable before this layer loaded
+  try { document.querySelectorAll('table[data-v41sort="1"]').forEach(x622PillV41); } catch (e) {}
+
+  /* ---------- T6: the model comparison table (v46): pill, whole header clickable ---------- */
+  if (typeof v46SortHead === 'function') {
+    v46SortHead = function (g, k, name) {
+      const s = V46.sort, on = !!(s && s.g === g && s.k === k);
+      let ar = '';
+      if (on) {
+        let best = 'max';
+        try {
+          const isC = !!(globalState && globalState.isClassification);
+          if (g === 'alg') best = 'min';                                   // first click A to Z
+          else { const kk = (g === 'nest') ? v46SelKey(isC) : k; best = ((v46Cols(isC).find(c => c[0] === kk)) || [])[3] || 'max'; }
+        } catch (e) {}
+        const highFirst = (best === 'max') === (s.dir === 1);
+        ar = highFirst ? ' ↓' : ' ↑';
+      }
+      return `<span class="v46-sorth x622-pill${on ? ' on' : ''}" data-ar="${ar}" onclick="v46Sort('${g}','${k}')" title="Sort by this column">${name}</span>`;
+    };
+  }
+  document.addEventListener('click', e => {
+    const th = e.target.closest && e.target.closest('table.v46-perf th, table.x622-rank th');
+    if (!th) return;
+    if (e.target.closest('.v46-sorth, .x622-pill, button, .info-hint, .v41-help, a, input, select')) return;
+    const p = th.querySelector('.v46-sorth, .x622-pill'); if (p) p.click();
+  });
+
+  /* ---------- T2: Multi-Criterion Feature Ranking, style C ---------- */
+  const RK_COLS = [
+    ['feature', 'Feature', null],
+    ['corr', 'Correlation to Y', null],
+    ['perm', 'Permutation Importance', () => (globalState && globalState.isClassification)
+      ? 'Drop in Test Set accuracy, in percentage points, when this feature is randomly shuffled.'
+      : 'Increase in Test Set MSE when this feature is randomly shuffled, as a percentage of the unshuffled MSE. The raw increase, in squared target units, is in the tooltip on each value and in the Excel export.'],
+    ['shap', 'SHAP Value (approx.)', () => 'Approximate Shapley value via Monte Carlo sampling (Strumbelj & Kononenko, 2010): the average marginal contribution of this feature to the model\'s output, estimated by adding features one at a time in random orders.'],
+    ['mdi', 'Tree-Based MDI', () => 'Mean Decrease in Impurity: how much this feature reduces prediction error when used to split an auxiliary decision tree fit on the training data. Computed independently of whichever algorithm you actually trained.'],
+    ['mi', 'Mutual Information (MI)', null]
+  ];
+  function x622RankFmt(k, row) {
+    const isC = !!(globalState && globalState.isClassification);
+    if (k === 'perm') return fmtPermImportance(row.perm, isC);
+    if (k === 'mdi') return Number.isFinite(row.mdi) ? (row.mdi * 100).toFixed(2) + '%' : 'N/A';
+    return fmtMetric(row[k], 3);
+  }
+  function x622Ranking() {
+    const out = document.getElementById('featureRankingOutput');
+    if (!out || !globalRankingData || !globalRankingData.length) return;
+    const col = currentSortCol, asc = currentSortAsc;
+    const sorted = [...globalRankingData].sort((a, b) => {
+      const vA = a[col], vB = b[col];
+      if (col === 'feature') return asc ? String(vA).localeCompare(String(vB)) : String(vB).localeCompare(String(vA));
+      if (!Number.isFinite(vA) && !Number.isFinite(vB)) return 0;
+      if (!Number.isFinite(vA)) return 1;
+      if (!Number.isFinite(vB)) return -1;
+      return asc ? (vA - vB) : (vB - vA);
+    });
+    const barCol = col !== 'feature' ? col : null;
+    const maxAbs = barCol ? Math.max(1e-300, ...globalRankingData.map(r => Math.abs(r[barCol])).filter(Number.isFinite)) : 1;
+    const isC = !!(globalState && globalState.isClassification);
+    let h = `<table class="metrics-table sticky-header-table x622-rank v41-nosort"><thead><tr>`;
+    RK_COLS.forEach(([k, name, help]) => {
+      const on = k === col, ar = on ? (asc ? ' ↑' : ' ↓') : '';
+      h += `<th class="x622-sth"><span class="x622-pill${on ? ' on' : ''}" data-ar="${ar}" onclick="toggleSortRanking('${k}')">${esc(name)}</span>${help ? `<span class="info-hint" title="${esc(help())}">?</span>` : ''}</th>`;
+    });
+    h += `</tr></thead><tbody>`;
+    sorted.forEach((row, i) => {
+      h += `<tr><td data-rank="${i + 1}" class="${i >= 4 ? 'x622-lo' : ''}">${esc(row.feature)}</td>`;
+      RK_COLS.slice(1).forEach(([k]) => {
+        const txt = x622RankFmt(k, row);
+        const ci = (k === 'perm' && Number.isFinite(row.permLo) && row.permRepeats > 1)
+          ? `<div class="x622-ci">95% CI ${fmtPermImportance(row.permLo, isC)} to ${fmtPermImportance(row.permHi, isC)}</div>` : '';
+        const tip = (k === 'perm' && !isC && Number.isFinite(row.permRaw)) ? ` title="Raw increase in MSE: ${fmtMetric(row.permRaw, 4)}"` : '';
+        if (k === barCol) {
+          const v = row[k], w = Number.isFinite(v) ? Math.max(0, Math.min(100, 100 * Math.abs(v) / maxAbs)) : 0;
+          const neg = Number.isFinite(v) && v < 0 ? ' neg' : '';
+          h += `<td${tip}><div class="x622-bar"><span class="x622-track"><span class="x622-b${neg}" style="width:${w.toFixed(1)}%"></span></span><span>${txt}</span></div>${ci}</td>`;
+        } else {
+          h += `<td${tip}>${txt}${ci}</td>`;
+        }
+      });
+      h += `</tr>`;
+    });
+    h += `</tbody></table>`;
+    out.innerHTML = h;
+  }
+
+  /* ---------- T3: Ranks by criterion, style D ---------- */
+  function x622RanksHeat() {
+    const box = document.getElementById('v45RankBox'); if (!box) return;
+    const tb = box.querySelector('table'); if (!tb || !tb.tBodies[0]) return;
+    tb.classList.add('x622-heat');
+    const rows = Array.from(tb.tBodies[0].rows); const n = rows.length; if (n < 2) return;
+    const ncol = rows[0].cells.length;
+    for (let c = 1; c < ncol; c++) {
+      const vals = rows.map(r => parseFloat((r.cells[c] ? r.cells[c].textContent : '').replace(',', '.')));
+      const fin = vals.filter(Number.isFinite); if (!fin.length) continue;
+      const lo = Math.min(...fin), hi = Math.max(...fin);
+      rows.forEach((r, i) => {
+        const td = r.cells[c]; if (!td || !Number.isFinite(vals[i])) return;
+        const t = hi > lo ? (hi - vals[i]) / (hi - lo) : 1;                  // rank 1 darkest
+        const pct = Math.round(8 + 72 * t);
+        const rgb = X622.accentRgb();
+        td.style.background = `rgba(${rgb},${(pct / 100).toFixed(2)})`;
+        td.style.background = `color-mix(in srgb, var(--accent) ${pct}%, transparent)`;
+        td.style.color = t > 0.55 ? '#fff' : '';
+        td.classList.add('x622-hc');
+      });
+    }
+  }
+  X622.accentRgb = function () {
+    try {
+      const v = getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#0284c7';
+      if (/^#/.test(v)) { let x = v.slice(1); if (x.length === 3) x = x.split('').map(c => c + c).join(''); const n = parseInt(x, 16); return `${(n >> 16) & 255},${(n >> 8) & 255},${n & 255}`; }
+      const m = v.match(/(\d+)\D+(\d+)\D+(\d+)/); if (m) return `${m[1]},${m[2]},${m[3]}`;
+    } catch (e) {}
+    return '2,132,199';
+  };
+  if (typeof renderFeatureRankingTable === 'function') {
+    const oR = renderFeatureRankingTable;
+    renderFeatureRankingTable = function () {
+      const r = oR.apply(this, arguments);
+      try { x622Ranking(); } catch (e) { console.error('x622 ranking', e); }
+      try { x622RanksHeat(); } catch (e) { console.error('x622 ranks', e); }
+      return r;
+    };
+  }
+
+  /* ---------- T5: Copy gives a journal table (horizontal rules only, no colours) ---------- */
+  window.x622JournalHTML = function (clone) {
+    const rows = Array.from(clone.rows || []);
+    const headRows = clone.tHead ? Array.from(clone.tHead.rows) : (rows[0] && Array.from(rows[0].cells).every(c => c.tagName === 'TH') ? [rows[0]] : []);
+    const lastHead = headRows[headRows.length - 1];
+    rows.forEach(r => Array.from(r.cells).forEach(c => {
+      ['background', 'background-color', 'background-image', 'color', 'box-shadow', 'border'].forEach(p => { try { c.style.removeProperty(p); } catch (e) {} });
+      c.removeAttribute('bgcolor'); c.removeAttribute('class');
+      const bottom = (headRows.indexOf(r) >= 0 && r === lastHead) || (c.rowSpan > 1 && headRows.indexOf(r) >= 0) ? 'border-bottom:0.75pt solid #000;' : '';
+      c.setAttribute('style', (c.getAttribute('style') || '') + `;padding:3pt 7pt;${bottom}${c.tagName === 'TH' ? 'font-weight:bold;' : ''}`);
+    }));
+    clone.querySelectorAll('[data-rank]').forEach(td => { const t = td.getAttribute('data-rank'); if (t) td.insertAdjacentText('afterbegin', t + '. '); });
+    clone.querySelectorAll('.x622-track').forEach(x => x.remove());
+    clone.querySelectorAll('*').forEach(el => { Array.from(el.attributes).forEach(a => { if (/^(on|data-)/i.test(a.name) || a.name === 'class' || a.name === 'title') el.removeAttribute(a.name); }); if (el.style) { el.style.removeProperty('top'); el.style.removeProperty('position'); el.style.removeProperty('left'); } });
+    return '<table style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:11pt;border-top:1.5pt solid #000;border-bottom:1.5pt solid #000;">' + clone.innerHTML + '</table>';
+  };
+
+
+  /* ---------- T5: exported and printed reports use journal tables ---------- */
+  if (typeof v41ReportCSS === 'function') {
+    const oCSS = v41ReportCSS;
+    v41ReportCSS = function () {
+      return oCSS.apply(this, arguments) + `
+    table { border-collapse:collapse !important; border-top:2px solid #222 !important; border-bottom:2px solid #222 !important; }
+    th, td { border:0 !important; background:transparent !important; }
+    thead tr:last-child th, thead th[rowspan], table > tbody:first-child > tr:first-child > th { border-bottom:1px solid #222 !important; }`;
+    };
+  }
+
+  /* ---------- T1: every chart axis that names variables shows every name ---------- */
+  try {
+    const dateLike = l => /^\d{4}([-/.]\d{1,2})?([-/.]\d{1,2})?$/.test(String(l)) || /^(Q[1-4]|\d{4}Q[1-4])/.test(String(l));
+    const x622Labels = function (chart) {
+        try {
+          const cfg = chart.config.options || (chart.config.options = {});
+          const type = chart.config.type, data = chart.config.data || {};
+          const sc = cfg.scales || (cfg.scales = {});
+          const horiz = cfg.indexAxis === 'y';
+          let axis = null, n = 0;
+          if (horiz && (type === 'bar' || !type)) { axis = 'y'; n = (data.labels || []).length; }
+          else if ((type === 'scatter' || type === 'bubble') && sc.y && sc.y.ticks && sc.y.ticks.stepSize === 1 && typeof sc.y.ticks.callback === 'function') {
+            axis = 'y';
+            let mx = -Infinity; (data.datasets || []).forEach(d => (d.data || []).forEach(p => { if (p && Number.isFinite(p.y)) mx = Math.max(mx, p.y); }));
+            n = Number.isFinite(mx) ? Math.round(mx) + 1 : 0;
+            const nn = n;   // one tick on each row (0 .. n-1), not from the axis minimum
+            if (nn >= 2) sc.y.afterBuildTicks = ax => { ax.ticks = Array.from({ length: nn }, (_, i) => ({ value: i })); };
+          } else if (type === 'bar' && !horiz) {
+            const L = data.labels || [];
+            if (L.length >= 2 && L.length <= 80 && L.every(l => typeof l === 'string' && !dateLike(l))) { axis = 'x'; n = L.length; }
+          }
+          if (!axis || n < 2) return;
+          sc[axis] = sc[axis] || {};
+          sc[axis].ticks = sc[axis].ticks || {};
+          sc[axis].ticks.autoSkip = false;
+          if (axis === 'x') { sc.x.ticks.maxRotation = 90; sc.x.ticks.minRotation = 0; return; }
+          const need = Math.round(n * 22 + 90);
+          const box = chart.canvas && chart.canvas.parentNode;
+          if (box) {
+            const cur = box.clientHeight || parseFloat(getComputedStyle(box).height) || 0;
+            if (cur < need) { box.style.height = need + 'px'; box.style.maxHeight = 'none'; }
+            if (cur < need || box.dataset.x622h) { cfg.maintainAspectRatio = false; box.dataset.x622h = '1'; box.classList.add('v45-tall'); }
+          }
+        } catch (e) { console.error('x622 labels', e); }
+    };
+    Chart.register({ id: 'x622AllLabels', beforeInit: x622Labels, beforeUpdate: x622Labels });
+  } catch (e) { console.error('x622 chart plugin', e); }
+})();
+
+/* ---------- What's new in 6.2.2 ---------- */
+(function () {
+  try {
+    const items = [
+      ['<b>Every variable name on every chart:</b> the SHAP Summary, the SHAP Beeswarm and the other charts that list variables showed only every second name when the names did not fit. They now show all of them, and the chart grows taller with the number of variables.', null, 1],
+      ['<b>New look for the tables:</b> larger numbers, columns only as wide as their content, light alternating rows, thin row lines. In Model Performance Metrics the CV columns stay blue and the Test Set columns green, and the model selected by CV has a blue mark on its row.', null, 1],
+      ['<b>Multi-Criterion Feature Ranking</b> shows a rank number and a bar beside each value of the column it is sorted by; the bar moves to the column you sort. <b>Ranks by criterion</b> is a heat map: the darker the cell, the more important the variable for that criterion.', null, 1],
+      ['<b>Sorting:</b> click anywhere on a column title, not only the small arrows. The sorted column turns into a blue pill with ↓ (high to low) or ↑ (low to high). Numbers sort high to low on the first click.', null, 1],
+      ['<b>Reports and Copy:</b> tables in the reports and tables copied with the Copy button use the style of journals: horizontal rules only, no colours.', null, 1]
+    ];
+    Q51_NEWS.unshift(['6.2.2', 'December 2026', items]);
+  } catch (e) { console.error('v622 news', e); }
+})();
+</script>
+
+
 </body>
 </html>
