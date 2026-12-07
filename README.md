@@ -1,6 +1,6 @@
 **Train - Test - Forecast - Explain**
 
-Latest version: 6.2.2 (December 2026)
+Latest version: 6.3 (December 2026)
 
 **4Cast Lab** is a free research and teaching laboratory for **machine learning**, **econometrics** and **causal analysis**, designed for students, instructors and researchers.
 

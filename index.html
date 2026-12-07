@@ -5497,7 +5497,7 @@ function handleFileUpload(e, forcedEncoding) {
       res = importTabularFile(file.name, evt.target.result, { encoding: forcedEncoding || 'auto' });
     } catch (err) {
       console.error(err);
-      showValidationBanner('Could not read this file: ' + (err && err.message ? err.message : err));
+      showValidationBanner(x63ReadErrMsg(err));
       return;
     }
     importReport = res.report;
@@ -5951,7 +5951,9 @@ function preprocessRawData(data, targetName) {
           // Keep meta/date variables in dataset without one-hot encoding
         } else {
           const uniqueCats = Array.from(new Set(colVals)).filter(v => v !== null && v !== undefined && v !== '');
+          const x63drop = x63IfBinaryDrop(uniqueCats, colVals);   // v6.3 A21
           uniqueCats.forEach(cat => {
+            if (x63drop !== null && cat === x63drop) return;
             const nm = `${key}_${cat}`; if (v621Drop.has(nm)) { cleaned.forEach(r => delete r[nm]); v621Drop.delete(nm); }   // v6.2.1: as before when a dummy reuses a removed name
             cleaned.forEach(r => {
               r[nm] = (r[key] === cat) ? 1 : 0;
@@ -6269,9 +6271,11 @@ function renderDescriptiveStats() {
   let vifs = [];
   if (featCols.length > 0) {
     // v4.2.1: rows with a gap in any feature are left out of the VIF
-    const X_raw = processedData.map(r => featCols.map(f => numOrNaN(r[f])))
+    const x63vc = typeof x63VifColumns === 'function' ? x63VifColumns(featCols) : { cols: featCols, ref: new Set() };   // v6.3 A26 item 5
+    const X_raw = processedData.map(r => x63vc.cols.map(f => numOrNaN(r[f])))
       .filter(row => row.every(Number.isFinite));
-    vifs = X_raw.length > featCols.length + 1 ? (typeof q51Vif === 'function' ? q51Vif(featCols, X_raw) : calculateVIF(X_raw)) : [];
+    vifs = X_raw.length > x63vc.cols.length + 1 ? (typeof q51Vif === 'function' ? q51Vif(x63vc.cols, X_raw) : calculateVIF(X_raw)) : [];
+    if (vifs.length && x63vc.ref.size) vifs = featCols.map(f => x63vc.ref.has(f) ? -1 : vifs[x63vc.cols.indexOf(f)]);
   }
   const __vifWait = typeof q51VifCell === 'function' ? q51VifCell(featCols, vifs) : null;   // v5.1: VIF still computing / waiting for a click
 
@@ -6291,11 +6295,12 @@ function renderDescriptiveStats() {
     let vifStr = 'N/A (Target)';
 
     if (featIdx !== -1 && __vifWait) vifStr = __vifWait;
+    else if (featIdx !== -1 && vifs[featIdx] === -1) vifStr = '<span style="color:var(--muted);">reference category</span>';
     else if (featIdx !== -1 && vifs[featIdx]) {
       const val = vifs[featIdx];
       const cls = val > 5 ? 'vif-high' : '';
       const capped = val >= 99.9;
-      vifStr = `<span class="${cls}">${capped ? '≥99.9' : val.toFixed(2)} ${val > 10 ? '(Severe Collinearity!)' : ''}</span>`;
+      vifStr = `<span class="${cls}">${capped ? '≥99.9' : val.toFixed(2)} ${val > 10 ? '(Severe Collinearity!)' : ''}</span>`;   // v6.3 A26 item 5: dummies are scored with one reference category left out (x63 layer)
     }
 
     // v6.0: the real standard deviation (safeStd returns 1 for a constant column, a fallback
@@ -6551,7 +6556,9 @@ function encodeCategoricalsAndTarget(data, targetName) {
           // Keep meta/date variables in dataset without one-hot encoding
         } else {
           const uniqueCats = Array.from(new Set(colVals)).filter(v => v !== null && v !== undefined && v !== '');
+          const x63drop = x63IfBinaryDrop(uniqueCats, colVals);   // v6.3 A21
           uniqueCats.forEach(cat => {
+            if (x63drop !== null && cat === x63drop) return;
             const nm = `${key}_${cat}`; if (v621Drop.has(nm)) { cleaned.forEach(r => delete r[nm]); v621Drop.delete(nm); }   // v6.2.1: as before when a dummy reuses a removed name
             cleaned.forEach(r => { r[nm] = (r[key] === cat) ? 1 : 0; });
           });
@@ -7817,8 +7824,9 @@ function fitModel(modelType, X_train, y_train, params, isClassification, randFun
    whichever base learner overfits hardest. This changes Stacking's
    actual numeric output vs. the old naive average (an intentional
    correctness fix, not a bug). */
-function fitStackingModel(X, y, isClassification, randFunc) {
+function fitStackingModel(X, y, isClassification, randFunc, sw) {
   const n = X.length;
+  if (!(sw && isClassification)) sw = null;   // v6.3 A2: class weights (balanced) reach the base learners and the meta-learner
   const kFoldsForStacking = Math.min(5, Math.max(2, n));
   const indices = fisherYatesShuffle(Array.from({ length: n }, (_, i) => i), randFunc);
   const foldSize = Math.max(1, Math.floor(n / kFoldsForStacking));
@@ -7837,8 +7845,9 @@ function fitStackingModel(X, y, isClassification, randFunc) {
     const X_tr = trainIdx.map(i => X[i]), y_tr = trainIdx.map(i => y[i]);
     const X_va = valIdx.map(i => X[i]);
 
-    const m1 = fitModel('logit', X_tr, y_tr, {}, isClassification, randFunc);
-    const m2 = fitModel('knn', X_tr, y_tr, { k: 5 }, isClassification, randFunc);
+    const sw_tr = sw ? trainIdx.map(i => sw[i]) : null;
+    const m1 = sw ? v45FitLinearFamily(X_tr, y_tr, {}, true, sw_tr) : fitModel('logit', X_tr, y_tr, {}, isClassification, randFunc);
+    const m2 = sw ? v45FitKnn(X_tr, y_tr, { k: 5 }, true, sw_tr) : fitModel('knn', X_tr, y_tr, { k: 5 }, isClassification, randFunc);
     const p1 = m1.predict(X_va), p2 = m2.predict(X_va);
     valIdx.forEach((idx, k) => { oof1[idx] = p1[k]; oof2[idx] = p2[k]; });
   }
@@ -7849,10 +7858,10 @@ function fitStackingModel(X, y, isClassification, randFunc) {
   // [0,1] (a different, generally worse-calibrated combination rule).
   // Regression keeps ordinary least squares, the right tool for combining
   // two real-valued base predictions.
-  const metaModel = isClassification ? trainLogisticRegression(metaX, y, {}) : solveLinearRegression(metaX, y);
+  const metaModel = sw ? v45ElasticNetLogistic(metaX, y, 1, 0, sw) : isClassification ? trainLogisticRegression(metaX, y, {}) : solveLinearRegression(metaX, y);
 
-  const m1Full = fitModel('logit', X, y, {}, isClassification, randFunc);
-  const m2Full = fitModel('knn', X, y, { k: 5 }, isClassification, randFunc);
+  const m1Full = sw ? v45FitLinearFamily(X, y, {}, true, sw) : fitModel('logit', X, y, {}, isClassification, randFunc);
+  const m2Full = sw ? v45FitKnn(X, y, { k: 5 }, true, sw) : fitModel('knn', X, y, { k: 5 }, isClassification, randFunc);
 
   return {
     predict: (X_test) => {
@@ -9530,7 +9539,7 @@ function withLightCharts(fn) {
    Either can be printed alone or the two combined into one document.
    =================================================================== */
 
-const APP_VERSION = '6.2.2';
+const APP_VERSION = '6.3';
 let currentReportHTML = '';
 let currentReportTitle = '';
 
@@ -9778,7 +9787,7 @@ function buildResultsReport() {
   h += `<p>${st.isClassification
     ? 'ROC-AUC and PR-AUC are threshold-independent and describe ranking quality; accuracy, sensitivity, specificity, precision and F1 all depend on the decision threshold and move when it moves. Under class imbalance PR-AUC and the Matthews correlation are more informative than accuracy, whose no-skill value is the majority-class share rather than 50%. The Brier score and log loss are proper scoring rules: they reward a model for being both discriminating and well calibrated, which the calibration diagram shows directly.'
     : 'R² is computed on the Test Set and can be negative, which simply means the model does worse than predicting the sample mean. RMSE and MAE are in the target\'s own units and are not comparable across datasets; MASE and the benchmark ratio are, which is why they are reported. The residual diagnostics matter as much as the point metrics: autocorrelated out-of-sample errors mean predictable structure was left unused, and heteroskedastic errors invalidate classical standard errors.'}</p>`;
-  h += `<p style="color:#b45309;"><b>Before quoting any number from this report:</b> the Test Set informed at least one choice made during this run, so these figures are selection statistics. They describe how the chosen model scored on the sample it was chosen with. A clean estimate needs a partition untouched by any selection decision.</p>`;
+  { const why = x63TestInformed(); if (why.length) h += `<p style="color:#b45309;"><b>Before quoting any number from this report:</b> the Test Set informed a choice made during this run (${why.join('; ')}), so the figures that depend on that choice are selection statistics. They describe how the chosen setting scored on the sample it was chosen with. A clean estimate needs a partition untouched by any selection decision.</p>`; }   // v6.3 A26 item 12
   return h;
 }
 
@@ -13772,7 +13781,8 @@ function bootstrapReportSection(includeFigures) {
     }
   });
 
-  h += `<p style="color:#b45309;"><b>Reading these intervals.</b> A bootstrap interval describes the sampling variability of a statistic computed on this data. It does not remove selection bias: the Test Set informed at least one choice made during this run, so the centre of interval B is itself a selection statistic and the interval is centred on an optimistic point. The bootstrap widens the number; it does not de-bias it.</p>`;
+  { const why = x63TestInformed(); h += why.length ? `<p style="color:#b45309;"><b>Reading these intervals.</b> A bootstrap interval describes the sampling variability of a statistic computed on this data. It does not remove selection bias: the Test Set informed a choice made during this run (${why.join('; ')}), so the centre of interval B is itself a selection statistic and the interval is centred on an optimistic point. The bootstrap widens the number; it does not de-bias it.</p>`
+      : `<p><b>Reading these intervals.</b> A bootstrap interval describes the sampling variability of a statistic computed on this data. The model, its hyperparameters and its threshold were chosen without the Test Set, so interval B is centred on an unbiased estimate.</p>`; }   // v6.3 A26 item 12
   return h;
 }
 
@@ -13788,10 +13798,13 @@ function bootstrapMethodsParagraph() {
   if (run.blocks.train) blocks.push('the training set was resampled and the model refitted on each resample, giving the sampling distribution of the apparent in-sample fit');
   if (run.blocks.val) blocks.push('the Test Set was resampled with the fitted model held fixed, giving the uncertainty attributable to the finite size of the Test Set');
   if (run.blocks.refit) blocks.push('the model was refitted on bootstrap samples of the training set and scored on the unchanged Test Set, giving the uncertainty attributable to the finite size of the training sample');
+  const x63b = blocks.length ? blocks.join('; ') + '. ' : '';
+  const x63why = x63TestInformed();
   return `<p>Uncertainty in the reported metrics was quantified by ${schemeTxt}, with B = ${run.B} replications and ${methodName} confidence intervals reported at the 90%, 95% and 99% levels. ` +
-    `${blocks.length ? blocks.join('; ') + '. ' : ''}` +
+    (x63b ? x63b.charAt(0).toUpperCase() + x63b.slice(1) : '') +
+    (run.isClassification ? x63BootThrSentence(run) + ' ' : '') +
     `Replications in which a metric was undefined were excluded from that metric's interval and their number is reported. ` +
-    `The intervals describe sampling variability only; they do not correct the selection bias induced by choosing the model with reference to the same Test Set.</p>`;
+    (x63why.length ? `The intervals describe sampling variability only; they do not correct the selection bias of a choice made with the Test Set (${x63why.join('; ')}).</p>` : `The intervals describe sampling variability only.</p>`);
 }
 
 /* ===================================================================
@@ -14393,7 +14406,7 @@ function renderEnsembleTuningBanner(tuned) {
   if (tuned) {
     el.style.display = 'block';
     el.innerHTML = `<div class="x49-cvnote" style="padding:8px 10px; border-radius:6px; font-size:12px; margin-bottom:8px;">
-      Each algorithm below was given its own cross-validated grid search on the training set (${HP_MODE_LABELS[(globalState && globalState.hpMode) || 'quick']}) before being compared, so this is a like-for-like comparison.</div>`;
+      Each algorithm below was tuned by cross-validation on the training set (${x63SearchPhrase()}) before being compared, so this is a like-for-like comparison.</div>`;
   } else {
     el.style.display = 'block';
     el.innerHTML = `<div style="background:#fffbeb; border:1px solid #d97706; color:#92400e; padding:8px 10px; border-radius:6px; font-size:12px; margin-bottom:8px;">
@@ -14775,24 +14788,26 @@ function renderResidualDiagnostics() {
   const r = (name, h0, s, df, p, bad, good) =>
     `<tr><td><b>${name}</b></td><td style="font-size:11px;">${h0}</td><td>${fmtMetric(s, 4)}</td><td>${Number.isFinite(df) ? df : 'N/A'}</td>
      <td>${Number.isFinite(p) ? (p < 1e-4 ? p.toExponential(2) : p.toFixed(4)) : 'N/A'}</td><td>${verdict(p, bad, good)}</td></tr>`;
-  html += r('Ljung-Box', `no autocorrelation up to lag ${h}`, lb.stat, lb.df, lb.p, 'residuals are autocorrelated', 'no autocorrelation detected');
+  const x63ts = st.splitStrategy === 'time_series';   // v6.3 A4: the order-based tests only when the Test Set rows are in time order
+  if (x63ts) html += r('Ljung-Box', `no autocorrelation up to lag ${h}`, lb.stat, lb.df, lb.p, 'residuals are autocorrelated', 'no autocorrelation detected');
   html += r('Jarque-Bera', 'residuals are normally distributed', jb.stat, jb.df, jb.p, 'non-normal residuals', 'normality not rejected');
   html += r('Breusch-Pagan', 'homoskedastic errors', bp.stat, bp.df, bp.p, 'heteroskedasticity present', 'homoskedasticity not rejected');
   html += r('White', 'homoskedastic errors (general form)', wt.stat, wt.df, wt.p, 'heteroskedasticity present', 'homoskedasticity not rejected');
-  html += r('ARCH-LM', `no conditional heteroskedasticity up to lag ${q}`, arch.stat, arch.df, arch.p, 'ARCH effects present', 'no ARCH effects detected');
+  if (x63ts) html += r('ARCH-LM', `no conditional heteroskedasticity up to lag ${q}`, arch.stat, arch.df, arch.p, 'ARCH effects present', 'no ARCH effects detected');
   html += `</table>`;
+  if (!x63ts) html += `<div class="x63-note" style="font-size:12px; margin-top:8px;">Ljung-Box, Durbin-Watson and ARCH-LM are not shown: under a random split the Test Set rows are in random order, so autocorrelation of the residuals has no meaning. Use the Time-Series split to test it.</div>`;
 
   const dwNote = !Number.isFinite(dw) ? '' :
     (dw < 1.5 ? 'below 1.5, indicating <b>positive</b> first-order autocorrelation'
       : dw > 2.5 ? 'above 2.5, indicating <b>negative</b> first-order autocorrelation'
       : 'close to 2, consistent with no first-order autocorrelation');
-  html += `<div style="font-size:12px; margin-top:8px;"><b>Durbin-Watson</b> = ${fmtMetric(dw, 4)}, ${dwNote}.
+  html += `<div style="font-size:12px; margin-top:8px;">${x63ts ? `<b>Durbin-Watson</b> = ${fmtMetric(dw, 4)}, ${dwNote}. ` : ''}
     <span style="color:var(--muted);">(Skewness ${fmtMetric(jb.skew, 3)}, kurtosis ${fmtMetric(jb.kurt, 3)}; a normal distribution has 0 and 3.)</span></div>`;
 
-  if (Number.isFinite(lb.p) && lb.p < 0.05) {
+  if (x63ts && Number.isFinite(lb.p) && lb.p < 0.05) {
     html += `<div style="font-size:11px; color:#b45309; margin-top:6px;">Autocorrelated out-of-sample errors mean there is still predictable structure in the target that the model is not using: consider adding lags of the target or of the predictors.</div>`;
   }
-  if ((Number.isFinite(bp.p) && bp.p < 0.05) || (Number.isFinite(wt.p) && wt.p < 0.05)) {
+  if (((Number.isFinite(bp.p) && bp.p < 0.05) || (Number.isFinite(wt.p) && wt.p < 0.05)) && st.modelType === 'logit' && !st.showingEnsemble) {
     html += `<div style="font-size:11px; color:#b45309; margin-top:6px;">With heteroskedastic errors, classical standard errors are invalid. Use the White or Newey-West option in the inference table above.</div>`;
   }
   out.innerHTML = html;
@@ -15975,6 +15990,7 @@ function handleInferenceFileUpload(e) {
         : `Horizon h = ${hh}: each row's forecast is for ${tn} ${hh} row(s) later; where the file contains that later value it is used to score the forecast.`;
     }
 
+    try { if (globalState && globalState.features && typeof x59RebuildDummies === 'function') { newRawData = newRawData.map(r => Object.assign({}, r)); x59RebuildDummies(newRawData, globalState.features); } } catch (e) { console.error('x63 upload dummies', e); }   // v6.3 A21
     // --- (1) header validation -------------------------------------------
     const present = new Set();
     newRawData.forEach(r => Object.keys(r).forEach(k => present.add(k)));
@@ -16103,7 +16119,7 @@ function handleInferenceFileUpload(e) {
       importTypeOverrides = {};
       res = importTabularFile(file.name, evt.target.result, { sortByDate: false });
     } catch (err) {
-      showValidationBanner("Could not read this file: " + (err && err.message ? err.message : err));
+      showValidationBanner(x63ReadErrMsg(err));
       return;
     } finally { importColumnTypes = savedTypes; importTypeOverrides = savedOverrides; }
     const msgs = importReportMessages(res.report).filter(m => !/^Read as text/.test(m));
@@ -16321,13 +16337,13 @@ function buildMethodsSummaryText() {
 
   const paragraphs = [];
 
-  paragraphs.push(`Dataset: ${currentDatasetFileName || 'an unspecified source'}, comprising ${rawData.length} raw observations and ${features.length} predictor feature(s) (target variable: "${targetCol}"), modeled as a ${isClass ? 'binary classification' : 'regression'} task. Categorical predictors, if any, were one-hot encoded.`);
+  paragraphs.push(x63DatasetSentence(features.length, targetCol, isClass));   // v6.3 A26 items 1, 2 and A21
 
   if (globalState.horizon > 0) {   // v4.3
     paragraphs.push(`Forecast design: direct ${globalState.horizon}-step-ahead forecasting. ${globalState.horizonPreShifted ? `The target column in the imported file already holds ${targetCol} at t+${globalState.horizon} for each observation t (it was shifted before import, so 4Cast Lab did not shift it again; ${targetCol}(t) for the benchmark is read ${globalState.horizon} row(s) earlier in that column)` : `The target of each observation t is ${targetCol} at t+${globalState.horizon} (${globalState.horizon} row(s) later)`}, and all predictors are dated t, so only information available at the forecast origin is used${globalState.includeYt ? `; the current value ${targetCol}(t) is included as a predictor` : ''}. The last ${globalState.horizon} observation(s), whose future value is not yet observed, are excluded from training and evaluation and are used only to produce forecasts beyond the sample. The naive benchmark is the ${globalState.horizon}-step random walk (forecast of ${targetCol}(t+${globalState.horizon}) = ${targetCol}(t)), which also scales the MASE${globalState.embargoAuto ? `; at least h - 1 = ${globalState.embargoAuto} row(s) were removed before the Test Set and before each validation fold, so that every model was trained only on targets already observed when its first forecast was made` : ''}.`);
   }
 
-  let preprocSentence = `Preprocessing: rows with a missing target value were always excluded (never imputed); remaining missing feature values were handled via ${imputeLabel}; ${outlierLabel}; features were standardized using ${scalingLabel}. Imputation parameters and outlier bounds were estimated on the training set only and applied unchanged to the Test Set.${typeof x611MethodsText === 'function' ? x611MethodsText() : ''}`;
+  let preprocSentence = `Preprocessing: rows with a missing target value were always excluded (never imputed); remaining missing feature values were handled via ${imputeLabel}; ${outlierLabel}; features were standardized using ${scalingLabel}. ${x63PreprocFitSentence(imputeType, outlierType)}${typeof x611MethodsText === 'function' ? x611MethodsText() : ''}`;
   if (userMetaVars && userMetaVars.size > 0) {
     preprocSentence += ` The following column(s) were declared as identifier/date/meta variables and excluded from modelling and from the descriptive statistics, correlation matrix and variance inflation factors: ${Array.from(userMetaVars).join(', ')}.`;
   }
@@ -16346,7 +16362,7 @@ function buildMethodsSummaryText() {
   let modelSentence;
   if (globalState.showingEnsemble) {
     modelSentence = globalState.tunedEnsemble
-      ? `Model: ${algoName} was one of the models trained and compared ("Train All Models & Compare"); each algorithm received its own ${kFolds}-fold cross-validated grid search on the training set before comparison (selected hyperparameters: ${hyperparamsStr}).`
+      ? `Model: ${algoName} was one of the models trained and compared ("Train All Models & Compare"); each algorithm was tuned by ${kFolds}-fold cross-validation on the training set (${x63SearchPhrase()}) before comparison (selected hyperparameters: ${hyperparamsStr}).`
       : `Model: ${algoName} was one of the models trained and compared using DEFAULT hyperparameters (${hyperparamsStr}); no per-algorithm cross-validated tuning was performed in this comparison mode ("Train All Models & Compare"), so the comparison reflects default settings rather than the algorithms' tuned potential.`;
   } else if ((globalState.hpMode || getHpMode()) !== 'default') {
     const nCfg = (globalState.gridResults || []).length;
@@ -16380,7 +16396,7 @@ function buildMethodsSummaryText() {
     const posNote = (globalState.positiveLabel !== null && globalState.positiveLabel !== undefined)
       ? ` The positive class (coded 1) was "${globalState.positiveLabel}" and the negative class (coded 0) was "${globalState.negativeLabel}"; sensitivity, specificity, precision, F1 and the confusion matrix are reported with respect to that coding.`
       : '';
-    paragraphs.push(`Classification decisions used a probability threshold of ${thresh}.${posNote}`);
+    paragraphs.push(`${x63ThrSentence()}${posNote}`);   // v6.3 A26 item 9
     paragraphs.push(`Classification performance was assessed by ROC-AUC and PR-AUC (average precision), which are threshold-independent, alongside accuracy, sensitivity, specificity, precision, F1, the Kolmogorov-Smirnov statistic, Youden's J, the Matthews correlation coefficient, and the Brier score and log loss as proper scoring rules. Calibration was examined with a reliability diagram and the expected calibration error.`);
   } else {
     const seq = splitStrategyRaw === 'time_series';
@@ -16395,7 +16411,10 @@ function buildMethodsSummaryText() {
         + (seq ? '' : ` The observations are time-ordered but were split at random, so the Test Set scores measure interpolation within the sample period rather than forecasting ability.`)
       : `The model was benchmarked against the training-sample mean; the difference in squared forecast error was tested with the Diebold-Mariano (1995) statistic (Harvey, Leybourne & Newbold, 1997, correction) and the Clark-West (2007) test.`;
     paragraphs.push(regSentence);
-    paragraphs.push(`Residual diagnostics on the Test Set errors comprised the Ljung-Box test for autocorrelation, the Durbin-Watson statistic, the Jarque-Bera test for normality, the Breusch-Pagan and White tests for heteroskedasticity, and Engle's ARCH-LM test for conditional heteroskedasticity.`);
+    { const mw = typeof x63MapeInfo === 'function' ? x63MapeInfo() : null; if (mw && mw.show) paragraphs.push(x63MapeText(mw, false).replace(/^MAPE is not reliable here: /, 'MAPE is reported but is not reliable for this target: ')); }   // v6.3 A5
+    paragraphs.push(globalState.splitStrategy === 'time_series'
+      ? `Residual diagnostics on the Test Set errors comprised the Ljung-Box test for autocorrelation, the Durbin-Watson statistic, the Jarque-Bera test for normality, the Breusch-Pagan and White tests for heteroskedasticity, and Engle's ARCH-LM test for conditional heteroskedasticity.`
+      : `Residual diagnostics on the Test Set errors comprised the Jarque-Bera test for normality and the Breusch-Pagan and White tests for heteroskedasticity; tests of autocorrelation were not applied, because under a random split the Test Set rows are in random order.`);
     if (globalState.modelType === 'logit' && !globalState.showingEnsemble) {
       const cov = document.getElementById('olsCovType') ? document.getElementById('olsCovType').value : 'hac';
       const covName = { classical: 'classical (homoskedastic)', white: 'White HC1 heteroskedasticity-consistent', hac: 'Newey-West heteroskedasticity- and autocorrelation-consistent (Bartlett kernel)' }[cov];
@@ -23247,6 +23266,7 @@ function v45FitExt(t, X, y, p, isC, randFunc, sw) {
     case 'svm': return v45FitSvm(X, y, p, isC, randFunc, sw);
     case 'ann': return v45FitAnn(X, y, p, isC, randFunc, sw);
     case 'logit': return v45FitLinearFamily(X, y, p, isC, sw);
+    case 'stacking': return sw && isC ? fitStackingModel(X, y, isC, randFunc, sw) : null;   // v6.3 A2
     default: return null;
   }
 }
@@ -24335,7 +24355,8 @@ function v45WithTrainAsVal(fn) {
       .replace('Computed on the <b>Test Set</b> residuals', 'Computed on the <b>training-set</b> residuals')
       .replace('These are out-of-sample errors, so a rejection here says the model has left structure it should have captured.', 'These are in-sample errors: a rejection says the model misses structure even in the data it was fitted to.')
       .replace('usable Test Set residual(s)', 'usable training residual(s)')
-      .replace('Autocorrelated out-of-sample errors mean', 'Autocorrelated in-sample errors mean');
+      .replace('Autocorrelated out-of-sample errors mean', 'Autocorrelated in-sample errors mean')
+      .replace('under a random split the Test Set rows are in random order', 'under a random split the training rows are in random order');
     out.innerHTML = `<h4 class="v45-samp">Training sample (in-sample)</h4>${trHtml}<h4 class="v45-samp">Test Set (out-of-sample)</h4>${valHtml}`;
   };
   const oE = renderErrorTimeChart;
@@ -25706,7 +25727,7 @@ function v45MethodsHTML() {
     if (st.v45 && st.v45.calib) { const k = st.v45.calib; P.push(`Predicted probabilities were calibrated by ${k.method === 'platt' ? 'Platt scaling (Platt 1999), a logistic regression of the outcome on the logit of the score' : 'isotonic regression (Zadrozny and Elkan 2002)'}, fitted on ${k.n} out-of-fold predictions from cross-validation inside the training set (out-of-fold Brier score ${k.brierBefore.toFixed(4)} before and ${k.brierAfter.toFixed(4)} after).`); }
     const rule = st.v45 && st.v45.thr ? st.v45.thr.rule : 'manual';
     const c = v45Costs();
-    P.push(`The classification threshold was ${v45CurThreshold().toFixed(2)}${rule === 'manual' ? ', set by the user' : rule === 'half' ? ' (0.5)' : `, chosen to ${x47RuleMethod(rule) ? x47RuleMethod(rule) : rule === 'f1' ? 'maximise F1' : `minimise the expected misclassification cost (cost of a false positive ${c.cFP}, of a false negative ${c.cFN})`} on out-of-fold predictions inside the training set, so the Test Set rows did not influence it`}. Expected cost per case, (C_FP·FP + C_FN·FN)/n, is reported with C_FP = ${c.cFP} and C_FN = ${c.cFN}.`);
+    if (typeof X63_REPORT === 'undefined') P.push(`The classification threshold was ${v45CurThreshold().toFixed(2)}${rule === 'manual' ? ', set by the user' : rule === 'half' ? ' (0.5)' : `, chosen to ${x47RuleMethod(rule) ? x47RuleMethod(rule) : rule === 'f1' ? 'maximise F1' : `minimise the expected misclassification cost (cost of a false positive ${c.cFP}, of a false negative ${c.cFN})`} on out-of-fold predictions inside the training set, so the Test Set rows did not influence it`}. Expected cost per case, (C_FP·FP + C_FN·FN)/n, is reported with C_FP = ${c.cFP} and C_FN = ${c.cFN}.`);
   } else {
     const pi = v45PI();
     if (pi) P.push(`Prediction intervals at the ${Math.round(pi.level * 100)}% level were obtained by split conformal prediction (Vovk, Gammerman and Shafer 2005; Lei et al. 2018): the forecast plus or minus the ⌈(n+1)(1−α)⌉-th smallest of the n = ${pi.n} absolute out-of-fold errors from cross-validation on the training set (± ${fmtUnit(pi.q)}). Their empirical coverage on the Test Set rows was ${(v45Coverage(st.y_val, st.rawValOutputs, pi.q) * 100).toFixed(1)}%.`);
@@ -29269,8 +29290,8 @@ def diebold_mariano(e1, e2, h=1):
 
 show("Diagnostics of the Test Set residuals (4Cast Lab's values in brackets)")
 res_va = y_va - p_va
-q, p = ljung_box(res_va, ${hLB})
-print(f"Ljung-Box Q({${hLB}}) {q:.4f}, p {p:.4f}   ({${v451PyNum(lb.stat)}:.4f}, p {${v451PyNum(lb.p)}:.4f})")
+${st.splitStrategy === 'time_series' ? `q, p = ljung_box(res_va, ${hLB})
+print(f"Ljung-Box Q({${hLB}}) {q:.4f}, p {p:.4f}   ({${v451PyNum(lb.stat)}:.4f}, p {${v451PyNum(lb.p)}:.4f})")` : '# Ljung-Box: not computed, because under a random split the Test Set rows are in random order (as in 4Cast Lab).'}
 jb, p = jarque_bera(res_va)
 print(f"Jarque-Bera {jb:.4f}, p {p:.4f}   ({${v451PyNum(jb.stat)}:.4f}, p {${v451PyNum(jb.p)}:.4f})")
 ${bm && dmApp && Number.isFinite(dmApp.dm) ? `BENCH = ${v451PyArr(bm.pred)}    # ${bm.label}, as computed by 4Cast Lab
@@ -31764,7 +31785,7 @@ function v46ComputeEval() {
   const idxSets = w44BootIndexSets(y.length, bs);
   const others = ensembleResultsData.filter(r => r !== sel).map(r => ({ label: r.label, pred: r.rawVal, ctx: ctxOf(r), isBench: false }));
   let bench = null;
-  if (isC) { const b = safeMean(st.y_train); bench = { label: `Benchmark: base-rate forecast (p = ${b.toFixed(3)})`, pred: y.map(() => b), ctx: { thr: slider, scale }, isBench: true }; }
+  if (isC) { const b = safeMean(st.y_train); bench = { label: `Benchmark: base-rate forecast (probability ${b.toFixed(3)}, the training share of positives)`, pred: y.map(() => b), ctx: { thr: slider, scale }, isBench: true }; }
   else { const b = buildNaiveBenchmark(st); if (b) bench = { label: `Benchmark: ${b.label}`, pred: b.pred, ctx: { thr: 0.5, scale }, isBench: true }; }
   if (bench) others.push(bench);
   const nCmp = others.length;
@@ -31913,7 +31934,7 @@ function v46MethodsEval() {
   const E = V46.eval; if (!E || !globalState || !globalState.showingEnsemble) return '';
   const better = E.rows.filter(r => r.verdict === 'better').length, tied = E.rows.filter(r => r.verdict === 'tied').length;
   return `<p>The model selected by CV (${v41Esc(E.selLabel)}) was compared on the Test Set with each of the other models and with the benchmark, in the selection metric (${v41Esc(E.metricLabel)}), by ${E.tests.map(v41Esc).join('; ')}, with p-values adjusted for the ${E.rows.length} comparisons by the Holm (1979) step-down procedure and ${E.boot.B}-replication paired bootstrap intervals of each difference. ` +
-    `These tests evaluate the choice made by cross-validation; they were not used to choose. At 5%, ${v41Esc(E.selLabel)} was significantly better in ${better} and tied in ${tied} of the ${E.rows.length} comparisons.</p>`;
+    `These tests evaluate the choice made by cross-validation; they were not used to choose. ${x63EvalSummary(E)}</p>`;
 }
 function v46SelectionNote() {
   const st = globalState, isC = st.isClassification, key = v46SelKey(isC);
@@ -32912,7 +32933,7 @@ v41RunHistoryTable = function (forReport) {
     if (!rs.length) return;
     const isClass = gi === 1;
     const cols = isClass
-      ? [['auc', 'AUC', 3], ['prauc', 'PR-AUC', 3], ['acc', 'Accuracy', 3], ['f1', 'F1', 3], ['bal', 'Bal. acc.', 3], ['brier', 'Brier', 4], ['thr', 'Threshold', 2], ['cost', 'Cost / case', 4]]
+      ? [['auc', 'AUC', 3], ['prauc', 'PR-AUC', 3], ['acc', 'Accuracy', 3], ['f1', 'F1', 3], ['bal', 'Bal. acc.', 3], ['brier', 'Brier', 4], ['thr', 'Threshold of that run', 2], ['cost', 'Cost / case', 4]]
       : [['rmse', 'RMSE', 4], ['mae', 'MAE', 4], ['mape', 'MAPE %', 2], ['smape', 'sMAPE %', 2], ['r2', 'R²', 4], ['mase', 'MASE', 3], ['rel', 'RMSE ÷ bench.', 3], ['dmp', 'DM p vs bench.', 3]];
     if (groups[0].length && groups[1].length) html += `<h4 style="margin:10px 0 4px;">${isClass ? 'Classification runs' : 'Regression runs'}</h4>`;
     html += `<div class="${forReport ? '' : 'table-container'}" ${forReport ? '' : 'style="max-height:420px;"'}><table class="metrics-table v41-hist-table v462-hist"><thead>` +
@@ -32932,7 +32953,7 @@ v41RunHistoryTable = function (forReport) {
     });
     html += `</tbody></table></div>`;
   });
-  html += `<div style="font-size:11.5px; color:var(--muted); margin-top:6px;">Runs are compared by their <b>CV</b> score (the mean over the validation folds of the training set, in the metric for tuning and selection of that run). The <b>Test Set</b> columns are the final check of each run, not a basis for choosing: choosing the best of many runs on the same Test Set flatters its score. "Selected by CV" marks the model chosen in each Train All run. The benchmark is, for time-ordered data, whichever of the random walk and the training mean forecast the training rows better, and the training mean otherwise; RMSE ÷ bench. below 1 favours the model, and DM p is the Diebold-Mariano (HLN) p-value against it. Classification: the threshold each run used and its expected cost per case (C_FP and C_FN from group 6, Decision). Runs that differ in target, features or split are not directly comparable. Runs from before v4.6.2 have no CV value (N/A).</div>`;
+  html += `<div style="font-size:11.5px; color:var(--muted); margin-top:6px;">Runs are compared by their <b>CV</b> score (the mean over the validation folds of the training set, in the metric for tuning and selection of that run). The metrics of each run are at the threshold in force when that run was made. The <b>Test Set</b> columns are the final check of each run, not a basis for choosing: choosing the best of many runs on the same Test Set flatters its score. "Selected by CV" marks the model chosen in each Train All run. The benchmark is, for time-ordered data, whichever of the random walk and the training mean forecast the training rows better, and the training mean otherwise; RMSE ÷ bench. below 1 favours the model, and DM p is the Diebold-Mariano (HLN) p-value against it. Classification: the threshold each run used and its expected cost per case (C_FP and C_FN from group 6, Decision). Runs that differ in target, features or split are not directly comparable. Runs from before v4.6.2 have no CV value (N/A).</div>`;
   return html;
 };
 
@@ -33456,7 +33477,7 @@ function v462PyEval(st) {
   const slider = v46Threshold();
   const thr = Object.fromEntries((ensembleResultsData || []).map(r => [r.label, isC ? +v45ThrFor(r, slider).toFixed(6) : 0.5]));
   let bench = null, benchName = null;
-  if (isC) { const b = safeMean(st.y_train); bench = st.y_val.map(() => b); benchName = `Benchmark: base-rate forecast (p = ${b.toFixed(3)})`; }
+  if (isC) { const b = safeMean(st.y_train); bench = st.y_val.map(() => b); benchName = `Benchmark: base-rate forecast (probability ${b.toFixed(3)}, the training share of positives)`; }
   else { const b = buildNaiveBenchmark(st); if (b) { bench = b.pred; benchName = `Benchmark: ${b.label}`; } }
   let scale = NaN; try { scale = naiveScale(st.y_train); } catch (e) {}
   const app = E.rows.map(r => `    ${v45Py(r.label)}: {"value": ${v451PyNum(r.v)}, "advantage": ${v451PyNum(r.adv)}, "test": ${v45Py(r.test)}, "p": ${v451PyNum(r.p)}, "p_holm": ${v451PyNum(r.pHolm)}, "verdict": ${v45Py(r.verdict)}},`).join('\n');
@@ -36626,7 +36647,7 @@ function x48FitOvr(modelType, X, y, k, p, randFunc, perClassBalance) {
 }
 
 /* ---------- stacking ---------- */
-function x48FitStacking(X, y, k, randFunc) {
+function x48FitStacking(X, y, k, randFunc, sw) {   // v6.3 A2: sw = class weights (balanced), or null
   const n = X.length;
   const kF = Math.min(5, Math.max(2, n));
   const idx = fisherYatesShuffle(Array.from({ length: n }, (_, i) => i), randFunc);
@@ -36638,11 +36659,12 @@ function x48FitStacking(X, y, k, randFunc) {
     if (!va.length || !tr.length) continue;
     const Xtr = tr.map(i => X[i]), ytr = tr.map(i => y[i]), Xva = va.map(i => X[i]);
     if (new Set(ytr).size < 2) continue;
-    const p1 = x48FitMultinom(Xtr, ytr, k, {}).proba(Xva), p2 = x48FitKnn(Xtr, ytr, k, { k: 5 }).proba(Xva);
+    const wtr = sw ? tr.map(i => sw[i]) : null;
+    const p1 = x48FitMultinom(Xtr, ytr, k, {}, wtr).proba(Xva), p2 = x48FitKnn(Xtr, ytr, k, { k: 5 }, wtr).proba(Xva);
     va.forEach((i, q) => { oof1[i] = p1[q]; oof2[i] = p2[q]; });
   }
-  const meta = x48FitMultinom(oof1.map((v, i) => Array.from(v).concat(Array.from(oof2[i]))), y, k, {});
-  const m1 = x48FitMultinom(X, y, k, {}), m2 = x48FitKnn(X, y, k, { k: 5 });
+  const meta = x48FitMultinom(oof1.map((v, i) => Array.from(v).concat(Array.from(oof2[i]))), y, k, {}, sw);
+  const m1 = x48FitMultinom(X, y, k, {}, sw), m2 = x48FitKnn(X, y, k, { k: 5 }, sw);
   return { proba: Xt => { const a = m1.proba(Xt), b = m2.proba(Xt); return meta.proba(a.map((v, i) => Array.from(v).concat(Array.from(b[i])))); } };
 }
 
@@ -36709,7 +36731,7 @@ function x48Fit(modelType, X, y, k, params, randFunc, imb) {
     case 'rf': return x48FitForest(Xf, yf, k, params, randFunc, sw);
     case 'ann': return x48FitAnn(Xf, yf, k, params, randFunc, sw);
     case 'logit': return x48FitMultinom(Xf, yf, k, params, sw);
-    case 'stacking': return x48FitStacking(Xf, yf, k, randFunc);
+    case 'stacking': return x48FitStacking(Xf, yf, k, randFunc, sw);
     case 'xgboost': case 'svm': return x48FitOvr(modelType, Xf, yf, k, params, randFunc, imb === 'weights');
     default: return x48FitMultinom(Xf, yf, k, params, sw);
   }
@@ -38893,7 +38915,7 @@ function x49TestData() {
   let scale = NaN; try { scale = naiveScale(st.y_train); } catch (e) {}
   const ctxOf = r => ({ thr: isC ? v45ThrFor(r, slider) : 0.5, scale });
   let bench = null;
-  if (isC) { const b = safeMean(st.y_train); bench = { label: `base-rate forecast (p = ${b.toFixed(3)})`, pred: y.map(() => b), ctx: { thr: slider, scale } }; }
+  if (isC) { const b = safeMean(st.y_train); bench = { label: `base-rate forecast (probability ${b.toFixed(3)}, the training share of positives)`, pred: y.map(() => b), ctx: { thr: slider, scale } }; }
   else { const b = buildNaiveBenchmark(st); if (b) bench = { label: b.label, pred: b.pred, ctx: { thr: 0.5, scale }, isRW: b.isRW }; }
   const models = ensembleResultsData.map(r => ({ label: r.label, sel: !!r.selectedByCv, L: w44Losses(LI.m, y, r.rawVal, ctxOf(r)) }));
   const L0 = bench ? w44Losses(LI.m, y, bench.pred, bench.ctx) : null;
@@ -38971,7 +38993,7 @@ function x49ResultHTML(R, where) {
   if (R.differentFolds) return `<div class="v46-note">The models were not scored on the same folds (Replicable sampling is off), so the CV version cannot be computed.</div>`;
   if (R.tooSmall) return `<div class="v46-note">Too few rows (${R.n}) for these bootstrap tests.</div>`;
   const D = R.D, lvl = X49S.level, a = 1 - lvl;
-  const lossLine = `Loss: ${D.LI.name}${D.LI.fallback ? ` (the selection metric, ${v41Esc(v46SelShort(D.isC, D.key))}, is not a loss of each row, so log loss is used)` : ''}${D.LI.balNote ? ' (balanced accuracy is not a loss of each row; the 0/1 loss is used)' : ''}. ` +
+  const lossLine = `Loss: ${D.LI.name}${D.LI.fallback ? ` (the selection metric, ${v41Esc(v46SelShort(D.isC, D.key))}, is not a loss of each row, so ${D.LI.lk === 'brier' ? 'the Brier score, a bounded proper scoring rule, is used; the log loss is shown below as a robustness check' : 'log loss is used'})` : ''}${D.LI.balNote ? ' (balanced accuracy is not a loss of each row; the 0/1 loss is used)' : ''}. ` +
     `${R.n} rows${where === 'cv' ? ' (all validation folds)' : ' of the Test Set'}${R.dropped ? `, ${R.dropped} dropped because a loss was not defined` : ''}. ` +
     `${R.block > 1 ? `Stationary bootstrap, mean block length ${R.block.toFixed(1)}${R.auto ? ' (Politis-White)' : ''}` : 'i.i.d. bootstrap'}, B = ${R.B.toLocaleString()} resamples.`;
   let h = '';
@@ -41090,7 +41112,7 @@ function x491BenchBR(st, m) {
   let scale = NaN; try { scale = naiveScale(st.y_train); } catch (e) {}
   const ctx = { thr: isC ? v45ThrFor(m, slider) : 0.5, scale };
   let bench = null;
-  if (isC) { const b = safeMean(st.y_train); bench = { label: `base-rate forecast (p = ${b.toFixed(3)})`, pred: y.map(() => b), ctx: { thr: slider, scale } }; }
+  if (isC) { const b = safeMean(st.y_train); bench = { label: `base-rate forecast (probability ${b.toFixed(3)}, the training share of positives)`, pred: y.map(() => b), ctx: { thr: slider, scale } }; }
   else { const b = buildNaiveBenchmark(st); if (b) bench = { label: b.label, pred: b.pred, ctx: { thr: 0.5, scale } }; }
   if (!bench || !m.rawVal) return null;
   const vM = M.agg(y, m.rawVal, ctx), vB = M.agg(y, bench.pred, bench.ctx);
@@ -41210,7 +41232,7 @@ function x491OfRender() {
     [1, 'Gap: Training vs CV', `Training ${E.fmt(m.train)} · CV ${E.fmt(m.cvMean)}<br>${vs[1].txt || ''}`, 'The score on the rows the model learned from (in-sample) against the average score on the validation folds, which the model did not see. A large gap means the model memorised the training rows.'],
     [2, 'Fold spread', Number.isFinite(m.cvSd) ? `${E.fmt(v621Min(m.cvVals))} to ${E.fmt(v621Max(m.cvVals))} over ${m.nFolds} folds<br>${vs[2].txt || ''}` : 'N/A', 'How much the score varies from one validation fold to the next. A wide spread means the result depends on which rows the model happens to see.'],
     [3, 'CV vs Nested CV', Number.isFinite(m.nested) ? `CV ${E.fmt(m.cvMean)} · Nested CV ${E.fmt(m.nested)}<br>${vs[3].txt}` : (E.isMC ? 'Not available for multi-class runs' : 'Not run: tick <b>Nested cross-validation</b> in group 5 (Expert view)'), 'Searching many hyperparameter settings can overfit the validation folds themselves. Nested CV repeats the whole search inside each fold; if it scores clearly worse than the plain CV, the tuning was optimistic.'],
-    [4, 'Test Set vs CV', `Test Set ${E.fmt(m.test)} · CV ${E.fmt(m.cvMean)}${Number.isFinite(m.cvSe) ? ` (SE ${E.fmt(m.cvSe)})` : ''}<br>${vs[4].txt || ''}`, 'The model chosen by CV is scored once on the Test Set. A Test Set score much worse than the CV score (in standard errors of the CV mean) means the choice was lucky on the folds: the winner\'s curse.'],
+    [4, 'Test Set vs CV', (x63Check4Row(E, m) || `Test Set ${E.fmt(m.test)} · CV ${E.fmt(m.cvMean)}${Number.isFinite(m.cvSe) ? ` (SE ${E.fmt(m.cvSe)})` : ''}<br>${vs[4].txt || ''}`), m.rel ? 'The model chosen by CV is scored once on the Test Set. RMSE, MAE and MSE depend on the spread of the target in the rows scored, so they are compared relative to ' + m.rel.bench + ' on the same rows: on the Test Set, and in each CV fold. A relative score much worse on the Test Set than in CV (in standard errors that include both the CV folds and the Test Set\'s own sampling noise, ' + m.rel.B.toLocaleString('en-US') + (m.rel.block ? ' moving-block' : '') + ' bootstrap resamples) means the choice was lucky on the folds: the winner\'s curse. A Test Set that is simply harder for every model, the benchmark included, does not count.' : 'The model chosen by CV is scored once on the Test Set. A Test Set score much worse than the CV score (in standard errors of the CV mean) means the choice was lucky on the folds: the winner\'s curse.'],
     [5, 'Benchmark (Test Set)', m.bench ? `${v41Esc(m.bench.metric)}: model ${m.bench.fmt(m.bench.vM)} · ${v41Esc(m.bench.label)} ${m.bench.fmt(m.bench.vB)}<br>${vs[5].txt || ''} (${v41Esc(m.bench.test)})` : 'N/A', 'A model that has learned noise does not beat a simple rule on new data. Better with p < 0.05: no sign; better but not significant: mild; worse: strong.'],
     [6, 'Validation curve', R && R.vc && !R.vc.skipped ? `${vs[6].txt}; best CV at ${v41Esc(R.vc.bestTxt)}${R.vc.note ? ' (' + v41Esc(R.vc.note) + ')' : ''}` : (R && R.vc && R.vc.skipped ? v41Esc(R.vc.skipped) : 'Not run yet'), 'Training and CV scores as one hyperparameter makes the model more or less flexible, the others fixed at their chosen values. Overfitting starts where the training score keeps improving but the CV score turns down. A chosen setting at the most flexible end of the grid is marked Mild.'],
     [7, 'Permutation test', R && R.perm ? `CV ${E.fmt(R.perm.real)} · with the target shuffled ${E.fmt(R.perm.mean)} (range ${E.fmt(R.perm.min)} to ${E.fmt(R.perm.max)})<br>${vs[7].txt}${R.perm.leak ? ' · shuffled scores far above chance: a problem in the data or the pipeline (possible leakage)' : ''}` : 'Not run yet', 'The target is shuffled within the training rows and the model is refitted on the same folds, many times (Ojala and Garriga 2010). If the real CV score is not clearly better than the shuffled ones, the predictors carry no usable signal and the model has fitted noise.'],
@@ -48635,7 +48657,7 @@ async function q51ImportFile(e, forcedEncoding) {
   };
   let buf;
   try { buf = await file.arrayBuffer(); }
-  catch (err) { q51ImpEnd(J); importTypeOverrides = prev.ov; showValidationBanner('Could not read this file: ' + (err && err.message ? err.message : err)); return; }
+  catch (err) { q51ImpEnd(J); importTypeOverrides = prev.ov; showValidationBanner(x63ReadErrMsg(err)); return; }
   if (J.stop) return abort();
   q51ImpStep(J, 'table');
   await q51Frame();
@@ -48646,7 +48668,14 @@ async function q51ImportFile(e, forcedEncoding) {
   } catch (err) {
     console.error(err);
     q51ImpEnd(J); importTypeOverrides = prev.ov;
-    showValidationBanner('Could not read this file: ' + (err && err.message ? err.message : err));
+    if (err && err.x63TooLarge && typeof X50 !== 'undefined' && X50.view) {   // v6.3 A1: AutoML shows the size message in its own box
+      try { q51SrcRestore(X50.srcBefore || prev); } catch (er) {}
+      if (e && e.target) { try { e.target.value = ''; } catch (er) {} }
+      x50WizMsg(`<b>${x50Esc(file.name)}</b>: ` + x50Esc(err.message) + (x50HasUserData() && rawData && rawData.length ? ' Your previous data are still loaded.' : ''), 'warn');
+      return;
+    }
+    if (err && err.x63TooLarge) { try { q51SrcRestore(prev); } catch (er) {} }
+    showValidationBanner(x63ReadErrMsg(err));
     return;
   }
   await q51Frame();
@@ -57476,7 +57505,7 @@ function q70DataKey(a) { return [q70Ref(a), Q70.dataVer, q70Sample(a)].join('|')
       try {
         const keys = Object.keys(data[0]);
         key = [q70DataKey(data), targetName, String(typeof currentPositiveLabel !== 'undefined' ? currentPositiveLabel : ''), JSON.stringify(importColumnTypes || {}),
-          keys.map(k => isMetaColumn(k) ? 1 : 0).join('')].join('#');
+          keys.map(k => isMetaColumn(k) ? 1 : 0).join(''), (typeof X63_ENC !== 'undefined' && X63_ENC.ifBinary) ? 'ifb' : 'all'].join('#');
       } catch (e) { key = null; }
       const C = Q70.encMemo;
       if (key && C && C.key === key) return C.rows.map(r => Object.assign({}, r));
@@ -59688,13 +59717,13 @@ function x59McRun(rows, fileName) {
       const savedTypes = importColumnTypes, savedOverrides = importTypeOverrides;
       let res;
       try { importTypeOverrides = {}; res = importTabularFile(file.name, buf, { sortByDate: false }); }
-      catch (err) { showValidationBanner('Could not read this file: ' + (err && err.message ? err.message : err)); return; }
+      catch (err) { showValidationBanner(x63ReadErrMsg(err)); return; }
       finally { importColumnTypes = savedTypes; importTypeOverrides = savedOverrides; }
       const msgs = importReportMessages(res.report).filter(m => !/^Read as text/.test(m));
       if (msgs.length) showValidationBanner('New data file: ' + msgs.join(' '));
       if (!res.data || !res.data.length) { showValidationBanner('The uploaded file is empty.'); return; }
       x59McRun(res.data, file.name);
-    }).catch(err => showValidationBanner('Could not read this file: ' + (err && err.message ? err.message : err)));
+    }).catch(err => showValidationBanner(x63ReadErrMsg(err)));
     try { e.target.value = ''; } catch (er) {}
   };
 })();
@@ -64631,7 +64660,7 @@ function x62FcUpload(e) {
     let res;
     const savedTypes = typeof importColumnTypes !== 'undefined' ? importColumnTypes : null, savedOv = typeof importTypeOverrides !== 'undefined' ? importTypeOverrides : null;
     try { importTypeOverrides = {}; res = importTabularFile(file.name, evt.target.result, { sortByDate: false }); }
-    catch (err) { showValidationBanner('Could not read this file: ' + (err && err.message ? err.message : err)); return; }
+    catch (err) { showValidationBanner(x63ReadErrMsg(err)); return; }
     finally { try { importColumnTypes = savedTypes; importTypeOverrides = savedOv; } catch (er) {} }
     const raw = res.data || [];
     if (!raw.length) { showValidationBanner('The file has no rows.'); return; }
@@ -65632,6 +65661,1395 @@ table.x622-heat tbody tr:nth-child(even) > td { background-image: none !importan
 })();
 </script>
 
+
+<style id="v63s1-style">
+.x63-warn { margin: 8px 0 4px; padding: 8px 12px; border: 1px solid #f3c98b; border-left: 4px solid #d97706; border-radius: 8px; background: #fff8ec; color: #7c4a03; font-size: 13px; line-height: 1.5; }
+body.dark .x63-warn { background: #2a1f0e; border-color: #7a4f12; color: #f6d39a; }
+.x63-note { color: var(--muted, #64748b); }
+.x63-thrlbl { margin: 4px 0 2px; font-size: 12.5px; color: var(--text, #1e293b); background: #eef4fb; border: 1px solid #cfe0f3; border-radius: 6px; padding: 4px 8px; }
+body.dark .x63-thrlbl { background: #13243a; border-color: #23405f; color: #dbe7f5; }
+.x63-thrtbl { border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+.x63-thrtbl th, .x63-thrtbl td { padding: 2px 10px; border-bottom: 1px solid var(--border, #e2e8f0); text-align: left; }
+.x63-thrtbl td:last-child, .x63-thrtbl th:last-child { text-align: right; font-family: var(--font-mono, monospace); }
+.x63-thrtbl tr.x63-on td { background: #e6f0fb; font-weight: 600; }
+body.dark .x63-thrtbl tr.x63-on td { background: #1a3150; }
+.x63-mini { font-weight: 400; color: var(--muted, #64748b); font-size: 11px; }
+.x63-bootthr { margin-bottom: 6px; }
+
+</style>
+<script id="v63s1-layer">
+/* ===== v6.3 stage 1 ===== */
+/* ---------- A1: clear message when an Excel file is too large to read ---------- */
+/* An .xlsx is a zip file. Each worksheet's XML is unpacked into one string, and the browser caps a string
+   at about 512 MB, so a larger sheet came back empty and the app said "No data rows". The zip's central
+   directory gives the unpacked size of each entry without unpacking anything. */
+const X63_XLSX_LIMIT_MB = 480;
+function x63ZipSheetSizes(buffer) {
+  try {
+    const u = new Uint8Array(buffer), n = u.length;
+    if (n < 22 || u[0] !== 0x50 || u[1] !== 0x4b) return null;           // not a zip (old .xls)
+    const dv = new DataView(u.buffer, u.byteOffset, n);
+    let eocd = -1;
+    for (let i = n - 22; i >= Math.max(0, n - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) return null;
+    let count = dv.getUint16(eocd + 10, true), off = dv.getUint32(eocd + 16, true);
+    if (off === 0xFFFFFFFF || count === 0xFFFF) {                         // zip64 end of central directory
+      const loc = eocd - 20;
+      if (loc >= 0 && dv.getUint32(loc, true) === 0x07064b50) {
+        const z = Number(dv.getBigUint64(loc + 8, true));
+        if (z >= 0 && z + 56 <= n && dv.getUint32(z, true) === 0x06064b50) { count = Number(dv.getBigUint64(z + 32, true)); off = Number(dv.getBigUint64(z + 48, true)); }
+      }
+    }
+    const out = [];
+    let p = off;
+    for (let k = 0; k < count && p + 46 <= n; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      let size = dv.getUint32(p + 24, true);
+      const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+      let name = '';
+      for (let i = 0; i < nl; i++) name += String.fromCharCode(u[p + 46 + i]);
+      if (size === 0xFFFFFFFF) {                                         // zip64 extra field holds the real size
+        let q = p + 46 + nl; const qe = q + xl;
+        while (q + 4 <= qe) { const id = dv.getUint16(q, true), sz = dv.getUint16(q + 2, true); if (id === 1 && sz >= 8) { size = Number(dv.getBigUint64(q + 4, true)); break; } q += 4 + sz; }
+      }
+      if (/^xl\/worksheets\/[^/]+\.xml$/i.test(name)) out.push({ name, bytes: size });
+      p += 46 + nl + xl + cl;
+    }
+    return out;
+  } catch (e) { return null; }
+}
+function x63TooLargeError(sizes) {
+  const big = sizes.slice().sort((a, b) => b.bytes - a.bytes)[0];
+  const mb = Math.round(big.bytes / 1048576);
+  const first = sizes.length === 1 || /sheet1\.xml$/i.test(big.name);
+  const err = new Error(`This Excel file is too large to open in the app: ${first ? 'its first sheet' : 'one of its sheets'} is ${mb.toLocaleString('en-US')} MB once unpacked, and the limit is about 500 MB. Save it as CSV (in Excel: File > Save As > CSV UTF-8) and upload the CSV file. CSV files of this size load without a problem.`);
+  err.x63TooLarge = true; err.x63MB = mb;
+  return err;
+}
+/* the check before parsing (limit) and the check after a failed parse (fallback, 100 MB) */
+function x63XlsxSizeCheck(buffer, limitMB) {
+  const sizes = x63ZipSheetSizes(buffer);
+  if (!sizes || !sizes.length) return null;
+  const mx = sizes.reduce((m, s) => Math.max(m, s.bytes), 0);
+  return mx > limitMB * 1048576 ? x63TooLargeError(sizes) : null;
+}
+function x63ReadErrMsg(err) {
+  if (err && err.x63TooLarge) return err.message;
+  return 'Could not read this file: ' + (err && err.message ? err.message : err);
+}
+(function () {
+  try {
+    const oWI = v451WorkbookInfo;
+    v451WorkbookInfo = function (buffer) {
+      const pre = x63XlsxSizeCheck(buffer, X63_XLSX_LIMIT_MB);
+      if (pre) throw pre;
+      let info;
+      try { info = oWI.apply(this, arguments); }
+      catch (e) { const fb = x63XlsxSizeCheck(buffer, 100); throw fb || e; }
+      if (info && info.sheets && !info.sheets.some(s => !s.empty)) { const fb = x63XlsxSizeCheck(buffer, 100); if (fb) throw fb; }
+      return info;
+    };
+    const oW = q51XlsxInWorker;
+    q51XlsxInWorker = function (buf) {                    // do not spend minutes in the background thread on a file that cannot be read
+      if (x63XlsxSizeCheck(buf, X63_XLSX_LIMIT_MB)) return Promise.resolve(null);
+      return oW.apply(this, arguments);
+    };
+  } catch (e) { console.error('x63 A1', e); }
+})();
+
+/* ---------- A3: overfitting check 4 relative to the benchmark (regression losses) ---------- */
+/* For RMSE, MAE and MSE the loss depends on the spread of y in the rows scored, so a harder Test Set looked
+   like overfitting. Check 4 now compares model loss / benchmark loss on the same rows: on the Test Set, and
+   in each CV fold (the fold-training benchmark on that fold). SE = sqrt(SE_CV^2 + SE_Test^2), SE_Test from
+   1,000 bootstrap resamples of the Test Set rows (moving blocks under the Time-Series split). */
+const X63_REL_KEYS = { rmse: 1, mae: 1, mse: 1 };
+const X63_REL = { cache: new Map() };
+function x63RelCheck4(E, m) {
+  try {
+    if (!E || E.kind !== 'br' || E.isC || !X63_REL_KEYS[E.key]) return null;
+    const st = E.st; if (!st || !st.y_val || !m.rawVal || m.rawVal.length !== st.y_val.length || !m.cv || !Array.isArray(m.cv.folds)) return null;
+    const bm = buildNaiveBenchmark(st); if (!bm || !bm.pred || bm.pred.length !== st.y_val.length) return null;
+    const ck = [E.key, bm.label, st.y_val.length, st.y_train.length, st.splitStrategy, m.cv.mean].join('|');
+    let byModel = X63_REL.cache.get(m.rawVal);
+    if (byModel && byModel.ck === ck) return byModel.r;
+    const isRW = !!bm.isRW;
+    const trB = isRW ? v45BenchTrainPred(st, true) : null;
+    if (isRW && (!trB || trB.length !== st.y_train.length)) return null;
+    const loss = (y, p) => x491MetricOf(y, p, false, E.key, 0.5);
+    // CV: each fold's model loss over the fold-training benchmark's loss on the same validation rows
+    const ytr = st.y_train, nTr = ytr.length, emb = st.splitStrategy === 'time_series' ? (parseInt(st.embargoRows) || 0) : 0;
+    const kfoldLike = !m.cv.scheme || /kfold|random|strat|group/i.test(String(m.cv.scheme)) && st.splitStrategy !== 'time_series';
+    const ratios = [];
+    m.cv.folds.forEach(f => {
+      if (!f || !f.idx || !f.idx.length || !f.p || f.p.length !== f.idx.length) return;
+      const yv = f.idx.map(j => ytr[j]);
+      let bp;
+      if (isRW) bp = f.idx.map(j => trB[j]);
+      else {
+        let s = 0, c = 0;
+        if (kfoldLike) { const inV = new Set(f.idx); for (let j = 0; j < nTr; j++) if (!inV.has(j) && Number.isFinite(ytr[j])) { s += ytr[j]; c++; } }
+        else {                                     // time-ordered folds: the training rows end before the first validation row (less the purge)
+          const s0 = Math.min.apply(null, f.idx.length > 50000 ? [f.idx[0]] : f.idx), end = Math.max(0, s0 - emb);
+          const nT = Number.isFinite(f.nTrain) && f.nTrain > 0 ? f.nTrain : end;
+          for (let j = Math.max(0, end - nT); j < end; j++) if (Number.isFinite(ytr[j])) { s += ytr[j]; c++; }
+        }
+        if (!c) return;
+        const mu = s / c; bp = f.idx.map(() => mu);
+      }
+      const lm = loss(yv, f.p), lb = loss(yv, bp);
+      if (Number.isFinite(lm) && Number.isFinite(lb) && lb > 0) ratios.push(lm / lb);
+    });
+    if (ratios.length < 2) return null;
+    const cvMean = x491Mean(ratios), cvSe = x491Sd(ratios) / Math.sqrt(ratios.length);
+    // Test Set
+    const yv = st.y_val, lmT = loss(yv, m.rawVal), lbT = loss(yv, bm.pred);
+    if (!(Number.isFinite(lmT) && Number.isFinite(lbT) && lbT > 0)) return null;
+    const test = lmT / lbT;
+    const n = yv.length, ts = st.splitStrategy === 'time_series';
+    const rand = makeBootRand(20260921), L = suggestedBlockLength(n), boots = [];
+    for (let b = 0; b < 1000; b++) {
+      const idx = bootIndices(n, ts ? 'block' : 'iid', L, rand);
+      const yy = w44Pick(yv, idx), a = loss(yy, w44Pick(m.rawVal, idx)), c = loss(yy, w44Pick(bm.pred, idx));
+      if (Number.isFinite(a) && Number.isFinite(c) && c > 0) boots.push(a / c);
+    }
+    const seTest = boots.length > 10 ? x491Sd(boots) : NaN;
+    const r = { test, cvMean, cvSe, seTest, se: Math.sqrt(cvSe * cvSe + (Number.isFinite(seTest) ? seTest * seTest : 0)), nFolds: ratios.length,
+      bench: isRW ? 'the random walk' : 'the training mean', block: ts, B: boots.length };
+    X63_REL.cache.set(m.rawVal, { ck, r });
+    return r;
+  } catch (e) { console.error('x63 rel', e); return null; }
+}
+const x63Fmt3 = v => Number.isFinite(v) ? v.toFixed(3) : 'N/A';
+(function () {
+  try {
+    const oE = x491EngineBR;
+    x491EngineBR = function (st) {
+      const E = oE.apply(this, arguments);
+      if (E && !E.isC && X63_REL_KEYS[E.key]) E.models.forEach(m => { m.rel = x63RelCheck4(E, m); });
+      return E;
+    };
+    const oV = x491V4;
+    x491V4 = function (E, m) {
+      if (!m || !m.rel || !Number.isFinite(m.test) || !Number.isFinite(m.cvMean)) return oV.apply(this, arguments);
+      const R = m.rel, worse = R.test - R.cvMean;
+      if (!(R.se > 0)) return oV.apply(this, arguments);
+      const z = worse / R.se;
+      return { v: z <= 1 ? 0 : z <= 2 ? 1 : 2, z, rel: true, short: z <= 0 ? `Test Set ${x63Fmt3(Math.abs(worse))} better than CV` : `Test Set ${z.toFixed(1)} SE worse than CV`,
+        txt: z <= 0 ? `relative to ${R.bench}, the Test Set is ${x63Fmt3(Math.abs(worse))} better than CV` : `relative to ${R.bench}, the Test Set is ${z.toFixed(1)} SE worse than CV` };
+    };
+  } catch (e) { console.error('x63 A3', e); }
+})();
+/* the table row of check 4 shows both lines and the two parts of the SE */
+function x63Check4Row(E, m) {
+  const R = m.rel; if (!R) return null;
+  const v = x491V4(E, m);
+  const raw = `Test Set ${E.fmt(m.test)} · CV ${E.fmt(m.cvMean)}${Number.isFinite(m.cvSe) ? ` (SE ${E.fmt(m.cvSe)})` : ''}`;
+  const rel = `Relative to ${R.bench}: Test Set ${x63Fmt3(R.test)} · CV ${x63Fmt3(R.cvMean)} (SE ${x63Fmt3(R.se)} = √(CV ${x63Fmt3(R.cvSe)}² + Test Set ${x63Fmt3(R.seTest)}²))`;
+  return `${raw}<br>${rel}<br>Verdict on the relative line: ${v.short || v.txt || ''}`;
+}
+
+/* ---------- A5: warning when MAPE is inflated by zero or near-zero actual values ---------- */
+function x63MapeCounts(yTrue, yPred, yRef) {
+  const ref = yRef && yRef.length ? safeMean(yRef.filter(Number.isFinite).map(Math.abs)) : NaN;
+  let n0 = 0, near = 0, N = 0;
+  for (let i = 0; i < yTrue.length; i++) {
+    const a = yTrue[i];
+    if (!Number.isFinite(a) || (yPred && !Number.isFinite(yPred[i]))) continue;
+    N++;
+    if (a === 0) n0++;
+    else if (Number.isFinite(ref) && ref > 0 && Math.abs(a) < 0.05 * ref) near++;
+  }
+  const mape = yPred ? computeRegMetrics(yTrue, yPred).mape : NaN;
+  return { n0, near, N, mape, show: N > 0 && (n0 > 0 || near > 0.05 * N || (Number.isFinite(mape) && mape > 100)) };
+}
+function x63MapeText(c, html) {
+  if (!c || !c.show) return '';
+  const parts = [];
+  if (c.n0) parts.push(`${c.n0.toLocaleString('en-US')} of ${c.N.toLocaleString('en-US')} actual values are 0 (left out of MAPE)`);
+  if (c.near) parts.push(`${c.near.toLocaleString('en-US')}${c.n0 ? '' : ' of ' + c.N.toLocaleString('en-US')} ${c.near === 1 && !c.n0 ? 'is' : 'are'} close to 0 (below 5% of the mean absolute value of the target in the training rows)`);
+  const b = s => html ? `<b>${s}</b>` : s;
+  const lead = b('MAPE is not reliable here') + ': ';
+  const body = parts.length ? parts.join(' and ') + ', which inflates the percentage errors'
+    : `it is ${c.mape.toFixed(1)}%, so the percentage errors are dominated by actual values that are small relative to the errors`;
+  return lead + body + '. Judge the model by MAE, RMSE, R² or sMAPE.';
+}
+function x63MapeInfo(st) {
+  st = st || globalState;
+  if (!st || st.isClassification || !st.y_val || !st.rawValOutputs || st.rawValOutputs.length !== st.y_val.length) return null;
+  return x63MapeCounts(st.y_val, st.rawValOutputs, st.y_train);
+}
+function x63MapeBox(st) {
+  const c = x63MapeInfo(st);
+  return c && c.show ? `<div class="x63-warn x63-mape">${x63MapeText(c, true)}</div>` : '';
+}
+(function () {
+  try {
+    const add = id => { const el = document.getElementById(id); if (!el || el.querySelector('.x63-mape')) return; const h = x63MapeBox(); if (h) el.insertAdjacentHTML('beforeend', h); };
+    const oR = renderRegressionOutput;
+    renderRegressionOutput = function () { const r = oR.apply(this, arguments); try { add('metricsOutput'); } catch (e) {} return r; };
+    const oB = renderBenchmarkPanel;
+    renderBenchmarkPanel = function () { const r = oB.apply(this, arguments); try { add('benchmarkOutput'); } catch (e) {} return r; };
+    const oC = v41ChecklistItems;
+    v41ChecklistItems = function (mode) {
+      const items = oC.apply(this, arguments);
+      try {
+        if (mode !== 'estimation') { const c = x63MapeInfo(); if (c && c.show) { const t = x63MapeText(c, false).replace(/^MAPE is not reliable here: /, ''); items.push({ level: 'warn', title: 'MAPE is not reliable', text: t.charAt(0).toUpperCase() + t.slice(1) }); } }
+      } catch (e) {}
+      return items;
+    };
+    // MAPE chosen for tuning and selection: the same warning when the run starts (from the target's values in the data)
+    const startWarn = () => {
+      try {
+        if (typeof appMode !== 'undefined' && appMode === 'estimation') return;
+        const st = globalState; if (v46SelKey(false) !== 'mape') return;
+        const tgt = (document.getElementById('targetSelect') || {}).value; if (!tgt || !rawData || !rawData.length) return;
+        const y = rawData.map(r => r[tgt]).filter(Number.isFinite);
+        if (y.length < 5 || new Set(y).size <= 2) return;              // a class target: MAPE is not used
+        const c = x63MapeCounts(y, null, y); c.show = c.n0 > 0 || c.near > 0.05 * c.N;
+        if (!c.show) return;
+        const msg = x63MapeText(c, false).replace(' in the training rows', ' in the data').replace('Judge the model by MAE, RMSE, R² or sMAPE.', 'MAPE is the metric chosen for tuning and selection: choose RMSE or MAE in Metric for tuning and selection (group 5 Model).');
+        setTimeout(() => { try { showValidationBanner(msg); } catch (e) {} }, 30);
+      } catch (e) {}
+    };
+    const oP = runPipeline; runPipeline = function () { startWarn(); return oP.apply(this, arguments); };
+    const oA = runTrainAll; runTrainAll = function () { startWarn(); return oA.apply(this, arguments); };
+  } catch (e) { console.error('x63 A5', e); }
+})();
+
+/* ---------- A9: fast exact solver for SVM · linear and linear SVR ---------- */
+/* With a linear kernel the dual matrix Q = Z Z' has rank at most p (Z: the n rows times the p predictors), so
+   a primal-dual interior-point method solves the dual exactly with O(n p^2) work per iteration and about 20 to
+   40 iterations whatever C is (Ferris and Munson 2002; Mehrotra 1992 predictor-corrector). No kernel matrix is
+   formed. The problem is exactly the one SMO solves (C-SVC with hinge loss, epsilon-SVR, unpenalised intercept,
+   the same C, class weights and standardised target), solved to a tighter tolerance than SMO's 0.001.
+   Dual:  min 0.5 x'ZZ'x + c'x  s.t.  d'x = 0,  0 <= x <= u. */
+function x63Chol(A, P) {           // in place, lower triangle; returns false if not positive definite
+  for (let j = 0; j < P; j++) {
+    let s = A[j * P + j];
+    for (let k = 0; k < j; k++) s -= A[j * P + k] * A[j * P + k];
+    if (!(s > 0)) return false;
+    const L = Math.sqrt(s); A[j * P + j] = L;
+    for (let i = j + 1; i < P; i++) { let t = A[i * P + j]; for (let k = 0; k < j; k++) t -= A[i * P + k] * A[j * P + k]; A[i * P + j] = t / L; }
+  }
+  return true;
+}
+function x63CholSolve(L, P, b) {
+  const y = Float64Array.from(b);
+  for (let i = 0; i < P; i++) { let s = y[i]; for (let k = 0; k < i; k++) s -= L[i * P + k] * y[k]; y[i] = s / L[i * P + i]; }
+  for (let i = P - 1; i >= 0; i--) { let s = y[i]; for (let k = i + 1; k < P; k++) s -= L[k * P + i] * y[k]; y[i] = s / L[i * P + i]; }
+  return y;
+}
+function x63LowRankQpIpm(Z, P, c, d, u, opt) {
+  opt = opt || {};
+  const m = Z.length, maxIt = opt.maxIt || 200, tol = opt.tol || 1e-10;
+  const x = new Float64Array(m), s = new Float64Array(m), t = new Float64Array(m);
+  for (let i = 0; i < m; i++) { x[i] = u[i] / 2; s[i] = 1; t[i] = 1; }
+  let nu = 0, it = 0;
+  const Zt = v => { const r = new Float64Array(P); for (let i = 0; i < m; i++) { const vi = v[i]; if (vi !== 0) { const z = Z[i]; for (let k = 0; k < P; k++) r[k] += vi * z[k]; } } return r; };
+  const Zv = (w, out) => { for (let i = 0; i < m; i++) { const z = Z[i]; let a = 0; for (let k = 0; k < P; k++) a += z[k] * w[k]; out[i] = a; } return out; };
+  const Qx = new Float64Array(m), rd = new Float64Array(m), D = new Float64Array(m), Di = new Float64Array(m);
+  let cn = 0; for (let i = 0; i < m; i++) cn = Math.max(cn, Math.abs(c[i])); const un = Math.max(1e-12, ...[u.reduce((a, v) => Math.max(a, v), 0)]);
+  let L = null;
+  const Minv = v => {             // (D + ZZ')^{-1} v by Sherman-Morrison-Woodbury
+    const a = new Float64Array(m); for (let i = 0; i < m; i++) a[i] = Di[i] * v[i];
+    const q = x63CholSolve(L, P, Zt(a));
+    const zq = Zv(q, new Float64Array(m));
+    for (let i = 0; i < m; i++) a[i] -= Di[i] * zq[i];
+    return a;
+  };
+  for (it = 0; it < maxIt; it++) {
+    Zv(Zt(x), Qx);
+    let rp = 0, rdn = 0, comp = 0;
+    for (let i = 0; i < m; i++) { rd[i] = Qx[i] + c[i] - nu * d[i] - s[i] + t[i]; rdn = Math.max(rdn, Math.abs(rd[i])); rp += d[i] * x[i]; comp += x[i] * s[i] + (u[i] - x[i]) * t[i]; }
+    const mu = comp / (2 * m);
+    if (rdn <= tol * (1 + cn) && Math.abs(rp) <= tol * (1 + un) * Math.sqrt(m) && mu <= tol * Math.max(1, un)) break;
+    for (let i = 0; i < m; i++) { D[i] = s[i] / x[i] + t[i] / (u[i] - x[i]); Di[i] = 1 / D[i]; }
+    // A = I + Z' D^-1 Z
+    const A = new Float64Array(P * P); for (let k = 0; k < P; k++) A[k * P + k] = 1;
+    for (let i = 0; i < m; i++) { const z = Z[i], w = Di[i]; for (let a = 0; a < P; a++) { const za = w * z[a]; if (za === 0) continue; for (let b = 0; b <= a; b++) A[a * P + b] += za * z[b]; } }
+    for (let a = 0; a < P; a++) for (let b = a + 1; b < P; b++) A[a * P + b] = A[b * P + a];
+    if (!x63Chol(A, P)) { if (it === 0) return null; break; }   // numerically converged as far as double precision allows
+    L = A;
+    const Md = Minv(d); let dMd = 0; for (let i = 0; i < m; i++) dMd += d[i] * Md[i];
+    const solve = (sig, cs, ct) => {           // returns dx, dnu, ds, dt for target sig*mu and second-order terms cs, ct
+      const R = new Float64Array(m);
+      for (let i = 0; i < m; i++) { const g = u[i] - x[i]; R[i] = -rd[i] + (sig - x[i] * s[i] - cs[i]) / x[i] - (sig - g * t[i] + ct[i]) / g; }
+      const MR = Minv(R); let dMR = 0; for (let i = 0; i < m; i++) dMR += d[i] * MR[i];
+      const dnu = (-rp - dMR) / dMd;
+      const dx = new Float64Array(m), ds = new Float64Array(m), dt = new Float64Array(m);
+      for (let i = 0; i < m; i++) { const g = u[i] - x[i]; dx[i] = MR[i] + dnu * Md[i]; ds[i] = (sig - x[i] * s[i] - cs[i] - s[i] * dx[i]) / x[i]; dt[i] = (sig - g * t[i] + ct[i] + t[i] * dx[i]) / g; }
+      return { dx, dnu, ds, dt };
+    };
+    const stepLen = S => {
+      let ap = 1, ad = 1;
+      for (let i = 0; i < m; i++) {
+        if (S.dx[i] < 0) ap = Math.min(ap, -x[i] / S.dx[i]); else if (S.dx[i] > 0) ap = Math.min(ap, (u[i] - x[i]) / S.dx[i]);
+        if (S.ds[i] < 0) ad = Math.min(ad, -s[i] / S.ds[i]); if (S.dt[i] < 0) ad = Math.min(ad, -t[i] / S.dt[i]);
+      }
+      return Math.min(ap, ad);
+    };
+    const zero = new Float64Array(m);
+    const Aff = solve(0, zero, zero);
+    const aa = stepLen(Aff);
+    let ca = 0; for (let i = 0; i < m; i++) { const xn = x[i] + aa * Aff.dx[i]; ca += xn * (s[i] + aa * Aff.ds[i]) + (u[i] - xn) * (t[i] + aa * Aff.dt[i]); }
+    const sig = Math.pow(Math.max(0, ca / (2 * m)) / mu, 3) * mu;
+    const cs = new Float64Array(m), ct = new Float64Array(m);
+    for (let i = 0; i < m; i++) { cs[i] = Aff.dx[i] * Aff.ds[i]; ct[i] = Aff.dx[i] * Aff.dt[i]; }
+    const S = solve(sig, cs, ct);
+    const al = Math.min(1, 0.995 * stepLen(S));
+    for (let i = 0; i < m; i++) { x[i] += al * S.dx[i]; s[i] += al * S.ds[i]; t[i] += al * S.dt[i]; }
+    nu += al * S.dnu;
+  }
+  return { x, nu, iter: it };
+}
+/* crossover: from the interior-point solution, find which dual variables are at 0, at their bound or free,
+   and solve the optimality conditions for that partition exactly (a small linear system on the free ones);
+   the result is accepted only if it satisfies every optimality condition, else the interior-point solution is kept */
+function x63SvmCrossover(X, y, v, U, isC, eps, sets) {
+  try {
+    const n = X.length, P = X[0].length;
+    let F = [], L = [];
+    if (sets) { F = sets.F; L = sets.L; v = sets.v; }
+    else for (let i = 0; i < n; i++) { const fr = Math.abs(v[i]) / U[i]; if (fr > 1e-5 && fr < 1 - 1e-5) F.push(i); else if (fr >= 1 - 1e-5) L.push(i); }
+    const m = F.length; if (m < 1 || m > 1500) return null;
+    const t = i => isC ? (y[i] === 1 ? 1 : -1) : y[i] - (v[i] > 0 ? eps : -eps);
+    const vL = L.map(i => v[i] >= 0 ? U[i] : -U[i]);
+    const wL = new Float64Array(P); L.forEach((i, q) => { for (let k = 0; k < P; k++) wL[k] += vL[q] * X[i][k]; });
+    const N = m + 1, A = new Float64Array(N * N), rhs = new Float64Array(N);
+    for (let a = 0; a < m; a++) {
+      const xa = X[F[a]];
+      for (let c = 0; c < m; c++) { const xc = X[F[c]]; let d = 0; for (let k = 0; k < P; k++) d += xa[k] * xc[k]; A[a * N + c] = d; }
+      A[a * N + m] = 1;
+      let wl = 0; for (let k = 0; k < P; k++) wl += wL[k] * xa[k];
+      rhs[a] = t(F[a]) - wl;
+    }
+    for (let c = 0; c < m; c++) A[m * N + c] = 1;
+    rhs[m] = -vL.reduce((s, z) => s + z, 0);
+    // Gaussian elimination with partial pivoting (the system can be singular when free vectors are linearly dependent)
+    const M = A.slice(), r = rhs.slice(), piv = Array.from({ length: N }, (_, i) => i);
+    for (let col = 0; col < N; col++) {
+      let best = col, bv = Math.abs(M[col * N + col]);
+      for (let row = col + 1; row < N; row++) { const z = Math.abs(M[row * N + col]); if (z > bv) { bv = z; best = row; } }
+      if (bv < 1e-12) return null;
+      if (best !== col) { for (let k = 0; k < N; k++) { const tmp = M[col * N + k]; M[col * N + k] = M[best * N + k]; M[best * N + k] = tmp; } const tr = r[col]; r[col] = r[best]; r[best] = tr; }
+      for (let row = col + 1; row < N; row++) { const f = M[row * N + col] / M[col * N + col]; if (!f) continue; for (let k = col; k < N; k++) M[row * N + k] -= f * M[col * N + k]; r[row] -= f * r[col]; }
+    }
+    const sol = new Float64Array(N);
+    for (let row = N - 1; row >= 0; row--) { let s = r[row]; for (let k = row + 1; k < N; k++) s -= M[row * N + k] * sol[k]; sol[row] = s / M[row * N + row]; }
+    const b = sol[m];
+    // feasibility of the free variables
+    for (let a = 0; a < m; a++) {
+      const i = F[a], z = sol[a];
+      if (isC) { const ai = (y[i] === 1 ? 1 : -1) * z; if (!(ai > 0 && ai < U[i])) return null; }
+      else { if (!(Math.sign(z) === Math.sign(v[i]) && Math.abs(z) < U[i])) return null; }
+    }
+    const w = Float64Array.from(wL); F.forEach((i, a) => { for (let k = 0; k < P; k++) w[k] += sol[a] * X[i][k]; });
+    // optimality of every other variable
+    const inF = new Set(F), inL = new Set(L), tol = 1e-6;
+    for (let i = 0; i < n; i++) {
+      if (inF.has(i)) continue;
+      let f = b; for (let k = 0; k < P; k++) f += w[k] * X[i][k];
+      if (isC) { const mg = (y[i] === 1 ? 1 : -1) * f; if (inL.has(i) ? mg > 1 + tol : mg < 1 - tol) return null; }
+      else { const res = y[i] - f; if (inL.has(i)) { if (v[i] > 0 ? res < eps - tol : res > -eps + tol) return null; } else if (Math.abs(res) > eps + tol) return null; }
+    }
+    return { w, b, nFree: m };
+  } catch (e) { return null; }
+}
+function x63LinearSvmIpmOnce(X, y, C, isC, sw, opt) {
+  const n = X.length, P = n ? X[0].length : 0;
+  if (!n || !P) return null;
+  const epsR = 0.1;
+  const S = Math.min(C, (opt && opt.scaleMax) || 100);   // scale of the dual variables: x = S * xh
+  // scaled problem: x = C * xh, so the bounds are the class weights (1 without weights)
+  let Z, c, d, u;
+  if (isC) {
+    Z = new Array(n); c = new Float64Array(n); d = new Float64Array(n); u = new Float64Array(n);
+    for (let i = 0; i < n; i++) { const yi = y[i] === 1 ? 1 : -1; Z[i] = Float64Array.from(X[i], v => yi * v); c[i] = -1 / S; d[i] = yi; u[i] = (sw ? sw[i] : 1) * C / S; }
+  } else {
+    const m = 2 * n; Z = new Array(m); c = new Float64Array(m); d = new Float64Array(m); u = new Float64Array(m);
+    for (let i = 0; i < n; i++) {
+      Z[i] = Float64Array.from(X[i]); Z[i + n] = Float64Array.from(X[i], v => -v);
+      c[i] = (epsR - y[i]) / S; c[i + n] = (epsR + y[i]) / S; d[i] = 1; d[i + n] = -1; u[i] = C / S; u[i + n] = C / S;
+    }
+  }
+  const r = x63LowRankQpIpm(Z, P, c, d, u, Object.assign({ tol: 1e-12 }, opt || {}));
+  if (!r) return null;
+  // the dual variables in the original scale: v_i = y_i a_i (classification) or beta_i = a_i - a*_i (SVR)
+  const U = new Float64Array(n), v = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    if (isC) { const yi = y[i] === 1 ? 1 : -1; U[i] = S * u[i]; v[i] = yi * S * r.x[i]; }
+    else { U[i] = C; v[i] = S * (r.x[i] - r.x[i + n]); }
+  }
+  let sol = x63SvmCrossover(X, y, v, U, isC, epsR);
+  if (!sol) {                                    // second try: the partition from the margins of the interior-point solution
+    const w0 = new Float64Array(P);
+    for (let i = 0; i < n; i++) { const vi = v[i]; if (vi) for (let k = 0; k < P; k++) w0[k] += vi * X[i][k]; }
+    const f0 = X.map(x => { let s = 0; for (let k = 0; k < P; k++) s += w0[k] * x[k]; return s; });
+    // intercept: the median over the variables that look free
+    const cand = [];
+    for (let i = 0; i < n; i++) { const fr = Math.abs(v[i]) / U[i]; if (fr > 1e-3 && fr < 1 - 1e-3) cand.push(isC ? (y[i] === 1 ? 1 : -1) - f0[i] : y[i] - (v[i] > 0 ? epsR : -epsR) - f0[i]); }
+    cand.sort((a, b) => a - b);
+    const b0 = cand.length ? cand[Math.floor(cand.length / 2)] : -S * r.nu;
+    for (const dl of [1e-4, 1e-3, 1e-2, 3e-2, 0.1]) {
+      const F = [], L = [], vv = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        const f = f0[i] + b0;
+        if (isC) { const yi = y[i] === 1 ? 1 : -1, mg = yi * f; if (Math.abs(mg - 1) <= dl) { F.push(i); vv[i] = yi * U[i] / 2; } else if (mg < 1) { L.push(i); vv[i] = yi * U[i]; } }
+        else { const res = y[i] - f; if (Math.abs(Math.abs(res) - epsR) <= dl) { F.push(i); vv[i] = (res > 0 ? 1 : -1) * U[i] / 2; } else if (Math.abs(res) > epsR) { L.push(i); vv[i] = (res > 0 ? 1 : -1) * U[i]; } }
+      }
+      sol = x63SvmCrossover(X, y, vv, U, isC, epsR, { F, L, v: vv });
+      if (sol) break;
+    }
+  }
+  let crossed = !!sol;
+  if (!sol) {                                    // the interior-point solution itself (intercept from the margin vectors, as SMO)
+    const w = new Float64Array(P);
+    for (let i = 0; i < n; i++) { const vi = v[i]; if (vi) for (let k = 0; k < P; k++) w[k] += vi * X[i][k]; }
+    let sF = 0, nF = 0;
+    for (let i = 0; i < n; i++) {
+      const fr = Math.abs(v[i]) / U[i];
+      if (fr > 1e-6 && fr < 1 - 1e-6) { let wx = 0; for (let k = 0; k < P; k++) wx += w[k] * X[i][k];
+        if (isC) { sF += (y[i] === 1 ? 1 : -1) - wx; } else { sF += y[i] - (v[i] > 0 ? epsR : -epsR) - wx; } nF++; }
+    }
+    sol = { w, b: nF > 0 ? sF / nF : -S * r.nu, nFree: nF };
+  }
+  const w = sol.w, b = sol.b, nF = sol.nFree;
+  let nSV = 0; for (let i = 0; i < n; i++) if (Math.abs(v[i]) > 1e-8 * C) nSV++;
+  const dec = Xt => Xt.map(x => { let f = b; for (let k = 0; k < P; k++) f += w[k] * x[k]; return f; });
+  return { w: Array.from(w), b, dec, info: { solver: 'ipm', iter: r.iter, nSV, kernel: 'linear', C, nFree: nF, crossover: crossed } };
+}
+
+/* several scalings of the dual; an exact (crossover) solution is taken first, else the lowest primal objective */
+function x63LinearSvmIpm(X, y, C, isC, sw, opt) {
+  const n = X.length, epsR = 0.1;
+  const prim = R => {
+    if (!R || !Number.isFinite(R.b) || !R.w.every(Number.isFinite)) return Infinity;
+    let h = 0; const f = R.dec(X);
+    for (let i = 0; i < n; i++) h += (sw && isC ? sw[i] : 1) * (isC ? Math.max(0, 1 - (y[i] === 1 ? 1 : -1) * f[i]) : Math.max(0, Math.abs(y[i] - f[i]) - epsR));
+    return 0.5 * R.w.reduce((a, v) => a + v * v, 0) + C * h;
+  };
+  let best = null, bestObj = Infinity;
+  for (const sm of [Infinity, 100, 1]) {
+    if (sm !== Infinity && sm >= C) continue;
+    let R = null; try { R = x63LinearSvmIpmOnce(X, y, C, isC, sw, Object.assign({}, opt || {}, { scaleMax: sm })); } catch (e) { R = null; }
+    if (R && R.info.crossover && Number.isFinite(prim(R))) return R;
+    const o = prim(R); if (o < bestObj) { bestObj = o; best = R; }
+  }
+  return best;
+}
+const X63_SVM = { lastLinear: null };
+(function () {
+  try {
+    const o = v452FitSvmExact;
+    v452FitSvmExact = function (X, y, prm, isC, sw) {
+      try {
+        if (v45Val('svmKernel', 'rbf') === 'linear' && X && X.length && X[0] && !X63_SVM.forceSmo) {
+          const n = X.length, P = X[0].length;
+          if (P >= 1 && P <= 400 && n * P * P <= 4e9) {
+            const C = Number.isFinite(prm.C) ? prm.C : (prm.C || 1.0);
+            const r = x63LinearSvmIpm(X, y, C, isC, sw);
+            if (r && Number.isFinite(r.b) && r.w.every(Number.isFinite)) {
+              const info = Object.assign({ gamma: NaN, degree: NaN, rho: -r.b }, r.info);
+              X63_SVM.lastLinear = info;
+              if (isC) return { predict: Xt => r.dec(Xt).map(f => 1 / (1 + Math.exp(-f))), info, decision: r.dec };
+              return { predict: r.dec, info };
+            }
+          }
+        }
+      } catch (e) { console.error('x63 linear svm', e); }
+      return o.apply(this, arguments);
+    };
+    // the note under the solver and the help
+    const oN = v452SvmNote;
+    v452SvmNote = function () {
+      oN.apply(this, arguments);
+      const el = document.getElementById('v452SvmNote');
+      if (el && v452SvmSolverChoice() === 'exact' && !/interior-point/.test(el.innerHTML))
+        el.innerHTML += ' Linear kernel: the same problem solved by an interior-point method on the low-rank dual (Ferris and Munson 2002), much faster for large C.';
+    };
+    const hp = (typeof V41_HELP !== 'undefined') && V41_HELP.find(h => h.title === 'SVM solver');
+    if (hp && hp.text.indexOf('interior-point') < 0) hp.text += ' <b>Linear kernel (v6.3):</b> the same C-SVC and epsilon-SVR problems are solved by a primal-dual interior-point method (Mehrotra predictor-corrector) on the dual, whose matrix has rank at most the number of predictors (Ferris and Munson 2002). It needs about 15 to 40 iterations whatever C is, while SMO needs more iterations the larger C is (and stops at its iteration limit for the largest C of the Full grid). The solution is the same optimum, to a tighter tolerance.';
+    // Python export: scikit-learn's SVC reaches the same optimum (no iteration limit)
+    const oM = v45PyModel;
+    v45PyModel = function (algo, p, st, info) {
+      const r = oM.apply(this, arguments);
+      try {
+        const kernel = (p && p.kernel) || v45Val('svmKernel', 'rbf');
+        if (algo === 'svm' && kernel === 'linear' && v452SvmSolverChoice() === 'exact' && r && r.notes && r.notes.length)
+          r.notes[0] = `Linear SVM${st.isClassification ? '' : 'R'}: 4Cast Lab solves the dual by an interior-point method (Ferris and Munson 2002); scikit-learn's ${st.isClassification ? 'SVC' : 'SVR'} solves the same problem by SMO (tolerance 0.001, no iteration limit), so both reach the same optimum and the decision values agree up to SMO's tolerance. For very large C scikit-learn can take long.` + (st.isClassification ? ' Probabilities: Platt scaling on 3-fold out-of-fold decision values, as in 4Cast Lab.' : '');
+      } catch (e) {}
+      return r;
+    };
+  } catch (e) { console.error('x63 A9', e); }
+})();
+
+/* ---------- A10 and A11: the decision threshold follows the rule after Train All; one threshold everywhere ---------- */
+const X63_THR = { bootPending: null };
+function x63FocusRes() {
+  const st = globalState; if (!st || !st.showingEnsemble || !Array.isArray(ensembleResultsData) || !ensembleResultsData.length) return null;
+  let r = null; try { r = v462FocusRes(); } catch (e) {}
+  return r || ensembleResultsData.find(x => x.isCurrent) || (typeof v46Selected === 'function' ? v46Selected() : null) || ensembleResultsData[0];
+}
+function x63IsMultiClass() { return document.body.classList.contains('x48-mc'); }
+/* the threshold of the model used in the other tabs: the rule's threshold for that model, or the slider (Manual) */
+function x63ThrNow() {
+  const st = globalState, rule = v45Val('thrRule', 'manual'), slider = v46Threshold();
+  const out = { t: slider, rule: 'manual', fromRule: false, model: '', key: '' };
+  if (!st || !st.isClassification || !st.y_train || x63IsMultiClass()) return out;
+  let info = null;
+  if (st.showingEnsemble) { const r = x63FocusRes(); if (r) { info = r.v45; out.model = r.label; out.key = r.key || r.id; } }
+  else { info = st.v45; out.model = v41AlgoLabel(st.modelType, true) || st.modelType; out.key = st.modelType; }
+  const rt = rule === 'manual' ? null : v45RuleThreshold(info);
+  if (rt !== null) { out.t = rt; out.rule = rule; out.fromRule = true; }
+  return out;
+}
+function x63RuleName(rule) { const n = (typeof X47_RULE_NAMES !== 'undefined' && X47_RULE_NAMES[rule]) || V45_RULE_LABELS[rule] || rule; return rule === 'fbeta' ? `Maximum F-beta (β = ${X47.beta})` : rule === 'tsens' ? `Target sensitivity (at least ${X47.tsens.toFixed(2)})` : n; }
+function x63ThrLabelText(T) {
+  T = T || x63ThrNow();
+  if (!T.fromRule) return '';
+  return `${T.model} · ${x63RuleName(T.rule)}: ${q50FmtThr(T.t)} (chosen on the CV predictions of the training set)`;
+}
+/* the app moves the slider to the rule's threshold; this does not switch the rule to Manual */
+function x63SyncSlider() {
+  try {
+    if (x63IsMultiClass()) return;
+    const T = x63ThrNow();
+    let lb = document.getElementById('x63ThrLbl');
+    const note = document.getElementById('q50ThrNote');
+    if (!lb && note) { lb = document.createElement('div'); lb.id = 'x63ThrLbl'; lb.className = 'x63-thrlbl'; note.insertAdjacentElement('afterend', lb); }
+    if (lb) { const t = x63ThrLabelText(T); lb.textContent = t; lb.style.display = t ? '' : 'none'; }
+    setTimeout(x63BootStale, 0);
+    if (!T.fromRule) return;
+    const s = document.getElementById('probThreshold');
+    if (s && Math.abs(parseFloat(s.value) - T.t) > 1e-12) s.value = String(T.t);
+    try { q50ThrLabel(T.t); } catch (e) {}
+  } catch (e) { console.error('x63 slider', e); }
+}
+(function () {
+  try {
+    const oU = updateThreshold;
+    updateThreshold = function () { x63SyncSlider(); return oU.apply(this, arguments); };
+    const oR = v45ThrRuleChanged;
+    v45ThrRuleChanged = function () { const r = oR.apply(this, arguments); x63SyncSlider(); return r; };
+    const oC = v45CostChanged;
+    v45CostChanged = function () { const r = oC.apply(this, arguments); x63SyncSlider(); return r; };
+    if (typeof x47RecomputeRules === 'function') { const oX = x47RecomputeRules; x47RecomputeRules = function () { const r = oX.apply(this, arguments); x63SyncSlider(); return r; }; }
+    // the rule note: a small table, the displayed model highlighted
+    const oN = v45RuleNote;
+    v45RuleNote = function () {
+      const r = oN.apply(this, arguments);
+      try {
+        const out = document.getElementById('optThresholdOutput'), st = globalState, rule = v45Val('thrRule', 'manual');
+        if (out && st && st.isClassification && st.showingEnsemble && rule !== 'manual' && Array.isArray(ensembleResultsData) && ensembleResultsData.length) {
+          const T = x63ThrNow();
+          const rows = ensembleResultsData.map(x => { const t = v45RuleThreshold(x.v45), on = (x.key || x.id) === T.key;
+            return `<tr class="${on ? 'x63-on' : ''}"><td>${v41Esc(x.label)}${on ? ' <span class="x63-mini">(shown)</span>' : ''}</td><td>${Number.isFinite(t) ? q50FmtThr(t) : 'slider'}</td></tr>`; }).join('');
+          out.innerHTML = `Each model uses its own threshold (${v41Esc(V45_RULE_LABELS[rule] || rule)}, chosen on its cross-validated predictions of the training set):<table class="x63-thrtbl"><thead><tr><th>Model</th><th>Threshold</th></tr></thead><tbody>${rows}</tbody></table>`;
+        }
+      } catch (e) { console.error('x63 rule note', e); }
+      return r;
+    };
+    // A26 item 17: the costs, the rule and its settings recompute every table from the stored predictions; they do not make the results out of date
+    if (typeof V41_STALE_EXCLUDE !== 'undefined' && Array.isArray(V41_STALE_EXCLUDE)) ['thrRule', 'costFP', 'costFN', 'x47Beta', 'x47Tsens'].forEach(id => { if (V41_STALE_EXCLUDE.indexOf(id) < 0) V41_STALE_EXCLUDE.push(id); });
+    // A11: the bootstrap uses the threshold of the model used in the other tabs
+    const oB = runBootstrap;
+    runBootstrap = function () {
+      x63SyncSlider();
+      const T = x63ThrNow(); const st = globalState;
+      X63_THR.bootPending = st && st.isClassification ? { t: T.t, rule: T.rule, fromRule: T.fromRule, model: T.model, key: T.key, sig: x63BootSig(T) } : null;
+      return oB.apply(this, arguments);
+    };
+    const oRB = renderBootstrapResults;
+    renderBootstrapResults = function () {
+      const r = oRB.apply(this, arguments);
+      try {
+        const run = bootstrapRun;
+        if (run && run.isClassification && !run.x63 && X63_THR.bootPending && Math.abs(X63_THR.bootPending.t - run.thresh) < 1e-9) run.x63 = X63_THR.bootPending;
+        const status = document.getElementById('bootStatus');
+        if (run && run.isClassification && status) {
+          const x = run.x63 || { t: run.thresh, rule: 'manual', model: '' };
+          const who = x.fromRule ? `${v41Esc(x.model)}, ${v41Esc(x63RuleName(x.rule))}` : 'the slider value (Manual)';
+          const refit = run.blocks && (run.blocks.refit || run.blocks.train) ? ' In the experiments that refit the model, the threshold stays fixed at this value (the value the model uses on the full training set); it is not chosen again inside each refit.' : '';
+          let el = document.getElementById('x63BootThr');
+          if (!el) { el = document.createElement('div'); el.id = 'x63BootThr'; el.className = 'x63-bootthr'; status.insertAdjacentElement('afterbegin', el); }
+          el.innerHTML = `Threshold-dependent metrics (accuracy, sensitivity, specificity, precision, F1, balanced accuracy, MCC) at threshold <b>${q50FmtThr(run.thresh)}</b>: ${who}. ROC-AUC, PR-AUC and Brier do not depend on the threshold.${refit}`;
+        }
+      } catch (e) { console.error('x63 boot thr', e); }
+      x63BootStale();
+      return r;
+    };
+    flagBootstrapThresholdDrift = function () { x63BootStale(); };
+  } catch (e) { console.error('x63 A10', e); }
+})();
+function x63BootSig(T) {
+  T = T || x63ThrNow();
+  return JSON.stringify([q50FmtThr(T.t), T.rule, T.key, v45Val('costFP', '1'), v45Val('costFN', '1'), T.rule === 'fbeta' ? X47.beta : '', T.rule === 'tsens' ? X47.tsens : '']);
+}
+function x63BootStale() {
+  try {
+    const box = document.getElementById('bootStatus');
+    if (!box || typeof bootstrapRun === 'undefined' || !bootstrapRun || !bootstrapRun.isClassification) { const t0 = document.getElementById('bootStaleTag'); if (t0) t0.remove(); return; }
+    const T = x63ThrNow(), x = bootstrapRun.x63;
+    const thrMoved = Math.abs(T.t - bootstrapRun.thresh) > 1e-9;
+    const sigMoved = x && x.sig !== x63BootSig(T);
+    let tag = document.getElementById('bootStaleTag');
+    if (thrMoved || sigMoved) {
+      if (!tag) { tag = document.createElement('div'); tag.id = 'bootStaleTag'; tag.style.cssText = 'margin-top:6px; color:#b45309; font-weight:700;'; box.appendChild(tag); }
+      const now = T.fromRule ? `${q50FmtThr(T.t)} (${T.model}, ${x63RuleName(T.rule)})` : `${q50FmtThr(T.t)} (the slider)`;
+      tag.innerHTML = thrMoved ? `These intervals were computed at threshold ${q50FmtThr(bootstrapRun.thresh)}; the model now uses ${now}. Run the bootstrap again to match.`
+        : `The threshold rule, the costs or the model changed after the bootstrap was run (the threshold is still ${q50FmtThr(T.t)}). Run the bootstrap again to match.`;
+    } else if (tag) tag.remove();
+  } catch (e) { console.error('x63 boot stale', e); }
+}
+
+/* ---------- A21: two-level text variables get one 0/1 column ---------- */
+/* As scikit-learn's OneHotEncoder(drop='if_binary'): the first level in sorted order is dropped, so the kept
+   column is named after the second level (Online_Yes). Variables with 3 or more levels keep every column.
+   A two-level variable with missing values keeps both columns: a missing value is coded 0 in both (as before),
+   which one column could not tell apart from the dropped level. Sessions saved before v6.3 keep both columns. */
+const X63_ENC = { ifBinary: true, sessionLoading: false };
+function x63IfBinaryDrop(uniqueCats, colVals) {
+  if (!X63_ENC.ifBinary || X63_ENC.forceAll || !uniqueCats || uniqueCats.length !== 2) return null;
+  if (typeof appMode !== 'undefined' && appMode === 'estimation') return null;
+  for (let i = 0; i < colVals.length; i++) { const v = colVals[i]; if (v === null || v === undefined || v === '') return null; }
+  const a = String(uniqueCats[0]), b = String(uniqueCats[1]);
+  return a < b ? uniqueCats[0] : uniqueCats[1];
+}
+(function () {
+  try {
+    // sessions: the encoding is stored; sessions without it (saved before v6.3) open with every column
+    const oS = V451.origSaveSession;
+    V451.origSaveSession = async function () { const s = await oS.apply(this, arguments); try { if (s && typeof s === 'object') s.x63enc = X63_ENC.ifBinary ? 'if_binary' : 'all'; } catch (e) {} return s; };
+    const oL = V451.origLoadSession;
+    V451.origLoadSession = function () {
+      try {
+        const s = Q70.preParsed;
+        if (s && typeof s === 'object') {
+          X63_ENC.ifBinary = s.x63enc === 'if_binary';
+          X63_ENC.sessionLoading = true; clearTimeout(X63_ENC.t); X63_ENC.t = setTimeout(() => { X63_ENC.sessionLoading = false; }, 5000);
+        }
+      } catch (e) {}
+      return oL.apply(this, arguments);
+    };
+    // new data (a preset or an uploaded file): the current encoding
+    const oD = handleDatasetChange;
+    handleDatasetChange = function () { if (!X63_ENC.sessionLoading) X63_ENC.ifBinary = true; return oD.apply(this, arguments); };
+    if (typeof q51ImportFile === 'function') { const oI = q51ImportFile; q51ImportFile = function () { if (!X63_ENC.sessionLoading) X63_ENC.ifBinary = true; return oI.apply(this, arguments); }; }
+  } catch (e) { console.error('x63 A21', e); }
+})();
+/* uploaded rows: dummy columns are rebuilt from the text columns; a level not seen in training is coded 0, with a warning */
+(function () {
+  try {
+    const oR = x59RebuildDummies;
+    x59RebuildDummies = function (rows, feats) {
+      const built = oR.apply(this, arguments);
+      try {
+        const src = (typeof baseData !== 'undefined' && baseData && baseData.length) ? baseData : rawData;
+        const bases = {};
+        built.forEach(f => { const t = v45ColumnType(f); if (t && t.kind === 'dummy') bases[t.of] = true; });
+        const msgs = [];
+        Object.keys(bases).forEach(c => {
+          const lv = new Set(src.map(r => r[c]).filter(v => !x63Miss(v)).map(String));
+          const cnt = {};
+          rows.forEach(r => { const v = r[c]; if (!x63Miss(v) && !lv.has(String(v))) cnt[v] = (cnt[v] || 0) + 1; });
+          Object.keys(cnt).forEach(v => msgs.push(`${c} = "${v}" (${cnt[v]} row${cnt[v] > 1 ? 's' : ''})`));
+        });
+        if (msgs.length) setTimeout(() => { try { showValidationBanner(`The uploaded file has values not seen in training: ${msgs.join('; ')}. These rows were scored with all the 0/1 columns of that variable set to 0 (the reference level).`); } catch (e) {} }, 60);
+      } catch (e) { console.error('x63 unseen', e); }
+      return built;
+    };
+  } catch (e) { console.error('x63 A21 upload', e); }
+})();
+
+/* ---------- A26: corrections to the Methods Report and the Full Report; one source for both ---------- */
+const X63_REPORT = { lastContent: '' };
+const x63E = s => v41Esc(String(s == null ? '' : s));
+const x63Miss = v => v === null || v === undefined || v === '' || (typeof v === 'number' && !Number.isFinite(v));
+/* rows loaded, removed by listwise deletion (and why), used */
+function x63LogFact(n) { let s = 0; for (let i = 2; i <= n; i++) s += Math.log(i); return s; }
+function x63Fisher(a, b, c, d) {             // two-sided Fisher exact test of the 2x2 table [[a, b], [c, d]]
+  const r1 = a + b, r2 = c + d, c1 = a + c, n = r1 + r2;
+  const lp = x => x63LogFact(r1) + x63LogFact(r2) + x63LogFact(c1) + x63LogFact(n - c1) - x63LogFact(n) - x63LogFact(x) - x63LogFact(r1 - x) - x63LogFact(c1 - x) - x63LogFact(r2 - c1 + x);
+  const p0 = lp(a); let p = 0;
+  for (let x = Math.max(0, c1 - r2); x <= Math.min(r1, c1); x++) { const q = lp(x); if (q <= p0 + 1e-7) p += Math.exp(q); }
+  return Math.min(1, p);
+}
+function x63DropSummary() {
+  try {
+    if (typeof baseData === 'undefined' || !baseData || !baseData.length) return null;
+    const loaded = baseData.length, used = rawData ? rawData.length : loaded;
+    const out = { loaded, used, removed: 0, perCol: [], pos: null, posAll: null, p: NaN, mode: (document.getElementById('imputeType') || {}).value };
+    if (typeof dropModeOn === 'function' && dropModeOn() && dropInfo) {
+      const cols = dropInfo.cols || [];
+      const removedRows = baseData.filter(r => cols.some(c => x63Miss(r[c])));
+      out.removed = removedRows.length;
+      out.perCol = Object.entries(dropInfo.perCol || {}).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
+      const st = globalState, tgt = (document.getElementById('targetSelect') || {}).value;
+      if (st && st.isClassification && tgt && !x63IsMultiClass()) {
+        const pl = st.positiveLabel != null ? String(st.positiveLabel) : '1';
+        const isPos = r => !x63Miss(r[tgt]) && String(r[tgt]) === pl;
+        const kept = baseData.filter(r => !cols.some(c => x63Miss(r[c])));
+        const a = removedRows.filter(isPos).length, b = removedRows.filter(r => !x63Miss(r[tgt]) && !isPos(r)).length;
+        const c = kept.filter(isPos).length, d = kept.length - c;
+        out.pos = a; out.posKept = c; out.nKept = kept.length; out.nRemT = a + b;
+        if (a + b > 0) out.p = x63Fisher(a, b, c, d);
+      }
+    }
+    out.lagged = Math.max(0, loaded - out.removed - used);
+    return out;
+  } catch (e) { console.error('x63 drop', e); return null; }
+}
+function x63RowsSentence(D, short) {
+  if (!D) return '';
+  let s = `${D.loaded.toLocaleString('en-US')} rows loaded`;
+  if (D.removed) {
+    s += `; ${D.removed.toLocaleString('en-US')} removed by listwise deletion (missing ${D.perCol.map(([c, n]) => `${x63E(c)}: ${n}`).join(', ')})`;
+    if (D.pos !== null) s += `, of which ${D.pos} positive`;
+  }
+  if (D.lagged) s += `; ${D.lagged.toLocaleString('en-US')} leading row(s) used up by constructed lags or changes`;
+  s += `; ${D.used.toLocaleString('en-US')} used`;
+  if (short) return s;
+  s += '.';
+  if (D.removed && D.pos !== null && D.nRemT > 0 && D.nKept > 0) {
+    const sr = D.pos / D.nRemT, sk = D.posKept / D.nKept;
+    if (Number.isFinite(D.p) && D.p < 0.10) s += ` The removed rows have a different share of positives (${(100 * sr).toFixed(0)}% against ${(100 * sk).toFixed(0)}% in the rows kept; Fisher exact test p = ${D.p < 0.001 ? '< 0.001' : D.p.toFixed(3)}), so the deletion may bias the sample; mean or median imputation keeps these rows.`;
+    else s += ` The share of positives among the removed rows (${(100 * sr).toFixed(0)}%) does not differ clearly from the rows kept (${(100 * sk).toFixed(0)}%; Fisher exact test p = ${Number.isFinite(D.p) ? D.p.toFixed(3) : 'N/A'}).`;
+  }
+  return s;
+}
+function x63EncodingSentence() {
+  const st = globalState; if (!st || !st.features) return '';
+  const groups = {};
+  st.features.forEach(f => { const t = v45ColumnType(f); if (t && t.kind === 'dummy') (groups[t.of] = groups[t.of] || { k: t.k, n: 0 }).n++; });
+  const g = Object.keys(groups); if (!g.length) return '';
+  const bin = g.filter(c => groups[c].k === 2 && groups[c].n === 1);
+  return bin.length ? 'Categorical predictors were one-hot encoded; two-level predictors were coded as a single 0/1 indicator (equivalent to scikit-learn\'s OneHotEncoder with drop=\'if_binary\').'
+    : 'Categorical predictors were one-hot encoded (one 0/1 column per category).';
+}
+function x63DatasetSentence(nFeat, target, isClass) {
+  const D = x63DropSummary();
+  const mc = x63IsMultiClass();
+  const task = isClass ? (mc ? 'multi-class classification' : 'binary classification') : 'regression';
+  const enc = x63EncodingSentence();
+  return `Dataset: ${x63E(currentDatasetFileName || 'an unspecified source')}: ${D && (D.removed || D.lagged) ? x63RowsSentence(D, true) : `${(D ? D.used : rawData.length).toLocaleString('en-US')} observations`}, with ${nFeat} predictor feature(s) (target variable: "${x63E(target)}"), modeled as a ${task} task.` +
+    (D && D.removed ? ' ' + x63RowsSentence(D, false).replace(/^[^.]*\.\s*/, '') : '') + (enc ? ' ' + enc : '');
+}
+function x63PreprocFitSentence(imputeType, outlierType) {
+  const imp = imputeType === 'mean' || imputeType === 'median', out = outlierType && outlierType !== 'none';
+  if (imp && out) return `The ${imputeType} used for imputation and the outlier bounds were estimated on the training set only and applied unchanged to the Test Set.`;
+  if (imp) return `The ${imputeType} used for imputation was estimated on the training set only and applied unchanged to the Test Set.`;
+  if (out) return 'The outlier bounds were estimated on the training set only and applied unchanged to the Test Set.';
+  return '';
+}
+function x63SearchPhrase() {
+  const st = globalState, mode = (st && st.hpMode) || getHpMode(), r = V45.run || {};
+  if (mode === 'default') return 'default settings, scored by cross-validation';
+  if (mode === 'full') return r.search === 'grid' ? 'exhaustive grid search over the Full tuning grids' : `random search over the Full tuning grids, ${r.budget || v45Budget()} settings per algorithm (Bergstra and Bengio 2012)`;
+  return 'Quick tuning: exhaustive search over a small grid';
+}
+/* the threshold, with where it came from */
+function x63ThrSentence() {
+  const st = globalState; if (!st || !st.isClassification) return '';
+  const T = x63ThrNow(), c = v45Costs();
+  if (T.fromRule) {
+    const how = T.rule === 'cost' ? `the minimum expected cost rule (C_FP = ${c.cFP}, C_FN = ${c.cFN})` : T.rule === 'half' ? 'the 0.5 rule' : `the rule "${x63RuleName(T.rule).toLowerCase()}"${x47RuleMethod(T.rule) ? ' (chosen to ' + x47RuleMethod(T.rule) + ')' : ''}`;
+    const each = st.showingEnsemble ? '; each model used its own threshold chosen by the same rule' : '';
+    return `The classification threshold was ${q50FmtThr(T.t)}${st.showingEnsemble ? ` for ${x63E(T.model)}` : ''}, chosen by ${how} on the cross-validated predictions of the training set${each}, so the Test Set rows did not influence it.${T.rule === 'cost' ? ` Expected cost per case, (C_FP·FP + C_FN·FN)/n, is reported with C_FP = ${c.cFP} and C_FN = ${c.cFN}.` : ''}`;
+  }
+  const t = T.t;
+  if (Math.abs(t - 0.5) < 1e-12) return 'Classification decisions used the default probability threshold of 0.5.';
+  return `The classification threshold was ${q50FmtThr(t)}, set by the user on the slider${X63_THR.sliderAfterRun ? ' while the Test Set metrics were on screen' : ''}.`;
+}
+/* choices made while the Test Set was visible (recorded by the app) */
+function x63TestInformed() {
+  const out = [], st = globalState;
+  try {
+    if (!st || !st.y_val) return out;
+    if (st.showingEnsemble) { const r = x63FocusRes(); if (r && !r.selectedByCv) out.push(`the model used in the other tabs, ${r.label}, was chosen by hand instead of the model selected by CV`); }
+    if (st.isClassification && !x63IsMultiClass()) { const T = x63ThrNow(); if (!T.fromRule && Math.abs(T.t - 0.5) > 1e-12 && X63_THR.sliderAfterRun) out.push(`the threshold ${q50FmtThr(T.t)} was set on the slider while the Test Set metrics were on screen`); }
+  } catch (e) {}
+  return out;
+}
+function x63BootThrSentence(run) {
+  const x = run.x63 || { t: run.thresh, fromRule: false };
+  return `Threshold-dependent metrics were computed at threshold ${q50FmtThr(run.thresh)}${x.fromRule ? ` (${x63E(x.model)}, ${x63RuleName(x.rule).toLowerCase()})` : ' (the slider value)'}; in the refitted experiments it was held fixed at this value.`;
+}
+/* "significantly better than ...; tied with ..." with names */
+function x63EvalSummary(E) {
+  const lab = r => r.isBench || /benchmark|base-rate/i.test(r.label || '') ? 'the base-rate benchmark' : x63E(r.label);
+  const g = v => E.rows.filter(r => r.verdict === v).map(lab);
+  const list = a => a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  const better = g('better'), tied = g('tied'), worse = g('worse');
+  const others = E.rows.filter(r => !(r.isBench || /benchmark|base-rate/i.test(r.label || ''))).length;
+  const parts = [];
+  if (better.length) parts.push(`significantly better than ${list(better)}`);
+  if (tied.length) parts.push(tied.length === others && !tied.some(x => /benchmark/.test(x)) ? `tied with all ${others} other models` : `tied with ${list(tied)}`);
+  if (worse.length) parts.push(`significantly worse than ${list(worse)}`);
+  return `At 5% (Holm-adjusted), ${x63E(E.selLabel)} was ${parts.join('; ')}.`;
+}
+/* VIF: one reference category left out per categorical predictor */
+function x63VifColumns(featCols) {
+  const groups = {};
+  featCols.forEach(f => { const t = v45ColumnType(f); if (t && t.kind === 'dummy') (groups[t.of] = groups[t.of] || { k: t.k, cols: [] }).cols.push(f); });
+  const ref = new Set();
+  Object.values(groups).forEach(g => { if (g.cols.length === g.k && g.k >= 2) ref.add(g.cols[0]); });
+  X63_REPORT.vifRef = ref;
+  return { cols: featCols.filter(f => !ref.has(f)), ref };
+}
+/* the configuration table: one table for both reports */
+function x63ConfigRows() {
+  const st = globalState; if (!st || !st.y_train) return [];
+  const rows = (typeof v45RunSettingsRows === 'function' ? v45RunSettingsRows() : []).slice();
+  const D = x63DropSummary();
+  const idx = k => rows.findIndex(r => r[0] === k);
+  const put = (after, k, v) => { const i = idx(after); if (i >= 0) rows.splice(i + 1, 0, [k, v]); else rows.push([k, v]); };
+  rows.unshift(['Software', `4Cast Lab v${APP_VERSION} (single-file HTML/JS, from-scratch implementations)`]);
+  if (D) {
+    const ri = idx('Rows'); const rr = ri >= 0 ? rows[ri][1] : '';
+    const add = [['Rows loaded', D.loaded.toLocaleString('en-US')]];
+    if (D.removed) add.push(['Rows removed', `${D.removed.toLocaleString('en-US')} by listwise deletion (missing ${D.perCol.map(([c, n]) => `${x63E(c)}: ${n}`).join(', ')})${D.pos !== null ? `, of which ${D.pos} positive` : ''}`]);
+    if (D.lagged) add.push(['Rows used up by lags or changes', D.lagged.toLocaleString('en-US')]);
+    add.push(['Rows used', `${D.used.toLocaleString('en-US')}${rr ? ': ' + rr : ''}`]);
+    if (ri >= 0) rows.splice(ri, 1, ...add); else rows.push(...add);
+  }
+  const enc = x63EncodingSentence(); if (enc) put('Predictors', 'Categorical predictors', enc.replace(/^Categorical predictors were /, '').replace(/\.$/, ''));
+  const meta = (typeof userMetaVars !== 'undefined' && userMetaVars && userMetaVars.size) ? Array.from(userMetaVars).map(x63E).join(', ') : '';
+  if (meta) put('Predictors', 'Excluded as ID/date/meta', meta);
+  if (typeof derivedSpecs !== 'undefined' && derivedSpecs.length) put('Predictors', 'Constructed variables', derivedSpecs.map(s => `${x63E(s.name)} = ${derivedDefLower(s)} of ${x63E(s.src)}`).join('; '));
+  if (st.isClassification && st.splitStrategy !== 'time_series') put('Split', 'Stratified split', (document.getElementById('stratifySampling') || {}).checked ? 'yes' : 'no');
+  const hi = idx('Hyperparameters'); if (hi >= 0) rows[hi][1] = x63E(x63SearchPhrase()) + ((V45.run || {}).nested ? ', nested CV' : '') + ((V45.run || {}).gridsEdited ? ', edited grids' : '');
+  if (idx('Metric for tuning and selection') < 0) put('Hyperparameters', 'Metric for tuning and selection', x63E(v46SelLabel(st.isClassification)));
+  if (st.isClassification && !x63IsMultiClass()) {
+    const ti = idx('Threshold'); const T = x63ThrNow();
+    const v = T.fromRule ? `${q50FmtThr(T.t)}${st.showingEnsemble ? ` for ${x63E(T.model)}` : ''}, rule: ${x63E(x63RuleName(T.rule))}, chosen on the cross-validated predictions of the training set${st.showingEnsemble ? '; each model its own threshold by the same rule (' + (ensembleResultsData || []).map(r => { const t = v45RuleThreshold(r.v45); return `${x63E(r.label)} ${Number.isFinite(t) ? q50FmtThr(t) : '–'}`; }).join(', ') + ')' : ''}`
+      : (Math.abs(T.t - 0.5) < 1e-12 ? '0.5 (default)' : `${q50FmtThr(T.t)}, set on the slider (Manual)`);
+    if (ti >= 0) { rows[ti][0] = 'Threshold rule and value'; rows[ti][1] = v; } else rows.push(['Threshold rule and value', v]);
+    put('Calibration', 'Positive class', st.positiveLabel != null ? `${x63E(st.positiveLabel)} (coded 1); ${x63E(st.negativeLabel)} coded 0` : 'N/A');
+  }
+  return rows.filter(r => r[0] !== 'Dataset' || true);
+}
+function x63ConfigTable() {
+  const rows = x63ConfigRows();
+  if (!rows.length) return '';
+  return `<table><tr><th style="width:30%;">Setting</th><th>Value</th></tr>` + rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('') + `</table>`;
+}
+/* ---- references: one registry; a method that is cited is listed, a listed reference is cited ---- */
+const X63_EXTRA_REFS = [
+  'Bergstra, J. &amp; Bengio, Y. (2012). Random search for hyper-parameter optimization. <i>Journal of Machine Learning Research</i> 13, 281–305.',
+  'Holm, S. (1979). A simple sequentially rejective multiple test procedure. <i>Scandinavian Journal of Statistics</i> 6(2), 65–70.',
+  'DeLong, E. R., DeLong, D. M. &amp; Clarke-Pearson, D. L. (1988). Comparing the areas under two or more correlated receiver operating characteristic curves: a nonparametric approach. <i>Biometrics</i> 44(3), 837–845.',
+  'White, H. (2000). A reality check for data snooping. <i>Econometrica</i> 68(5), 1097–1126.',
+  'Hansen, P. R. (2005). A test for superior predictive ability. <i>Journal of Business &amp; Economic Statistics</i> 23(4), 365–380.',
+  'Hansen, P. R., Lunde, A. &amp; Nason, J. M. (2011). The model confidence set. <i>Econometrica</i> 79(2), 453–497.',
+  'Platt, J. C. (1998). Sequential minimal optimization: a fast algorithm for training support vector machines. Microsoft Research Technical Report MSR-TR-98-14.',
+  'Fan, R.-E., Chen, P.-H. &amp; Lin, C.-J. (2005). Working set selection using second order information for training support vector machines. <i>Journal of Machine Learning Research</i> 6, 1889–1918.',
+  'Chang, C.-C. &amp; Lin, C.-J. (2011). LIBSVM: a library for support vector machines. <i>ACM Transactions on Intelligent Systems and Technology</i> 2(3), 27.',
+  'Ferris, M. C. &amp; Munson, T. S. (2002). Interior-point methods for massive support vector machines. <i>SIAM Journal on Optimization</i> 13(3), 783–804.',
+  'Mehrotra, S. (1992). On the implementation of a primal-dual interior point method. <i>SIAM Journal on Optimization</i> 2(4), 575–601.',
+  'Efron, B. &amp; Tibshirani, R. J. (1993). <i>An Introduction to the Bootstrap</i>. Chapman &amp; Hall.',
+  'Davison, A. C. &amp; Hinkley, D. V. (1997). <i>Bootstrap Methods and their Application</i>. Cambridge University Press.',
+  'Künsch, H. R. (1989). The jackknife and the bootstrap for general stationary observations. <i>Annals of Statistics</i> 17(3), 1217–1241.',
+  'Politis, D. N. &amp; Romano, J. P. (1994). The stationary bootstrap. <i>Journal of the American Statistical Association</i> 89(428), 1303–1313.',
+  'Kendall, M. G. &amp; Babington Smith, B. (1939). The problem of m rankings. <i>Annals of Mathematical Statistics</i> 10(3), 275–287.',
+  'Newey, W. K. &amp; West, K. D. (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. <i>Econometrica</i> 55(3), 703–708.',
+  'Chicco, D. &amp; Jurman, G. (2020). The advantages of the Matthews correlation coefficient (MCC) over F1 score and accuracy in binary classification evaluation. <i>BMC Genomics</i> 21, 6.',
+  'Ojala, M. &amp; Garriga, G. C. (2010). Permutation tests for studying classifier performance. <i>Journal of Machine Learning Research</i> 11, 1833–1863.',
+  'Breiman, L. (2001). Random forests. <i>Machine Learning</i> 45(1), 5–32.',
+  'Friedman, J. H. (2001). Greedy function approximation: a gradient boosting machine. <i>Annals of Statistics</i> 29(5), 1189–1232.',
+  'Štrumbelj, E. &amp; Kononenko, I. (2010). An efficient explanation of individual classifications using game theory. <i>Journal of Machine Learning Research</i> 11, 1–18.',
+  'Hastie, T., Tibshirani, R. &amp; Friedman, J. (2009). <i>The Elements of Statistical Learning</i>, 2nd ed. Springer.',
+  'Diebold, F. X. &amp; Mariano, R. S. (1995). Comparing predictive accuracy. <i>Journal of Business &amp; Economic Statistics</i> 13(3), 253–263.',
+  'Harvey, D., Leybourne, S. &amp; Newbold, P. (1997). Testing the equality of prediction mean squared errors. <i>International Journal of Forecasting</i> 13(2), 281–291.',
+  'Clark, T. E. &amp; West, K. D. (2007). Approximately normal tests for equal predictive accuracy in nested models. <i>Journal of Econometrics</i> 138(1), 291–311.',
+  'Hyndman, R. J. &amp; Koehler, A. B. (2006). Another look at measures of forecast accuracy. <i>International Journal of Forecasting</i> 22(4), 679–688.',
+  'Varma, S. &amp; Simon, R. (2006). Bias in error estimation when using cross-validation for model selection. <i>BMC Bioinformatics</i> 7, 91.'
+];
+/* a method named in the text without its citation gets the citation after its first mention */
+const X63_CITE_RULES = [
+  [/Kendall's coefficient of concordance W(?![^<]{0,40}\(Kendall)/, ' (Kendall and Babington Smith 1939)'],
+  [/Uncertainty in the reported metrics was quantified by(?![^<]{0,300}Efron)/, ' bootstrap resampling (Efron and Tibshirani 1993; Davison and Hinkley 1997), here', 'after'],
+  [/Newey-West heteroskedasticity- and autocorrelation-consistent(?! \(Newey)/, ' (Newey and West 1987)'],
+  [/by DeLong(?![^<]{0,60}1988)/, ' (DeLong, DeLong and Clarke-Pearson 1988)'],
+  [/Matthews correlation coefficient(?![^<]{0,40}\(Chicco)/, ' (Chicco and Jurman 2020)'],
+  [/nested cross-validation(?![^<]{0,60}Varma)/i, ' (Varma and Simon 2006)'],
+  [/a Random Forest(?![^<]{0,30}Breiman)/, ' (Breiman 2001)'],
+  [/a Gradient Boosting model(?![^<]{0,30}Friedman)/, ' (Friedman 2001)']
+];
+function x63Norm(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&amp;/g, '&').replace(/<[^>]+>/g, ' '); }
+function x63RefKey(ref) {
+  const t = x63Norm(ref), y = (t.match(/\((\d{4})[a-z]?\)/) || [])[1];
+  const sur = t.split(',')[0].trim().split(/\s+/).slice(-3).join(' ').replace(/^.*\b(de|van|von)\b/, m => m);
+  return { sur: t.split(',')[0].trim(), y };
+}
+function x63Cited(text, ref) {
+  const k = x63RefKey(ref); if (!k.y || !k.sur) return false;
+  const T = x63Norm(text);
+  let i = T.indexOf(k.sur);
+  while (i >= 0) { if (T.slice(i, i + k.sur.length + 110).indexOf(k.y) >= 0) return true; i = T.indexOf(k.sur, i + 1); }
+  return false;
+}
+function x63ApplyCiteRules(html) {
+  X63_CITE_RULES.forEach(([re, add, mode]) => {
+    const m = html.match(re); if (!m) return;
+    const at = m.index + m[0].length;
+    // only inside a paragraph or list item of prose, not in a table cell
+    const before = html.slice(Math.max(0, m.index - 400), m.index);
+    if (/<td[^>]*>[^<]*$/.test(before) || /<th[^>]*>[^<]*$/.test(before)) return;
+    html = html.slice(0, at) + add + html.slice(at);
+  });
+  return html;
+}
+function x63RefList(textHtml, candidates) {
+  const seen = new Set(), out = [];
+  candidates.concat(X63_EXTRA_REFS).forEach(r => {
+    const k = x63RefKey(r); const key = k.sur + '|' + k.y;
+    if (seen.has(key)) return; seen.add(key);
+    if (x63Cited(textHtml, r)) out.push(r);
+  });
+  return out.sort((a, b) => x63Norm(a).localeCompare(x63Norm(b)));
+}
+/* ---- sentences with interface words do not belong in a report ---- */
+function x63DropUiWords(html) {
+  return html.replace(/(>)([^<]+)(<)/g, (all, a, txt, b) => {
+    if (!/\b(hover|hovering|click|clicking|drag|the slider moves)\b/i.test(txt)) return all;
+    const parts = txt.split(/(?<=[.;])\s+/);
+    const kept = parts.filter(s => !/\b(hover|hovering|click|clicking|drag|the slider moves)\b/i.test(s));
+    return a + kept.join(' ') + b;
+  });
+}
+/* ---- tables get their own caption (Word uses it) ---- */
+function x63Captions(html) {
+  try {
+    const doc = new DOMParser().parseFromString(`<div id="x63root">${html}</div>`, 'text/html');
+    const root = doc.getElementById('x63root');
+    let last = '', block = '', sub = '';
+    const used = {};
+    const walk = el => {
+      for (const ch of Array.from(el.children)) {
+        const tag = ch.tagName;
+        if (/^H[2-5]$/.test(tag)) { last = ch.textContent.trim().replace(/^\d+(\.\d+)*\.?\s*/, ''); block = ''; sub = ''; continue; }
+        if (ch.classList && (ch.classList.contains('x49-test-title') || ch.classList.contains('x49-sub'))) { const b = ch.querySelector('b'); const t = (b || ch).textContent.trim(); if (t && ch.style.fontWeight !== '400') { last = t; block = ''; sub = ''; } }
+        if (ch.children.length <= 3 && tag !== 'TD' && tag !== 'TH' && tag !== 'TABLE') {
+          const t = ch.textContent.trim();
+          if (!ch.children.length && t.length < 40 && /^(Training set|Training Set|Test Set)\b/.test(t) && !/rows$/.test(t)) { block = t; sub = ''; }
+          else if (t.length < 40 && /^(Counts|In %)/.test(t)) sub = /^In %/.test(t) ? 'in %' : 'counts';
+        }
+        if (tag === 'TABLE') {
+          if (!ch.querySelector('caption') && last && !ch.closest('td')) {
+            let txt = x63CapText(last, ch);
+            if (block && block !== last) txt += ': ' + (/^Training/.test(block) ? 't' + block.slice(1).replace(/^raining Set/, 'raining set') : block);
+            if (sub) txt += (block && block !== last ? ', ' : ': ') + sub;
+            used[txt] = (used[txt] || 0) + 1; if (used[txt] > 1) txt += ` (${used[txt]})`;
+            const cap = doc.createElement('caption'); cap.className = 'x63-cap'; cap.setAttribute('style', 'display:none'); cap.textContent = txt;
+            ch.insertBefore(cap, ch.firstChild);
+          }
+          continue;
+        }
+        walk(ch);
+      }
+    };
+    walk(root);
+    return root.innerHTML;
+  } catch (e) { console.error('x63 captions', e); return html; }
+}
+function x63CapText(t, tbl) {
+  if (/^Reality Check and SPA/i.test(t)) return `Reality Check and SPA test (${x63SnoopLossName()}, Test Set)`;
+  if (/^Model Confidence Set/i.test(t)) return `Model Confidence Set (90%, ${x63SnoopLossName()}, Test Set)`;
+  return t;
+}
+function x63SnoopLossName() { try { const c = X49S.cache[x49SnoopSig()]; const R = c && c.test; if (R && R.lossName) return R.lossName; } catch (e) {} return (typeof X63_SNOOP !== 'undefined' && X63_SNOOP.lossLabel) || 'log loss'; }
+/* ---- the methods content: one generator for both reports ---- */
+function x63MethodsContent() {
+  let h = X63_REPORT.inner ? X63_REPORT.inner() : '';
+  const i = h.indexOf('<h2>'); if (i < 0) return { header: h, sections: [] };
+  const header = h.slice(0, i); h = h.slice(i);
+  // split into sections
+  const secs = []; const re = /<h2>(?:\d+\.\s*)?([^<]*)<\/h2>/g; let m, idx = [];
+  while ((m = re.exec(h))) idx.push({ at: m.index, end: re.lastIndex, title: m[1].trim() });
+  idx.forEach((s, k) => secs.push({ title: s.title, body: h.slice(s.end, k + 1 < idx.length ? idx[k + 1].at : h.length) }));
+  // the configuration table: one table
+  secs.forEach(s => { if (/^Full configuration$/i.test(s.title)) { s.title = 'Configuration'; s.body = x63ConfigTable(); } });
+  // citations, interface words
+  secs.forEach(s => { if (!/^References/i.test(s.title)) s.body = x63DropUiWords(x63ApplyCiteRules(x63SvmText(s.body))); });
+  // the reference list from the registry
+  const refSec = secs.find(s => /^References/i.test(s.title));
+  const cand = refSec ? (refSec.body.match(/<li>([\s\S]*?)<\/li>/g) || []).map(x => x.replace(/^<li>|<\/li>$/g, '')) : [];
+  const textOnly = secs.filter(s => !/^References/i.test(s.title)).map(s => s.body).join('\n');
+  const refs = x63RefList(textOnly, cand);
+  const out = secs.filter(s => !/^References/i.test(s.title));
+  return { header, sections: out, refs };
+}
+function x63SvmText(b) {
+  const st = globalState; if (!st) return b;
+  const lin = st.showingEnsemble ? (ensembleResultsData || []).some(r => r.id === 'svm' && (r.kernel === 'linear' || (r.params && r.params.kernel === 'linear'))) : (st.modelType === 'svm' && v46KernelOf(st.bestParams) === 'linear');
+  if (!lin || v452SvmSolverChoice() !== 'exact') return b;
+  b = b.replace('SVM and SVR are solved by SMO, as LIBSVM', 'SVM and SVR are solved by SMO, as LIBSVM (with the linear kernel, the same problem is solved by an interior-point method)');
+  b = b.replace(/(the algorithm of LIBSVM \(Chang and Lin 2011\), with tolerance 0\.001\.)/, '$1 With the linear kernel the same problem was solved by a primal-dual interior-point method on the dual, whose matrix has rank at most the number of predictors (Ferris and Munson 2002; Mehrotra 1992), to a tighter tolerance.');
+  return b;
+}
+function x63RefsHtml(refs) { return `<ul style="margin-left:18px; font-size:11.5px;">${refs.map(r => `<li>${r}</li>`).join('')}</ul>`; }
+(function () {
+  try {
+    const oM = buildMethodsReport;
+    X63_REPORT.inner = function () { return oM.apply(this, arguments); };
+    buildMethodsReport = function () {
+      if (globalState && globalState.x48mc && typeof X48 !== 'undefined' && X48.lastRun) return oM.apply(this, arguments);
+      const C = x63MethodsContent();
+      let h = C.header, n = 1;
+      C.sections.forEach(s => { h += `<h2>${n++}. ${s.title}</h2>${s.body}`; });
+      h += `<h2>${n}. References for the methods used</h2>${x63RefsHtml(C.refs)}`;
+      X63_REPORT.last = C;
+      return x63Captions(h);
+    };
+    reproducibilityTable = function () { return x63ConfigTable(); };
+    const oF = v41FullReportForecast;
+    v41FullReportForecast = function () {
+      let h = oF.apply(this, arguments);
+      try {
+        if (typeof h !== 'string' || (globalState && globalState.x48mc && typeof X48 !== 'undefined' && X48.lastRun)) return h;
+        h = x63RestructureFull(h);
+      } catch (e) { console.error('x63 full report', e); }
+      return h;
+    };
+    // a threshold set on the slider after a run, while the Test Set metrics were on screen
+    const mark = () => { try { if (globalState && globalState.y_val && globalState.isClassification) X63_THR.sliderAfterRun = true; } catch (e) {} };
+    const oC = q50ThrCommit; q50ThrCommit = function () { mark(); return oC.apply(this, arguments); };
+    const oB = q50BoxApply; q50BoxApply = function () { mark(); return oB.apply(this, arguments); };
+    const reset = () => { X63_THR.sliderAfterRun = false; };
+    const oP = runPipeline; runPipeline = function () { reset(); return oP.apply(this, arguments); };
+    const oA = runTrainAll; runTrainAll = function () { reset(); return oA.apply(this, arguments); };
+  } catch (e) { console.error('x63 A26', e); }
+})();
+function x63RestructureFull(h) {
+  const re = /<h2>(\d+)\.\s*([^<]*)<\/h2>/g; let m; const H = [];
+  while ((m = re.exec(h))) H.push({ at: m.index, end: re.lastIndex, title: m[2].trim() });
+  if (!H.length) return h;
+  const endOf = k => (k + 1 < H.length ? H[k + 1].at : (h.indexOf('<h2>Appendix') > H[k].at ? h.indexOf('<h2>Appendix') : h.length));
+  const isMeth = t => /^(Preprocessing and evaluation design|Methods|Model selection)$/i.test(t);
+  const isDrop = t => /^(Limitations of this analysis|References)$/i.test(t);
+  const C = x63MethodsContent();
+  let out = h.slice(0, H[0].at), placed = false;
+  H.forEach((s, k) => {
+    const body = h.slice(s.at, endOf(k));
+    if (isMeth(s.title)) {
+      if (!placed) { placed = true; out += `<h2>0. Methods</h2>` + C.sections.map((x, j) => `<h3>0.${j + 1} ${x.title}</h3>${x.body}`).join(''); }
+      return;
+    }
+    if (isDrop(s.title)) return;
+    out += body;
+  });
+  const app = h.indexOf('<h2>Appendix');
+  const tail = app >= 0 ? h.slice(app) : h.slice(endOf(H.length - 1));
+  // references at the end (the same list as the Methods Report)
+  out += `<h2>0. References</h2>${x63RefsHtml(C.refs)}` + tail;
+  // number the sections again
+  let n = 0; const map = {};
+  out = out.replace(/<h2>(\d+)\.\s/g, (all, d) => { n++; map[n] = true; return `<h2>${n}. `; });
+  let cur = 0;
+  out = out.replace(/<h2>(\d+)\. |<h3>(\d+)\.(\d+) /g, (all, a, b, c) => { if (a) { cur = +a; return all; } return `<h3>${cur}.${c} `; });
+  out = x63DropUiWords(out);
+  return x63Captions(out);
+}
+/* ---- the data section of the Full Report: rows as loaded, roles of encoded variables, time index only when used ---- */
+(function () {
+  try {
+    const oP = v41ColumnProfile;
+    v41ColumnProfile = function (mode) {
+      if (mode === 'estimation' || typeof baseData === 'undefined' || !baseData || !baseData.length || !rawData || !rawData.length) return oP.apply(this, arguments);
+      const rows = baseData, cols = Object.keys(rows[0]);
+      const extra = Object.keys(rawData[0]).filter(c => cols.indexOf(c) < 0);   // constructed variables
+      const target = (v41El('targetSelect') || {}).value;
+      const st = globalState;
+      const feats = new Set((st && st.features) || Array.from(document.querySelectorAll('.feature-checkbox:checked')).map(c => c.value));
+      const meta = (typeof userMetaVars !== 'undefined' && userMetaVars) ? userMetaVars : new Set();
+      const derived = new Set((typeof derivedSpecs !== 'undefined' ? derivedSpecs : []).map(s => s.name));
+      const D = x63DropSummary();
+      let h = `<table><tr><th>Variable</th><th>Type</th><th>Role</th><th>Non-missing</th><th>Missing</th><th>Distinct values</th></tr>`;
+      cols.concat(extra).forEach(c => {
+        const src = cols.indexOf(c) >= 0 ? rows : rawData;
+        let nm = 0, miss = 0, num = 0; const distinct = new Set();
+        src.forEach(r => { const v = r[c]; if (x63Miss(v)) { miss++; return; } nm++; if (typeof v === 'number' || (!isNaN(v) && v !== '')) num++; if (distinct.size < 1001) distinct.add(v); });
+        const type = nm && num === nm ? (distinct.size <= 2 ? 'numeric (binary)' : 'numeric') : 'text / categorical';
+        let role;
+        if (c === target) role = 'target';
+        else if (meta.has(c)) role = 'ID / date (excluded)';
+        else if (feats.has(c)) role = 'predictor';
+        else {
+          const dums = Array.from(feats).filter(f => { const t = v45ColumnType(f); return t && t.kind === 'dummy' && t.of === c; });
+          role = dums.length === 1 && distinct.size === 2 ? 'predictor (0/1)' : dums.length ? `predictor (one-hot: ${dums.length} column${dums.length > 1 ? 's' : ''})` : 'not used';
+        }
+        const dropped = D && D.removed && D.perCol.find(([k]) => k === c);
+        h += `<tr><td>${x63E(c)}${derived.has(c) ? ' <i>(constructed)</i>' : ''}</td><td>${type}</td><td>${role}</td><td>${nm}</td><td>${miss}${dropped ? ' (rows removed)' : ''}</td><td>${distinct.size > 1000 ? '>1000' : distinct.size}</td></tr>`;
+      });
+      return h + '</table>' + (D && D.removed ? `<p style="font-size:11.5px;">Counts are for the ${D.loaded.toLocaleString('en-US')} rows as loaded. ${x63RowsSentence(D, false)}</p>` : '');
+    };
+    const oD = v41DataSection;
+    v41DataSection = function (mode, num, sec) {
+      let h = oD.apply(this, arguments);
+      if (mode === 'estimation') return h;
+      try {
+        const D = x63DropSummary();
+        const k = rawData && rawData[0] ? Object.keys(rawData[0]).length : 0;
+        if (D) h = h.replace(/<p>The dataset <b>([\s\S]*?)<\/b> has \d+ observations on (\d+) variables/, (all, name, kk) => `<p>The dataset <b>${name}</b> has ${D.loaded.toLocaleString('en-US')} rows on ${kk} variables` + ((D.removed || D.lagged) ? ` (${x63RowsSentence(D, true).replace(/^[^;]*;\s*/, '')})` : ''));
+        const st = globalState;
+        const timeUsed = (st && st.splitStrategy === 'time_series') || (typeof v48PanelActive === 'function' && v48PanelActive()) || (typeof importColumnTypes !== 'undefined' && Object.values(importColumnTypes || {}).indexOf('date') >= 0 && st && st.timeOrdered);
+        if (!timeUsed) h = h.replace(/<h3>(\d+)\.(\d+) Time index and data integrity<\/h3>[\s\S]*?(?=<h3>)/, (all, a) => `<h3>${a}.2 Time order</h3><p>Rows treated as exchangeable (random split); no time order used.</p>`);
+      } catch (e) { console.error('x63 data section', e); }
+      return h;
+    };
+    // VIF note under the descriptive statistics
+    const oR = renderDescriptiveStats;
+    renderDescriptiveStats = function () {
+      const r = oR.apply(this, arguments);
+      try {
+        const out = document.getElementById('descStatsOutput');
+        if (out && X63_REPORT.vifRef && X63_REPORT.vifRef.size && !out.querySelector('.x63-vifnote'))
+          out.insertAdjacentHTML('beforeend', `<div class="x63-vifnote feat-hint" style="margin-top:4px;">VIF: for each categorical predictor one category is left out as the reference (${Array.from(X63_REPORT.vifRef).map(x63E).join(', ')}), because a full set of dummies sums to 1 and is collinear by construction.</div>`);
+      } catch (e) {}
+      return r;
+    };
+  } catch (e) { console.error('x63 A26 data', e); }
+})();
+/* ---- A2: the Python script for Stacking with class weights ---- */
+const X63_PY_STACKW = `class AppStackingW(ClassifierMixin, BaseEstimator):
+    """4Cast Lab's Stacking with class weights (balanced): weighted logistic regression and KNN (k = 5) with
+    weighted votes as base learners, 5-fold out-of-fold probabilities, and a weighted logistic regression as the
+    meta-learner. (scikit-learn's KNeighborsClassifier takes no sample weights, hence this small class.) The folds
+    are drawn differently from 4Cast Lab's, as for the unweighted Stacking."""
+    def __init__(self, seed=0): self.seed = seed
+    @staticmethod
+    def _knn(Xtr, ytr, wtr, Xte, k=5):
+        out = np.empty(len(Xte))
+        for s in range(0, len(Xte), 500):
+            d = ((Xte[s:s + 500, None, :] - Xtr[None, :, :]) ** 2).sum(-1)
+            idx = np.argsort(d, axis=1, kind="stable")[:, :k]
+            w = wtr[idx]; out[s:s + 500] = (w * ytr[idx]).sum(1) / w.sum(1)
+        return out
+    def fit(self, X, y, sample_weight=None):
+        X = np.asarray(X, float); y = np.asarray(y).astype(int)
+        w = np.ones(len(y)) if sample_weight is None else np.asarray(sample_weight, float)
+        lr = lambda: LogisticRegression(C=1e6, solver="newton-cholesky", tol=1e-12, max_iter=10000)
+        oof = np.zeros((len(y), 2))
+        for tr, va in KFold(5, shuffle=True, random_state=self.seed).split(X):
+            oof[va, 0] = lr().fit(X[tr], y[tr], sample_weight=w[tr]).predict_proba(X[va])[:, 1]
+            oof[va, 1] = self._knn(X[tr], y[tr], w[tr], X[va])
+        self.meta_ = lr().fit(oof, y, sample_weight=w)
+        self.lr_ = lr().fit(X, y, sample_weight=w)
+        self.X_, self.y_, self.w_ = X, y, w
+        self.classes_ = np.array([0, 1])
+        return self
+    def predict_proba(self, X):
+        X = np.asarray(X, float)
+        z = np.c_[self.lr_.predict_proba(X)[:, 1], self._knn(self.X_, self.y_, self.w_, X)]
+        return self.meta_.predict_proba(z)
+    def predict(self, X): return (self.predict_proba(X)[:, 1] >= 0.5).astype(int)
+
+`;
+(function () {
+  try {
+    const oS = v45PythonScript;
+    v45PythonScript = function () {
+      const r = oS.apply(this, arguments);
+      try {
+        const st = globalState, algo = st.showingEnsemble ? (st.focusAlgoId || st.modelType) : st.modelType;
+        const imb = (st.v45 && st.v45.imb) || (V45.run && V45.run.imb) || 'none';
+        if (r && r.py && algo === 'stacking' && st.isClassification && imb === 'weights' && !x63IsMultiClass()) {
+          r.py = r.py.replace(/def make_model\(X, y\):\n    return StackingClassifier\([^\n]*\n/, `def make_model(X, y):\n    return AppStackingW(seed=${x47PySeed()})\n`);
+          if (r.py.indexOf('AppStackingW(seed=') >= 0) {
+            if (r.py.indexOf('ClassifierMixin') < 0 || !/from sklearn\.base import[^\n]*ClassifierMixin/.test(r.py)) r.py = r.py.replace('from sklearn.base import is_classifier', 'from sklearn.base import is_classifier, BaseEstimator, ClassifierMixin');
+            r.py = r.py.replace('def make_model(X, y):', X63_PY_STACKW + 'def make_model(X, y):');
+            r.py = r.py.replace('# NOTE: Stacking: the same two base learners and meta-learner on out-of-fold predictions; the folds are drawn differently.', '# NOTE: Stacking with class weights: AppStackingW (above) uses the weights in both base learners and the meta-learner, as 4Cast Lab; the folds are drawn differently.');
+          }
+        }
+      } catch (e) { console.error('x63 py stacking', e); }
+      return r;
+    };
+  } catch (e) { console.error('x63 A2 py', e); }
+})();
+
+/* ---------- A27: data-snooping tests when one model has extreme losses ---------- */
+/* 1. When the selection metric has no loss of each row (AUC, F1, PR-AUC), the tests use the Brier score (a bounded
+      proper scoring rule) by default; log loss is shown as a robustness line in the same card.
+   2. Models with rows whose log loss is above 10 are flagged; 3. RC and SPA disagreeing is explained;
+   4. an MCS member that is in the set only because its losses are too variable is marked "in (high variance)";
+   5. p-values within 0.02 of a cut-off are marked; B = 5,000 when the Test Set has fewer than 500 rows;
+   6. the Methods text gives the results. */
+const X63_SNOOP = { forceLk: null, lossLabel: 'Brier score' };
+X49_LOSSKEY.auc = 'brier'; X49_LOSSKEY.f1 = 'brier'; X49_LOSSKEY.prauc = 'brier';
+(function () {
+  try {
+    const oLI = x49LossInfo;
+    x49LossInfo = function (isC, key) {
+      const r = oLI.apply(this, arguments);
+      if (X63_SNOOP.forceLk && isC) { r.lk = X63_SNOOP.forceLk; r.m = W44_METRICS.cls[X63_SNOOP.forceLk]; r.name = X63_SNOOP.forceLk === 'logloss' ? 'log loss' : 'Brier (squared probability) loss'; }
+      return r;
+    };
+    const oSB = x49SetB;
+    x49SetB = function () { X49S.Buser = true; return oSB.apply(this, arguments); };
+    const oRun = x49Run;
+    x49Run = function (D) {
+      const saved = X49S.B;
+      if (!X49S.Buser && D && !D.differentFolds && Number.isFinite(D.n)) X49S.B = D.n < 500 ? 5000 : 1000;
+      try { return oRun.apply(this, arguments); } finally { X49S.lastB = X49S.B; X49S.B = saved; }
+    };
+    const oRef = x49Refresh;
+    x49Refresh = function () {
+      const sig = x49SnoopSig();
+      const had = !!X49S.cache[sig];
+      const r = oRef.apply(this, arguments);
+      if (!had) setTimeout(() => {
+        try {
+          const c = X49S.cache[sig]; if (!c || !c.test || c.testLL !== undefined) return;
+          const D = c.test.D;
+          if (D && D.isC && D.LI && D.LI.fallback && D.LI.lk === 'brier') {
+            X63_SNOOP.forceLk = 'logloss';
+            let R2 = null;
+            try { R2 = x49Run(x49TestData(), x49Seed()); } finally { X63_SNOOP.forceLk = null; }
+            if (R2 && R2.mcs && R2.D) { const C = x49Clean(R2.D.models.map(m => m.L).concat(R2.D.L0 ? [R2.D.L0] : [])); R2.mcsMean = C.cols.slice(0, R2.D.models.length).map(a => a.reduce((s, v) => s + v, 0) / a.length); }
+            c.testLL = R2;
+          } else c.testLL = null;
+          x49Paint();
+        } catch (e) { console.error('x63 snoop ll', e); }
+      }, 80);
+      return r;
+    };
+    const oHTML = x49ResultHTML;
+    x49ResultHTML = function (R, where) {
+      let h = oHTML.apply(this, arguments);
+      try { h = x63SnoopDecorate(h, R, where); } catch (e) { console.error('x63 snoop html', e); }
+      return h;
+    };
+    // the Methods text gives the results
+    const oMS = v46MethodsSelection;
+    v46MethodsSelection = function () {
+      let h = oMS.apply(this, arguments);
+      try { const t = x63SnoopMethodsResult(); if (t) h += `<p>${t}</p>`; } catch (e) { console.error('x63 snoop methods', e); }
+      return h;
+    };
+  } catch (e) { console.error('x63 A27', e); }
+})();
+/* rows with a log loss above 10 (probability below about 0.00005 for the observed class) */
+function x63ExtremeRows() {
+  const st = globalState, out = {};
+  if (!st || !st.isClassification || !st.y_val || !Array.isArray(ensembleResultsData)) return out;
+  const y = st.y_val;
+  ensembleResultsData.forEach(r => {
+    const p = r.rawVal; if (!p || p.length !== y.length) return;
+    let n = 0, zero = 0, pos = 0, neg = 0;
+    for (let i = 0; i < y.length; i++) {
+      const po = y[i] === 1 ? p[i] : 1 - p[i];
+      if (Number.isFinite(po) && -Math.log(Math.max(1e-15, po)) > 10) { n++; if (po <= 1e-15) zero++; if (y[i] === 1) pos++; else neg++; }
+    }
+    if (n) out[r.label] = { n, zero, pos, neg };
+  });
+  return out;
+}
+function x63ExtremeText(lab, x) {
+  const who = x.pos && x.neg ? `${x.n} observed cases (${x.pos} positive, ${x.neg} negative)` : x.pos ? `${x.pos} observed positive${x.pos > 1 ? 's' : ''}` : `${x.neg} observed negative${x.neg > 1 ? 's' : ''}`;
+  return `<b>${v41Esc(lab)}</b> gives ${who} a probability ${x.zero === x.n ? 'of 0' : 'below 0.00005'} for the class that occurred; its log loss is dominated by ${x.n > 1 ? 'these rows' : 'this row'} (log loss above 10 each).`;
+}
+function x63Near(p, cut) { return Number.isFinite(p) && Math.abs(p - cut) <= 0.02; }
+function x63SnoopDecorate(h, R, where) {
+  if (!R || !R.D || R.tooSmall || R.differentFolds) return h;
+  const D = R.D, notes = [];
+  const isLL = D.LI && D.LI.lk === 'logloss';
+  const ext = D.isC && where === 'test' ? x63ExtremeRows() : {};
+  // RC and SPA disagree
+  if (R.spa) {
+    const rcRej = R.spa.rc.p < 0.05, spaRej = R.spa.spa.p < 0.05;
+    if (rcRej !== spaRej) {
+      const om = R.spa.omega || [];
+      let k = 0; om.forEach((o, i) => { if (o > om[k]) k = i; });
+      const lab = D.models[k] ? D.models[k].label : '';
+      const x = ext[lab];
+      notes.push(`<b>The Reality Check and the SPA test disagree.</b> The Reality Check is not studentized, so a model with very variable losses (${v41Esc(lab)}${x && isLL ? `: ${x.n} row${x.n > 1 ? 's' : ''} with a probability ${x.zero === x.n ? 'of 0' : 'near 0'} for the observed class` : ''}) inflates its p-value. The SPA test allows for this and is the one to report (Hansen 2005).`);
+    }
+    if (x63Near(R.spa.rc.p, 0.05) || x63Near(R.spa.spa.p, 0.05)) notes.push(`A p-value of the Reality Check or the SPA test is close to the 0.05 cut-off; rerun with more resamples (B) to settle it.`);
+  }
+  // extreme rows (log loss)
+  if (isLL) Object.keys(ext).forEach(l => notes.push(x63ExtremeText(l, ext[l])));
+  // MCS: members in the set only because of their variance
+  if (R.mcs && R.mcsMean) {
+    const a = 1 - X49S.level, best = v621Min(R.mcsMean.filter(Number.isFinite));
+    const hv = [];
+    D.models.forEach((m, i) => {
+      const inSet = R.mcs.pvalues[i] >= a;
+      if (!inSet) return;
+      if ((best > 0 && R.mcsMean[i] > 2 * best) || (isLL && ext[m.label])) hv.push(m.label);
+    });
+    if (hv.length) {
+      h = h.replace(/<tr( class="x49-mcs-sel")?><td style="text-align:left;">([\s\S]*?)<\/tr>/g, (row, cls, rest) => {
+        const lab = hv.find(l => rest.indexOf(v41Esc(l)) === 0);
+        return lab ? row.replace(/<span class="x49-v-better">in<\/span>/, '<span class="x49-v-tied">in (high variance)</span>') : row;
+      });
+      notes.push(`${hv.map(l => `<b>${v41Esc(l)}</b>`).join(', ')} ${hv.length > 1 ? 'are' : 'is'} in the set because ${hv.length > 1 ? 'their' : 'its'} losses are too variable to tell ${hv.length > 1 ? 'them' : 'it'} apart, not because ${hv.length > 1 ? 'they are' : 'it is'} competitive (mean loss more than twice the best${isLL ? ', or rows with a probability near 0 for the observed class' : ''}). Marked "in (high variance)".`);
+    }
+    if (R.mcs.pvalues.some(p => x63Near(p, a))) notes.push(`An MCS p-value is close to the ${a.toFixed(2)} cut-off; rerun with more resamples (B) to settle it.`);
+  }
+  if (notes.length) h += `<div class="x63-warn x63-snoop">${notes.map(n => `<div>${n}</div>`).join('')}</div>`;
+  // the log-loss robustness line under the Brier version
+  if (where === 'test') {
+    const c = X49S.cache[x49SnoopSig()];
+    if (c && c.test === R && c.testLL) h += x63SnoopLLBlock(c.testLL);
+  }
+  return h;
+}
+function x63McsMembers(R) { const a = 1 - X49S.level; return R.D.models.filter((m, i) => R.mcs.pvalues[i] >= a).map(m => m.label); }
+function x63SnoopLLBlock(R2) {
+  if (!R2 || !R2.D || R2.tooSmall) return '';
+  const ext = x63ExtremeRows();
+  const rc = R2.spa ? `Reality Check ${x49Num(R2.spa.rc.stat)} (p ${x49P(R2.spa.rc.p)}), SPA test ${x49Num(R2.spa.spa.stat)} (p ${x49P(R2.spa.spa.p)})` : 'no benchmark';
+  const mem = R2.mcs ? x63McsMembers(R2) : [];
+  const hvNote = Object.keys(ext).filter(l => mem.indexOf(l) >= 0);
+  return `<div class="x49-test x63-llrob"><div class="x49-test-title"><span class="x49-tag">TEST</span><b>Robustness: the same tests on the log loss</b></div>
+    <div class="v46-note">${rc}; Model Confidence Set (${Math.round(X49S.level * 100)}%): ${mem.map(v41Esc).join(', ') || 'none'}.${hvNote.length ? ` ${hvNote.map(v41Esc).join(', ')} ${hvNote.length > 1 ? 'are' : 'is'} in the log-loss set only because of rows with a probability near 0 for the observed class (high variance).` : ''} The log loss punishes a confident wrong forecast without limit, so one such row can decide these tests; the Brier score is bounded.</div>
+    ${Object.keys(ext).length ? `<div class="v46-note">${Object.keys(ext).map(l => x63ExtremeText(l, ext[l])).join(' ')}</div>` : ''}</div>`;
+}
+function x63SnoopMethodsResult() {
+  const c = X49S.cache[x49SnoopSig()], R = c && c.test;
+  if (!R || !R.D || R.tooSmall || R.differentFolds) return '';
+  const parts = [];
+  const lossName = R.D.LI.lk === 'brier' ? 'Brier score' : R.D.LI.name;
+  X63_SNOOP.lossLabel = lossName;
+  if (R.spa) {
+    const S = R.spa, agree = (S.rc.p < 0.05) === (S.spa.p < 0.05);
+    parts.push(`On the ${lossName}, the Reality Check statistic was ${x49Num(S.rc.stat)} (p ${x49P(S.rc.p)}) and the SPA statistic ${x49Num(S.spa.stat)} (p ${x49P(S.spa.p)})${agree ? `: ${S.spa.p < 0.05 ? 'at least one model beats the benchmark' : 'no model beats the benchmark'} at 5%.` : `; the two disagree, and the SPA test, which allows for models with very variable losses, is the one reported (Hansen 2005): ${S.spa.p < 0.05 ? 'at least one model beats the benchmark' : 'no model beats the benchmark'} at 5%.`}`);
+  }
+  if (R.mcs) {
+    const mem = x63McsMembers(R);
+    parts.push(`The ${Math.round(X49S.level * 100)}% Model Confidence Set contained ${mem.length === 1 ? 'only ' : ''}${mem.map(v41Esc).join(', ')}.`);
+  }
+  if (c.testLL && c.testLL.spa) {
+    const S2 = c.testLL.spa, mem2 = c.testLL.mcs ? x63McsMembers(c.testLL) : [];
+    parts.push(`As a robustness check on the log loss: Reality Check p ${x49P(S2.rc.p)}, SPA p ${x49P(S2.spa.p)}, Model Confidence Set ${mem2.map(v41Esc).join(', ')}.`);
+  }
+  const ext = x63ExtremeRows(), ek = Object.keys(ext);
+  if (ek.length) parts.push(ek.map(l => x63ExtremeText(l, ext[l]).replace(/<\/?b>/g, '')).join(' '));
+  if (X49S.lastB) parts.push(`B = ${X49S.lastB.toLocaleString('en-US')} bootstrap resamples.`);
+  return parts.join(' ');
+}
+
+/* ---------- What's new in 6.3 (stage 1) ---------- */
+(function () {
+  try {
+    const items = [
+      ['<b>SVM · linear is much faster:</b> the linear kernel (classification and regression) is solved by an interior-point method on the same problem (Ferris and Munson 2002), in about 20 iterations whatever C is. Same optimum as before, to a tighter tolerance; with very large C the old solver stopped at its iteration limit before reaching it.', null, 1],
+      ['<b>The decision threshold follows the rule after Train All:</b> with a Threshold rule other than Manual, the slider shows the threshold of the model in "Model used in the other tabs", with a label that names the model and the rule. It updates when the rule, the costs, β, the target sensitivity or the model change, and it does not switch the rule to Manual. The thresholds of all models are in a small table.', null, 1],
+      ['<b>Bootstrap at the right threshold:</b> the Bootstrap tab uses the threshold the Model tab uses, states it above its table, and warns when the rule, the costs or the model change after it was run.', null, 1],
+      ['<b>Yes/no variables are one column:</b> a text variable with two levels becomes one 0/1 column (Online_Yes), as scikit-learn\'s OneHotEncoder(drop=\'if_binary\'). Results of KNN, SVM, ANN, penalised regressions and forests can change slightly on such data. Sessions saved before 6.3 keep both columns.', null, 1],
+      ['<b>Stacking with class weights:</b> with "Class weights (balanced)", Stacking now uses the weights in its base learners and its meta-learner, as every other model (two-class and multi-class).', null, 1],
+      ['<b>Overfitting check 4 for RMSE, MAE and MSE</b> compares the loss relative to the benchmark on the same rows, so a Test Set that is simply harder for every model is no longer called overfitting. The standard error includes the Test Set\'s own sampling noise.', null, 1],
+      ['<b>Residual tests and the split:</b> under a random split, Ljung-Box, Durbin-Watson and ARCH-LM are not shown (the Test Set rows are in random order).', null, 1],
+      ['<b>MAPE warning</b> when zero or near-zero actual values make it unreliable, in the tables, the checklist, the Methods text and at the start of a run that selects by MAPE.', null, 1],
+      ['<b>Data-snooping tests:</b> when the models are selected by AUC, F1 or PR-AUC, the Reality Check, the SPA test and the Model Confidence Set use the Brier score (bounded), with the log loss as a robustness line. Models with near-zero probabilities for the class that occurred are flagged, a disagreement between the Reality Check and the SPA test is explained, and models that are in the MCS only because their losses vary a lot are marked. B = 5,000 when the Test Set has fewer than 500 rows.', null, 1],
+      ['<b>Methods Report and Full Report from one source:</b> the Full Report\'s Methods section is the Methods Report, word for word, with one configuration table and one reference list built from the methods cited. Rows removed by listwise deletion are reported (and whether they differ in class share), the search method is named correctly, the threshold rule and costs are in the configuration table, VIF leaves out one reference category per categorical variable, and outdated sentences about selection bias appear only when the Test Set really informed a choice.', null, 1],
+      ['<b>Very large Excel files:</b> a sheet too large for the browser (about 500 MB unpacked) now gives a clear message suggesting CSV, instead of "No data rows".', null, 1]
+    ];
+    Q51_NEWS.unshift(['6.3', 'December 2026', items]);
+  } catch (e) { console.error('x63 news', e); }
+})();
+
+</script>
 
 </body>
 </html>
