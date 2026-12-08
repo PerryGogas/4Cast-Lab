@@ -69497,6 +69497,831 @@ function x63Spearman(a, b) {
 })();
 
 </script>
+<style id="v63s4-style">
+/* v6.3 stage 4, A29: Guided Analysis caption bar */
+#x63Guide.x63g { position: fixed; z-index: 9000; bottom: 10px; left: 8px; display: flex; flex-direction: column; max-height: 48vh; background: var(--card, #fff); color: var(--text, #1f2937); border: 1.5px solid var(--accent, #2563eb); border-radius: 12px; box-shadow: 0 10px 30px rgba(15, 23, 42, .25); font-size: 13px; line-height: 1.45; text-align: left; }
+#x63Guide button { all: unset; box-sizing: border-box; cursor: pointer; font: inherit; }
+#x63Guide .x63g-top { display: flex; align-items: center; gap: 8px; padding: 6px 10px 5px; cursor: move; user-select: none; border-bottom: 1px solid var(--border, #e2e8f0); flex: 0 0 auto; }
+#x63Guide .x63g-grip { color: var(--muted, #64748b); font-size: 13px; }
+#x63Guide .x63g-no { font-size: 11.5px; color: var(--muted, #64748b); white-space: nowrap; }
+#x63Guide .x63g-ttl { font-size: 13.5px; color: var(--heading, inherit); }
+#x63Guide .x63g-done { font-size: 11px; font-weight: 700; color: #047857; background: #d1fae5; border-radius: 9px; padding: 1px 8px; white-space: nowrap; }
+#x63Guide .x63g-sp { flex: 1 1 auto; }
+#x63Guide .x63g-lang { display: inline-flex; border: 1px solid var(--border, #cbd5e1); border-radius: 7px; overflow: hidden; flex: 0 0 auto; }
+#x63Guide .x63g-lang button { padding: 1px 9px; font-size: 11.5px; font-weight: 700; color: var(--muted, #64748b); }
+#x63Guide .x63g-lang button.on { background: var(--navy, #1e3a5f); color: var(--on-navy, #fff); }
+#x63Guide .x63g-ib { padding: 0 6px; font-size: 14px; color: var(--muted, #64748b); }
+#x63Guide .x63g-body { padding: 6px 12px 4px; overflow-y: auto; min-height: 0; flex: 1 1 auto; }
+#x63Guide .x63g-body[hidden] { display: none; }
+#x63Guide .x63g-do { font-weight: 500; }
+#x63Guide .x63g-why { color: var(--muted, #64748b); font-size: 12.5px; margin-top: 2px; }
+#x63Guide .x63g-chk { list-style: none; margin: 6px 0 2px; padding: 0; }
+#x63Guide .x63g-chk li { display: flex; gap: 7px; align-items: flex-start; margin: 3px 0; }
+#x63Guide .x63g-ic { flex: 0 0 18px; height: 18px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; margin-top: 1px; }
+#x63Guide .x63g-ok .x63g-ic { background: #d1fae5; color: #047857; }
+#x63Guide .x63g-warn .x63g-ic { background: #fef3c7; color: #b45309; }
+#x63Guide .x63g-bad .x63g-ic { background: #fee2e2; color: #b91c1c; }
+#x63Guide .x63g-info .x63g-ic { background: #e0e7ff; color: #3730a3; }
+#x63Guide .x63g-note, #x63Guide .x63g-off, #x63Guide .x63g-back { font-size: 12.5px; padding: 4px 8px; border-radius: 7px; margin-bottom: 5px; }
+#x63Guide .x63g-note { background: #fef3c7; color: #78350f; }
+#x63Guide .x63g-off { background: #e0e7ff; color: #1e1b4b; }
+#x63Guide .x63g-back { background: #fee2e2; color: #7f1d1d; }
+#x63Guide .x63g-link { color: var(--accent, #2563eb); text-decoration: underline; font-weight: 600; }
+#x63Guide .x63g-note .x63g-link, #x63Guide .x63g-off .x63g-link, #x63Guide .x63g-back .x63g-link { color: inherit; }
+#x63Guide .x63g-list { margin: 6px 0 2px 18px; padding: 6px 0 0; border-top: 1px dashed var(--border, #cbd5e1); }
+#x63Guide .x63g-list li { margin: 3px 0; font-size: 12.5px; }
+#x63Guide .x63g-btns { display: flex; gap: 6px; align-items: center; padding: 6px 10px 8px; border-top: 1px solid var(--border, #e2e8f0); flex: 0 0 auto; flex-wrap: wrap; }
+#x63Guide .x63g-btns button { padding: 4px 12px; border: 1px solid var(--border, #cbd5e1); border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--text, #1f2937); background: var(--card, #fff); }
+#x63Guide .x63g-btns button:hover { border-color: var(--accent, #2563eb); }
+#x63Guide .x63g-btns button[disabled] { opacity: .45; cursor: default; }
+#x63Guide .x63g-btns button.x63g-lit { background: var(--accent, #2563eb); color: #fff; border-color: var(--accent, #2563eb); }
+#x63Guide button:focus-visible { outline: 2px solid var(--accent, #2563eb); outline-offset: 2px; }
+body.dark #x63Guide .x63g-done { background: #064e3b; color: #a7f3d0; }
+body.dark #x63Guide .x63g-ok .x63g-ic { background: #064e3b; color: #a7f3d0; }
+body.dark #x63Guide .x63g-warn .x63g-ic, body.dark #x63Guide .x63g-note { background: #78350f; color: #fde68a; }
+body.dark #x63Guide .x63g-bad .x63g-ic, body.dark #x63Guide .x63g-back { background: #7f1d1d; color: #fecaca; }
+body.dark #x63Guide .x63g-info .x63g-ic, body.dark #x63Guide .x63g-off { background: #312e81; color: #c7d2fe; }
+.x63g-hl { outline: 3px solid var(--accent, #2563eb) !important; outline-offset: 3px; border-radius: 6px; animation: x63gPulse 1.6s ease-in-out infinite; }
+@keyframes x63gPulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, .45); } 50% { box-shadow: 0 0 0 9px rgba(37, 99, 235, 0); } }
+@media (prefers-reduced-motion: reduce) { .x63g-hl { animation: none; } }
+body.x63g-on #v452Right { padding-bottom: 260px; }
+.x63g-pill { position: fixed; z-index: 9000; transform: translateX(-100%); width: auto !important; margin: 0 !important; padding: 6px 14px !important; border-radius: 999px !important; border: 1.5px solid var(--accent, #2563eb) !important; background: var(--card, #fff) !important; color: var(--accent, #2563eb) !important; font-size: 12.5px !important; font-weight: 700; cursor: pointer; box-shadow: 0 6px 18px rgba(15, 23, 42, .2); }
+.x63g-me { width: auto !important; margin: 0 0 0 auto !important; padding: 3px 12px !important; border-radius: 999px !important; border: 1px solid var(--accent, #2563eb) !important; background: transparent !important; color: var(--accent, #2563eb) !important; font-size: 12px !important; font-weight: 700; cursor: pointer; align-self: center; white-space: nowrap; }
+.x63g-me:hover { background: var(--accent, #2563eb) !important; color: #fff !important; }
+@media print { #x63Guide, .x63g-pill, .x63g-me { display: none !important; } .x63g-hl { outline: none !important; animation: none !important; } }
+body.dark #x63Guide .x63g-btns button.x63g-lit { color: #0f172a; }
+
+</style>
+<script id="v63s4-layer">
+/* ===== v6.3 stage 4 ===== */
+/* =====================================================================
+   v6.3 stage 4, A29: Guided Analysis. Captions at the bottom of the right
+   panel lead a two-class classification analysis in 18 steps, from the
+   data to the report, in English or Greek. Every check is computed from
+   the user's own data, settings and results, with the rules the rest of
+   the app uses. All texts live in X63_GSTEPS, one row per step: its
+   place (tab or settings group), its target control, its completion
+   condition, its EN and EL texts and its checks.
+   ===================================================================== */
+const X63G = window.X63G = { on: false, i: 0, lang: 'en', paused: false, min: false, dy: 0, seen: {}, ok: {}, navTab: '', note: '', html: '', sig: '', timer: null, list: false, cache: {}, listItems: [] };
+try { const p = v41Prefs(); if (p.x63gLang === 'el') X63G.lang = 'el'; if (Number.isFinite(p.x63gDy)) X63G.dy = p.x63gDy; } catch (e) {}
+
+/* ---------- small helpers ---------- */
+function x63GL(en, el) { return X63G.lang === 'el' ? el : en; }
+function x63GB(s) { return `<b>${x63H(s)}</b>`; }
+function x63GFmt(n) { return Number.isFinite(n) ? Math.round(n).toLocaleString('en-US') : 'N/A'; }
+function x63GList(a) { return x63ListAnd(a.map(x63H)); }
+function x63GListEl(a) { a = a.map(x63H); return a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' και ' + a[a.length - 1]; }
+function x63GV(id) { const e = document.getElementById(id); return e ? (e.type === 'checkbox' ? e.checked : e.value) : ''; }
+function x63GOpt(id) { const e = document.getElementById(id); return e && e.selectedIndex >= 0 ? e.options[e.selectedIndex].text.replace(/\s*\(default\)\s*$/i, '').trim() : ''; }
+function x63GTabName(id) { const b = document.querySelector(`.tab-btn[data-tab="${id}"]`); return b ? b.textContent.replace(/\s+/g, ' ').trim().replace(/\s*\d+$/, '') : id; }
+function x63GGroup(g) { const G = (typeof X47_GROUPS !== 'undefined' ? X47_GROUPS : []).find(x => x.g === g); return G ? `${g} ${G.name}` : String(g); }
+function x63GCard(id, fb) { const c = document.getElementById(id), h = c && c.querySelector('h3'); if (!h) return fb || ''; const k = h.cloneNode(true); k.querySelectorAll('.info-hint, .v41-help, button, .x47-cvq').forEach(x => x.remove()); return k.textContent.replace(/\s+/g, ' ').replace(/\s+\?\s*$/, '').trim() || fb || ''; }
+function x63GStrip(h) { const d = document.createElement('div'); d.innerHTML = String(h || ''); return d.textContent.replace(/\s+/g, ' ').trim(); }
+function x63GMiss(v) { return v === null || v === undefined || v === '' || (typeof v === 'number' && !Number.isFinite(v)); }
+function x63GKey() { return [typeof currentDatasetFileName !== 'undefined' ? currentDatasetFileName : '', rawData ? rawData.length : 0, x63GTgt()].join('|'); }
+function x63GCache(key, fn) { const C = X63G.cache; if (Object.prototype.hasOwnProperty.call(C, key)) return C[key]; if (Object.keys(C).length > 300) X63G.cache = {}; const v = fn(); X63G.cache[key] = v; return v; }
+function x63GTgt() { return (document.getElementById('targetSelect') || {}).value || ''; }
+function x63GFeats() { return Array.from(document.querySelectorAll('#featureChecklist .feature-checkbox:checked')).map(c => c.value); }
+function x63GLabels() {
+  const t = x63GTgt(); if (!t || !rawData || !rawData.length) return [];
+  return x63GCache('lab|' + x63GKey(), () => { try { return sortedUniqueLabels(rawData.map(r => r[t]).filter(v => !x63GMiss(v))); } catch (e) { return []; } });
+}
+function x63GIsBin() { return x63GLabels().length === 2 && x63GV('taskTypeSelect') !== 'regression'; }
+function x63GPos() { let p = null, n = null; try { p = currentPositiveLabel; n = currentNegativeLabel; } catch (e) {} return { p, n }; }
+/* the share of the positive class in the rows loaded */
+function x63GShare() {
+  const t = x63GTgt(), P = x63GPos(); if (!x63GIsBin() || P.p == null) return null;
+  return x63GCache('share|' + x63GKey() + '|' + P.p, () => {
+    let k = 0, n = 0; rawData.forEach(r => { const v = r[t]; if (x63GMiss(v)) return; n++; if (String(v) === String(P.p)) k++; });
+    return n ? { k, n, s: k / n } : null;
+  });
+}
+function x63GRes() { const st = globalState; return st && st.showingEnsemble && st.isClassification && Array.isArray(ensembleResultsData) && ensembleResultsData.length ? ensembleResultsData : null; }
+function x63GSelRes() { const R = x63GRes(); return R ? (R.find(r => r.selectedByCv) || null) : null; }
+function x63GBusy() { try { return !!V41.job; } catch (e) { return false; } }
+function x63GStale() { const s = document.getElementById('v41Stale'); return !!(s && s.classList.contains('show')); }
+function x63GTestPos() { const st = globalState; return st && st.y_val ? st.y_val.filter(v => v === 1).length : NaN; }
+/* pairs of ticked predictors with their Pearson correlation, strongest first */
+function x63GPairsShown(F) {   // the numbers of the Correlation card, when it shows the ticked predictors
+  const tb = document.querySelector('#corrCard table'); if (!tb) return null;
+  const rows = Array.from(tb.rows).map(x63Cells); if (rows.length < 3) return null;
+  const names = rows[0].slice(1), idx = F.map(f => names.indexOf(f));
+  if (idx.some(i => i < 0)) return null;
+  const out = [];
+  for (let a = 0; a < F.length; a++) for (let b = a + 1; b < F.length; b++) { const r = x63Num((rows[idx[a] + 1] || [])[idx[b] + 1]); if (Number.isFinite(r)) out.push({ a: F[a], b: F[b], r }); }
+  return out.sort((p, q) => Math.abs(q.r) - Math.abs(p.r));
+}
+function x63GPairs() {
+  const F = x63GFeats().slice(0, 80); if (F.length < 2) return [];
+  try { const sh = x63GPairsShown(F); if (sh && sh.length) return sh; } catch (e) {}
+  return x63GCache('pairs|' + x63GKey() + '|' + F.join(','), () => {
+    const rows0 = (typeof processedData !== 'undefined' && processedData && processedData.length && F.every(f => f in processedData[0])) ? processedData : rawData;
+    const step = Math.max(1, Math.floor(rows0.length / 5000)), rows = [];
+    for (let i = 0; i < rows0.length; i += step) rows.push(rows0[i]);
+    const cols = F.map(f => rows.map(r => (r[f] === '' || r[f] == null) ? NaN : Number(r[f])));
+    const out = [];
+    for (let a = 0; a < F.length; a++) for (let b = a + 1; b < F.length; b++) {
+      const A = cols[a], Bc = cols[b], x = [], y = [];
+      for (let i = 0; i < A.length; i++) if (Number.isFinite(A[i]) && Number.isFinite(Bc[i])) { x.push(A[i]); y.push(Bc[i]); }
+      const r = x.length > 10 ? x63Corr(x, y) : NaN;
+      if (Number.isFinite(r)) out.push({ a: F[a], b: F[b], r });
+    }
+    return out.sort((p, q) => Math.abs(q.r) - Math.abs(p.r));
+  });
+}
+function x63GLeaks() { return x63GCache('leak|' + x63GKey() + '|' + x63GPos().p + '|' + x63GFeats().join(','), () => { try { return v45LeakFlags(); } catch (e) { return []; } }); }
+function x63GLeakEl(fl) {
+  const w = fl.why || '', n = (w.match(/-?\d+\.\d+/) || [''])[0];
+  if (/^correlation/.test(w)) return `συσχέτιση με τον στόχο ${n}: σχεδόν γραμμική συνάρτησή του`;
+  if (/single cut-off/.test(w)) return `ένα μόνο όριο πάνω της χωρίζει σχεδόν τέλεια τις δύο κλάσεις (Cohen's kappa ${n})`;
+  if (/almost equals/.test(w)) return `σχεδόν ίση με «στόχος πάνω (ή κάτω) από ένα όριο» (Cohen's kappa ${n}): μπορεί να έχει φτιαχτεί από τον στόχο`;
+  if (/rank correlation/.test(w)) return `συσχέτιση τάξεων με τον στόχο ${n}: σχεδόν μονότονη συνάρτησή του`;
+  return w;
+}
+/* text columns of the file and the dummy columns ticked for each */
+function x63GTextCols() {
+  const F = x63GFeats();
+  return x63GCache('txt|' + x63GKey() + '|' + F.join(','), () => {
+    const t = x63GTgt(), out = []; if (!rawData || !rawData.length) return out;
+    Object.keys(rawData[0]).forEach(c => {
+      if (c === t || F.includes(c)) return;
+      let txt = false; try { txt = columnIsText(rawData, c); } catch (e) {}
+      if (!txt) return;
+      const d = F.filter(f => f.indexOf(c + '_') === 0);
+      if (d.length) out.push({ c, d });
+    });
+    return out;
+  });
+}
+function x63GMissRows() {
+  const F = x63GFeats(), t = x63GTgt(), cols = [t].concat(F).filter(Boolean);
+  return x63GCache('miss|' + x63GKey() + '|' + F.join(','), () => { let m = 0; (rawData || []).forEach(r => { if (cols.some(c => x63GMiss(r[c]))) m++; }); return m; });
+}
+const X63G_ABOUT = {
+  synthetic_2d: ['About these data: a synthetic sample of 200 points with two predictors (X1, X2) and two classes, made to show how a classifier draws its boundary.', 'Για τα δεδομένα: συνθετικό δείγμα 200 σημείων με δύο μεταβλητές (X1, X2) και δύο κλάσεις, φτιαγμένο για να φαίνεται πώς χαράζει ο ταξινομητής το όριο απόφασης.'],
+  preset_credit: ['About these data: 250 borrowers with income, debt and credit score; the target Default says whether the loan defaulted.', 'Για τα δεδομένα: 250 δανειολήπτες με εισόδημα, χρέος και πιστωτική βαθμολογία· ο στόχος Default δείχνει αν το δάνειο αθετήθηκε.'],
+  preset_fraud: ['About these data: synthetic card transactions with amount, hour, merchant category, distance and recent activity; the target Fraud marks the fraudulent ones.', 'Για τα δεδομένα: συνθετικές συναλλαγές με κάρτα με ποσό, ώρα, κατηγορία εμπόρου, απόσταση και πρόσφατη δραστηριότητα· ο στόχος Fraud σημειώνει τις απάτες.'],
+  preset_wage: ['About these data: 1,000 workers with education, experience, sex, union membership and region. For this guide choose the two-class target HighWage.', 'Για τα δεδομένα: 1.000 εργαζόμενοι με εκπαίδευση, εμπειρία, φύλο, συμμετοχή σε σωματείο και περιοχή. Για αυτόν τον οδηγό διάλεξε τον στόχο δύο κλάσεων HighWage.']
+};
+function x63GC(s, en, el) { return { s, en, el }; }
+
+/* ---------- the table of steps ---------- */
+
+const X63_GSTEPS = window.X63_GSTEPS = [
+  { id: 'data', g: 1, sel: '#datasetSelect', t: ['Load the data', 'Φόρτωσε τα δεδομένα'],
+    go: () => [`Choose a dataset in ${x63GB('Dataset Preset / Source')} (settings group ${x63GB(x63GGroup(1))}), or load your own file there.`,
+               `Διάλεξε δεδομένα στο ${x63GB('Dataset Preset / Source')} (ομάδα ρυθμίσεων ${x63GB(x63GGroup(1))}) ή φόρτωσε εκεί το δικό σου αρχείο.`],
+    why: ['Everything that follows is computed from these rows, so check how many there are and what happens to the incomplete ones.', 'Όλα όσα ακολουθούν υπολογίζονται από αυτές τις γραμμές· γι’ αυτό δες πόσες είναι και τι γίνεται με όσες έχουν κενά.'],
+    done: () => !!(rawData && rawData.length),
+    checks: () => {
+      const out = [], ab = X63G_ABOUT[x63GV('datasetSelect')];
+      if (ab) out.push(x63GC('info', ab[0], ab[1]));
+      const nc = rawData && rawData[0] ? Object.keys(rawData[0]).length : 0;
+      const D = typeof x63DropSummary === 'function' ? x63DropSummary() : null, N = D ? D.loaded : rawData.length;
+      out.push(x63GC('ok', `${x63GFmt(N)} rows and ${nc} columns loaded.`, `Φορτώθηκαν ${x63GFmt(N)} γραμμές και ${nc} στήλες.`));
+      if (D && D.removed) {
+        const nr = Number.isFinite(D.p) && D.p < 0.05;
+        out.push(x63GC(nr ? 'warn' : 'info',
+          `Listwise deletion removes ${x63GFmt(D.removed)} rows with missing values${D.pos != null ? `, ${D.pos} of them positive` : ''}; ${x63GFmt(D.used)} rows remain.${nr ? ` The removed rows differ in their class shares (Fisher's exact test, p ${x63P(D.p)}): the loss is not at random.` : ''}`,
+          `Η διαγραφή κατά γραμμή (listwise deletion) αφαιρεί ${x63GFmt(D.removed)} γραμμές με κενά${D.pos != null ? `, από τις οποίες ${D.pos} θετικές` : ''}· μένουν ${x63GFmt(D.used)}.${nr ? ` Οι γραμμές που αφαιρούνται διαφέρουν στα ποσοστά των κλάσεων (Fisher's exact test, p ${x63P(D.p)}): η απώλεια δεν είναι τυχαία.` : ''}`));
+      } else {
+        const m = x63GMissRows();
+        if (m > 0) out.push(x63GC('info', `${x63GFmt(m)} rows have missing values in the target or the predictors; they are handled by ${x63GB(x63GOpt('imputeType'))}, with parameters from the training rows only.`,
+          `${x63GFmt(m)} γραμμές έχουν κενά στον στόχο ή στις μεταβλητές· αντιμετωπίζονται με ${x63GB(x63GOpt('imputeType'))}, με παραμέτρους μόνο από τις γραμμές εκπαίδευσης.`));
+        else out.push(x63GC('ok', 'No missing values in the target or the predictors.', 'Κανένα κενό στον στόχο ή στις μεταβλητές.'));
+      }
+      return out;
+    } },
+
+  { id: 'target', g: 2, sel: '#targetSelect', t: ['Choose the target', 'Διάλεξε τον στόχο'],
+    go: () => [`Choose the column to predict in ${x63GB('Target Column (Y)')} (group ${x63GB(x63GGroup(2))}).`, `Διάλεξε τη στήλη που θα προβλέψεις στο ${x63GB('Target Column (Y)')} (ομάδα ${x63GB(x63GGroup(2))}).`],
+    why: ['The target decides the task: a target with two classes makes a classification problem, which this guide covers.', 'Ο στόχος καθορίζει το είδος του προβλήματος: με δύο κλάσεις είναι πρόβλημα ταξινόμησης, που καλύπτει αυτός ο οδηγός.'],
+    done: () => !!x63GTgt() && x63GIsBin(),
+    checks: () => {
+      const L = x63GLabels(), t = x63GTgt();
+      if (!t) return [x63GC('bad', 'No target chosen.', 'Δεν έχει επιλεγεί στόχος.')];
+      if (L.length === 2 && x63GIsBin()) return [x63GC('ok', `Task: classification with two classes (${L.map(x => x63H(String(x))).join(', ')}).`, `Είδος: ταξινόμηση με δύο κλάσεις (${L.map(x => x63H(String(x))).join(', ')}).`)];
+      if (L.length > 2 && L.length <= 20) return [x63GC('bad', `${x63H(t)} has ${L.length} classes. This version of the guide covers targets with two classes; multi-class targets come in a later version.`, `Η ${x63H(t)} έχει ${L.length} κλάσεις. Αυτή η έκδοση του οδηγού καλύπτει στόχους με δύο κλάσεις· οι στόχοι με περισσότερες κλάσεις έρχονται σε επόμενη έκδοση.`)];
+      return [x63GC('bad', `${x63H(t)} is numeric with ${x63GFmt(L.length)} distinct values: a regression task, which this version of the guide does not cover yet. Choose a target with two classes.`, `Η ${x63H(t)} είναι αριθμητική με ${x63GFmt(L.length)} διαφορετικές τιμές: πρόβλημα παλινδρόμησης, που αυτή η έκδοση του οδηγού δεν καλύπτει ακόμη. Διάλεξε στόχο με δύο κλάσεις.`)];
+    } },
+
+  { id: 'positive', g: 2, sel: '#positiveClassSelect', t: ['Positive class', 'Θετική κλάση'],
+    go: () => [`Set ${x63GB('Positive Class (= 1)')} to the event you want to detect.`, `Όρισε στο ${x63GB('Positive Class (= 1)')} το γεγονός που θέλεις να εντοπίσεις.`],
+    why: ['Sensitivity, precision, the confusion matrix and the costs all refer to the positive class.', 'Η ευαισθησία, η ακρίβεια (precision), ο πίνακας σύγχυσης και τα κόστη αναφέρονται όλα στη θετική κλάση.'],
+    done: () => x63GIsBin() && x63GPos().p != null,
+    checks: () => {
+      const P = x63GPos(), S = x63GShare(); if (!x63GIsBin() || P.p == null) return [];
+      const p = x63H(String(P.p)), n = x63H(String(P.n));
+      const out = [x63GC('ok', `Positive class (= 1): ${p}; negative class (= 0): ${n}. Make sure ${p} is the event you want to detect.`, `Θετική κλάση (= 1): ${p}· αρνητική (= 0): ${n}. Βεβαιώσου ότι το ${p} είναι το γεγονός που θέλεις να εντοπίσεις.`)];
+      if (S && S.s > 0.5) out.push(x63GC('warn', `The positive class is the larger one: ${x63Pct(S.s)} of the rows. Usually the positive class is the rarer event of interest (fraud, default, a disease); keep it only if ${p} is what you want to detect.`,
+        `Η θετική κλάση είναι η μεγαλύτερη: ${x63Pct(S.s)} των γραμμών. Συνήθως θετική κλάση είναι το σπανιότερο γεγονός που μας ενδιαφέρει (απάτη, αθέτηση, μια ασθένεια)· κράτησέ την μόνο αν το ${p} είναι αυτό που θέλεις να εντοπίσεις.`));
+      return out;
+    } },
+
+  { id: 'balance', tab: 'tabData', sel: '#x47ClassCard||#descStatsCard', t: ['Class balance', 'Ισορροπία των κλάσεων'],
+    go: () => [`In the ${x63GB(x63GTabName('tabData'))} tab, look at the ${x63GB(x63GCard('x47ClassCard', 'Classes'))} card: the share of each class.`, `Στην καρτέλα ${x63GB(x63GTabName('tabData'))}, δες την κάρτα ${x63GB(x63GCard('x47ClassCard', 'Classes'))}: το ποσοστό κάθε κλάσης.`],
+    why: ['When one class is much larger, accuracy rewards a model that always predicts it.', 'Όταν μια κλάση είναι πολύ μεγαλύτερη, η accuracy ανταμείβει ένα μοντέλο που την προβλέπει πάντα.'],
+    done: () => !!X63G.seen.balance,
+    checks: () => {
+      const S = x63GShare(), P = x63GPos(); if (!S) return [];
+      const p = x63H(String(P.p)), nos = Math.max(S.s, 1 - S.s);
+      const out = [x63GC('info', `${p} (positive) is ${x63Pct(S.s)} of the rows (${x63GFmt(S.k)} of ${x63GFmt(S.n)}).`, `Το ${p} (θετική κλάση) είναι το ${x63Pct(S.s)} των γραμμών (${x63GFmt(S.k)} από ${x63GFmt(S.n)}).`)];
+      if (S.s < 0.3 || S.s > 0.7) out.push(x63GC('warn', `Accuracy is misleading here: its no-skill value is ${x63Pct(nos)} (always predicting the larger class). Judge the models by AUC, PR-AUC and balanced accuracy.`,
+        `Η accuracy παραπλανά εδώ: χωρίς καμία ικανότητα πιάνει ${x63Pct(nos)} (προβλέποντας πάντα τη μεγαλύτερη κλάση). Κρίνε τα μοντέλα με AUC, PR-AUC και balanced accuracy.`));
+      else out.push(x63GC('ok', `The classes are fairly balanced (no-skill accuracy ${x63Pct(nos)}); still read accuracy next to AUC.`, `Οι κλάσεις είναι περίπου ισορροπημένες (accuracy χωρίς ικανότητα ${x63Pct(nos)})· διάβαζε πάντως την accuracy μαζί με το AUC.`));
+      return out;
+    } },
+
+  { id: 'predictors', g: 3, sel: '#featureChecklist||#featureContainer', t: ['Predictors', 'Μεταβλητές πρόβλεψης'],
+    go: () => [`In ${x63GB(x63GGroup(3))}, tick the predictors. Leave out identifiers, dates and anything known only after the outcome.`, `Στην ομάδα ${x63GB(x63GGroup(3))}, τσέκαρε τις μεταβλητές πρόβλεψης. Άφησε έξω κωδικούς (ID), ημερομηνίες και ό,τι γίνεται γνωστό μόνο μετά το αποτέλεσμα.`],
+    why: ['A predictor computed from the target (leakage) hands the model the answer: excellent Test Set scores that never carry over to new data.', 'Μια μεταβλητή που υπολογίζεται από τον στόχο (διαρροή, leakage) δίνει στο μοντέλο την απάντηση: εξαιρετικά σκορ στο Test Set που δεν ισχύουν ποτέ σε νέα δεδομένα.'],
+    done: () => x63GFeats().length > 0 && !x63GLeaks().length,
+    checks: () => {
+      const F = x63GFeats(), out = [];
+      out.push(F.length ? x63GC('ok', `${F.length} predictors ticked.`, `${F.length} μεταβλητές πρόβλεψης τσεκαρισμένες.`) : x63GC('bad', 'No predictor is ticked.', 'Δεν έχει τσεκαριστεί καμία μεταβλητή πρόβλεψης.'));
+      const M = Array.from((typeof userMetaVars !== 'undefined' && userMetaVars) || []);
+      if (M.length) out.push(x63GC('ok', `Left out as identifier or date: ${x63GList(M)}.`, `Έξω ως κωδικός ή ημερομηνία: ${x63GListEl(M)}.`));
+      const Lk = x63GLeaks();
+      Lk.forEach(fl => out.push(x63GC('bad', `Possible leakage: ${x63GB(fl.f)}, ${x63H(fl.why)}. Untick it unless it is known before the outcome.`, `Πιθανή διαρροή: ${x63GB(fl.f)}, ${x63H(x63GLeakEl(fl))}. Ξετσέκαρέ την, εκτός αν είναι γνωστή πριν από το αποτέλεσμα.`)));
+      if (!Lk.length && F.length) out.push(x63GC('ok', 'No predictor looks like a function of the target (no correlation of 0.98 or more, no near-perfect split).', 'Καμία μεταβλητή δεν μοιάζει με συνάρτηση του στόχου (καμία συσχέτιση 0.98 ή πάνω, κανένας σχεδόν τέλειος διαχωρισμός).'));
+      const T = x63GTextCols();
+      if (T.length) out.push(x63GC('ok', `Text variables are one-hot encoded: ${T.map(x => `${x63H(x.c)} into ${x.d.length} column${x.d.length > 1 ? 's' : ''}`).join(', ')}.`, `Οι μεταβλητές κειμένου κωδικοποιούνται one-hot: ${T.map(x => `η ${x63H(x.c)} σε ${x.d.length} ${x.d.length > 1 ? 'στήλες' : 'στήλη'}`).join(', ')}.`));
+      return out;
+    } },
+
+  { id: 'corr', tab: 'tabData', sel: '#corrCard', t: ['Correlations', 'Συσχετίσεις'],
+    go: () => [`In the ${x63GB(x63GTabName('tabData'))} tab, look at the ${x63GB(x63GCard('corrCard', 'Correlation'))} card.`, `Στην καρτέλα ${x63GB(x63GTabName('tabData'))}, δες την κάρτα ${x63GB(x63GCard('corrCard', 'Correlation'))}.`],
+    why: ['Two strongly correlated predictors carry the same information: the model can lean on either, and permutation importance will later understate both.', 'Δύο μεταβλητές με ισχυρή συσχέτιση μεταφέρουν την ίδια πληροφορία: το μοντέλο μπορεί να στηριχτεί σε όποια θέλει, και η permutation importance αργότερα θα υποτιμήσει και τις δύο.'],
+    done: () => !!X63G.seen.corr,
+    checks: () => {
+      const P = x63GPairs(), hi = P.filter(p => Math.abs(p.r) > 0.8); if (!P.length) return [];
+      const nm = p => `${x63H(p.a)} and ${x63H(p.b)} (r = ${x63F(p.r, 2)})`, nmEl = p => `${x63H(p.a)} και ${x63H(p.b)} (r = ${x63F(p.r, 2)})`;
+      if (hi.length) return [x63GC('warn', `${hi.length} pair${hi.length > 1 ? 's' : ''} of predictors correlated above 0.8: ${hi.slice(0, 3).map(nm).join('; ')}${hi.length > 3 ? '; …' : ''}. Their importances will be shared, so read them together.`,
+        `${hi.length} ${hi.length > 1 ? 'ζεύγη' : 'ζεύγος'} μεταβλητών με συσχέτιση πάνω από 0.8: ${hi.slice(0, 3).map(nmEl).join('· ')}${hi.length > 3 ? '· …' : ''}. Η σημαντικότητά τους θα μοιραστεί, γι’ αυτό διάβασέ τες μαζί.`)];
+      return [x63GC('ok', `No pair of predictors is correlated above 0.8; the strongest is ${nm(P[0])}.`, `Κανένα ζεύγος μεταβλητών δεν έχει συσχέτιση πάνω από 0.8· η ισχυρότερη είναι ${nmEl(P[0])}.`)];
+    } },
+
+  { id: 'validation', g: 4, sel: '#splitStrategy', t: ['Validation', 'Επικύρωση'],
+    go: () => [`In ${x63GB(x63GGroup(4))}, check ${x63GB('Train / Test Set Split')}, ${x63GB('Train Ratio (%)')}, ${x63GB('K-Folds (CV)')}, ${x63GB('Stratify Sample Ratios')} and ${x63GB('Replicable (Deterministic) Sampling')} with its ${x63GB('Seed')}.`, `Στην ομάδα ${x63GB(x63GGroup(4))}, έλεγξε ${x63GB('Train / Test Set Split')}, ${x63GB('Train Ratio (%)')}, ${x63GB('K-Folds (CV)')}, ${x63GB('Stratify Sample Ratios')} και ${x63GB('Replicable (Deterministic) Sampling')} με το ${x63GB('Seed')}.`],
+    why: ['The Test Set is put aside and used once, at the end; it must look like the new data the model will meet.', 'Το Test Set μπαίνει στην άκρη και χρησιμοποιείται μία φορά, στο τέλος· πρέπει να μοιάζει με τα νέα δεδομένα που θα συναντήσει το μοντέλο.'],
+    done: () => !X63_GSTEPS[6].checks().some(c => c.s === 'bad'),
+    checks: () => {
+      const sp = x63GV('splitStrategy'), time = typeof v41IsTimeData === 'function' && v41IsTimeData(), out = [];
+      const tc = x63H((typeof timeIndexInfo !== 'undefined' && timeIndexInfo && timeIndexInfo.col) || '');
+      if (sp === 'random' && time) out.push(x63GC('bad', `The data have a time index (${tc}) but the split is random: the model would be tested on the past with knowledge of the future. Choose ${x63GB('Time-Series (Sequential Split)')}.`, `Τα δεδομένα έχουν χρονικό δείκτη (${tc}) αλλά ο διαχωρισμός είναι τυχαίος: το μοντέλο θα ελεγχόταν στο παρελθόν με γνώση του μέλλοντος. Διάλεξε ${x63GB('Time-Series (Sequential Split)')}.`));
+      else if (sp === 'random') out.push(x63GC('ok', 'Random split: right for a cross-section (independent rows).', 'Τυχαίος διαχωρισμός: σωστός για διαστρωματικά δεδομένα (ανεξάρτητες γραμμές).'));
+      else if (time) out.push(x63GC('ok', `Time-series split on the time index ${tc}: the Test Set is the latest rows.`, `Χρονολογικός διαχωρισμός με χρονικό δείκτη ${tc}: το Test Set είναι οι πιο πρόσφατες γραμμές.`));
+      else out.push(x63GC('warn', 'Sequential split, but the data have no time index: the Test Set is simply the last rows of the file. Use it only if the order of the rows means something.', 'Διαδοχικός διαχωρισμός, αλλά τα δεδομένα δεν έχουν χρονικό δείκτη: το Test Set είναι απλώς οι τελευταίες γραμμές του αρχείου. Χρησιμοποίησέ τον μόνο αν η σειρά των γραμμών έχει νόημα.'));
+      if (sp === 'random') {
+        const s = !!x63GV('stratifySampling');
+        out.push(s ? x63GC('ok', 'Stratified: the Test Set keeps the class shares of the data.', 'Με διαστρωμάτωση: το Test Set κρατά τα ποσοστά των κλάσεων.')
+          : x63GC('warn', 'Not stratified: with few positives the Test Set may get too many or too few of them. Tick ' + x63GB('Stratify Sample Ratios') + '.', 'Χωρίς διαστρωμάτωση: με λίγα θετικά, το Test Set μπορεί να πάρει πολλά ή λίγα από αυτά. Τσέκαρε ' + x63GB('Stratify Sample Ratios') + '.'));
+      }
+      const det = !!x63GV('deterministicSampling'), seed = x63H(x63GV('x47Seed'));
+      out.push(det ? x63GC('ok', `Seed fixed (${seed}): the run can be repeated exactly.`, `Σταθερό seed (${seed}): η ανάλυση επαναλαμβάνεται ακριβώς.`)
+        : x63GC('warn', 'A new seed is drawn for every run, so the results change from run to run. Tick ' + x63GB('Replicable (Deterministic) Sampling') + ' to fix it.', 'Νέο seed σε κάθε εκτέλεση, άρα τα αποτελέσματα αλλάζουν κάθε φορά. Τσέκαρε ' + x63GB('Replicable (Deterministic) Sampling') + ' για να το σταθεροποιήσεις.'));
+      let nT = NaN, pT = NaN, est = false; const st = globalState;
+      if (st && st.y_val && st.isClassification && !x63GStale()) { nT = st.y_val.length; pT = x63GTestPos(); }
+      else { const S = x63GShare(), r = parseFloat(x63GV('trainRatio')) / 100; if (S && r > 0 && r < 1) { nT = Math.round(S.n * (1 - r)); pT = Math.round(nT * S.s); est = true; } }
+      if (Number.isFinite(nT)) {
+        const few = pT < 30, ab = est ? 'about ' : '', abEl = est ? 'περίπου ' : '', pp = Math.round(100 / Math.max(1, pT));
+        out.push(x63GC(few ? 'warn' : 'ok', `Test Set: ${ab}${nT} rows with ${ab}${pT} positives${few ? `: sensitivity will be imprecise (one positive more or less moves it by ${pp} percentage points)` : ''}.`,
+          `Test Set: ${abEl}${nT} γραμμές με ${abEl}${pT} θετικά${few ? `: η ευαισθησία θα είναι ανακριβής (ένα θετικό παραπάνω ή λιγότερο τη μετακινεί κατά ${pp} ποσοστιαίες μονάδες)` : ''}.`));
+      }
+      return out;
+    } },
+
+  { id: 'model', g: 5, sel: '#hpMode', t: ['Model settings', 'Ρυθμίσεις μοντέλου'],
+    go: () => [`In ${x63GB(x63GGroup(5))}, check ${x63GB('Hyperparameters')}, ${x63GB('Metric for tuning and selection')} and ${x63GB('Scaling / Standardization')}.`, `Στην ομάδα ${x63GB(x63GGroup(5))}, έλεγξε ${x63GB('Hyperparameters')}, ${x63GB('Metric for tuning and selection')} και ${x63GB('Scaling / Standardization')}.`],
+    why: ['These decide how each algorithm is tuned and how the final model is chosen, by cross-validation on the training set only.', 'Αυτές οι ρυθμίσεις ορίζουν πώς ρυθμίζεται κάθε αλγόριθμος και πώς επιλέγεται το τελικό μοντέλο, με διασταυρούμενη επικύρωση (CV) μόνο στο σύνολο εκπαίδευσης.'],
+    done: () => !!X63G.seen.model && !X63_GSTEPS[7].checks().some(c => c.s === 'bad'),
+    checks: () => {
+      const hp = x63GV('hpMode'), m = x63GV('v46SelMetric'), sc = x63GV('scalingType'), S = x63GShare(), imb = !!(S && (S.s < 0.3 || S.s > 0.7)), out = [];
+      const H = x63GB(x63GOpt('hpMode')), Mt = x63GB(x63GOpt('v46SelMetric')), Sc = x63GB(x63GOpt('scalingType'));
+      if (hp === 'full') out.push(x63GC('ok', `${H}: suitable for results you publish.`, `${H}: κατάλληλο για αποτελέσματα που θα δημοσιεύσεις.`));
+      else if (hp === 'quick') out.push(x63GC('warn', `${H}: fine for exploring; for a paper choose ${x63GB('Full tuning (search grids)')}.`, `${H}: καλό για εξερεύνηση· για δημοσίευση διάλεξε ${x63GB('Full tuning (search grids)')}.`));
+      else if (hp) out.push(x63GC('warn', `${H}: every algorithm runs with its built-in settings, so the comparison favours those whose defaults happen to suit these data. Choose Quick or Full tuning.`, `${H}: κάθε αλγόριθμος τρέχει με τις προεπιλεγμένες ρυθμίσεις του, άρα η σύγκριση ευνοεί όσους έτυχε να ταιριάζουν σε αυτά τα δεδομένα. Διάλεξε Quick ή Full tuning.`));
+      if (m === 'acc' && imb) out.push(x63GC('bad', `${Mt} with unequal classes: the selection would favour a model that predicts the larger class. Choose ${x63GB('AUC (ROC)')} or ${x63GB('Log loss')}.`, `${Mt} με άνισες κλάσεις: η επιλογή θα ευνοούσε ένα μοντέλο που προβλέπει τη μεγαλύτερη κλάση. Διάλεξε ${x63GB('AUC (ROC)')} ή ${x63GB('Log loss')}.`));
+      else if (/^(auc|logloss|brier)$/.test(m)) out.push(x63GC('ok', `${Mt}: does not depend on the threshold${imb ? ' and suits unequal classes' : ''}.`, `${Mt}: δεν εξαρτάται από το κατώφλι${imb ? ' και ταιριάζει σε άνισες κλάσεις' : ''}.`));
+      else if (m) out.push(x63GC('info', `${Mt}: depends on the threshold (0.5 during tuning). AUC (ROC) or log loss judge the probabilities themselves.`, `${Mt}: εξαρτάται από το κατώφλι (0.5 κατά τη ρύθμιση). Το AUC (ROC) ή το log loss κρίνουν τις ίδιες τις πιθανότητες.`));
+      if (sc === 'none') out.push(x63GC('warn', `${Sc}: KNN, SVM and ANN depend on the scale of the predictors. Choose ${x63GB('Z-Score Standardization (μ=0, σ²=1)')}.`, `${Sc}: οι KNN, SVM και ANN εξαρτώνται από την κλίμακα των μεταβλητών. Διάλεξε ${x63GB('Z-Score Standardization (μ=0, σ²=1)')}.`));
+      else if (sc) out.push(x63GC('ok', `${Sc}: KNN, SVM and ANN see the predictors on a common scale, fitted on the training rows only.`, `${Sc}: οι KNN, SVM και ANN βλέπουν τις μεταβλητές στην ίδια κλίμακα, με παραμέτρους μόνο από τις γραμμές εκπαίδευσης.`));
+      return out;
+    } },
+
+  { id: 'train', g: 5, sel: 'button[onclick="runTrainAll()"]', t: ['Train all models', 'Εκπαίδευσε όλα τα μοντέλα'],
+    go: () => [`Press ${x63GB('Train All Models & Compare')}.`, `Πάτησε ${x63GB('Train All Models & Compare')}.`],
+    why: ['Every algorithm is tuned and scored by cross-validation on the training set; each is scored once on the Test Set, which is not used to choose.', 'Κάθε αλγόριθμος ρυθμίζεται και βαθμολογείται με CV στο σύνολο εκπαίδευσης· ο καθένας βαθμολογείται μία φορά στο Test Set, που δεν χρησιμοποιείται για την επιλογή.'],
+    done: () => !!x63GRes() && !x63GBusy() && !x63GStale(),
+    checks: () => {
+      const out = [], R = x63GRes();
+      if (x63GBusy()) {
+        const tx = id => ((document.getElementById(id) || {}).textContent || '').trim();
+        const pc = parseFloat(tx('overlayPercent')), stt = x63H(tx('overlayStatus')), t0 = (V41.job && V41.job.t0) || Date.now(), el = (Date.now() - t0) / 1000;
+        let left = '';
+        if (pc > 3 && pc < 100 && !/\bleft\b/i.test(stt)) { const s = el * (100 - pc) / pc; left = s < 60 ? `${Math.max(1, Math.round(s))} s` : `${Math.round(s / 60)} min`; }
+        out.push(x63GC('info', `Running: ${Number.isFinite(pc) ? pc + '%' : ''}${stt ? ', ' + stt : ''}${left ? `; about ${left} left` : ''}.`, `Σε εξέλιξη: ${Number.isFinite(pc) ? pc + '%' : ''}${stt ? ', ' + stt : ''}${left ? `· απομένουν περίπου ${left}` : ''}.`));
+        if (/SVM|ANN|Stacking|Neural/i.test(stt) || x63GV('hpMode') === 'full') out.push(x63GC('info', 'SVM, ANN and Stacking take longest: each fits many models (every setting of the grid, in every fold).', 'Οι SVM, ANN και Stacking αργούν περισσότερο: ο καθένας εκπαιδεύει πολλά μοντέλα (κάθε ρύθμιση του πλέγματος, σε κάθε fold).'));
+      } else if (R) {
+        out.push(x63GStale() ? x63GC('warn', `Settings changed after the last run: press ${x63GB('Train All Models & Compare')} again before reading the results.`, `Οι ρυθμίσεις άλλαξαν μετά την τελευταία εκπαίδευση: πάτησε ξανά ${x63GB('Train All Models & Compare')} πριν διαβάσεις τα αποτελέσματα.`)
+          : x63GC('ok', `${R.length} models trained and compared.`, `Εκπαιδεύτηκαν και συγκρίθηκαν ${R.length} μοντέλα.`));
+      } else if (globalState && globalState.y_val && !globalState.showingEnsemble) out.push(x63GC('info', 'A single model was trained; Train All compares every algorithm and chooses one by CV.', 'Εκπαιδεύτηκε ένα μόνο μοντέλο· το Train All συγκρίνει όλους τους αλγορίθμους και επιλέγει έναν με CV.'));
+      return out;
+    } },
+
+  { id: 'selected', tab: 'tabModel', sel: '#metricsCard', t: ['Model selected by CV', 'Το μοντέλο που επέλεξε το CV'],
+    go: () => [`In the ${x63GB(x63GTabName('tabModel'))} tab, find the model ${x63GB('selected by CV')} in the ${x63GB(x63GCard('metricsCard', 'Performance'))} table.`, `Στην καρτέλα ${x63GB(x63GTabName('tabModel'))}, βρες το μοντέλο ${x63GB('selected by CV')} στον πίνακα ${x63GB(x63GCard('metricsCard', 'Performance'))}.`],
+    why: ['The model is chosen by its mean CV score on the training set; a lead smaller than one standard error is not a real lead.', 'Το μοντέλο επιλέγεται από τον μέσο όρο του CV στο σύνολο εκπαίδευσης· προβάδισμα μικρότερο από ένα τυπικό σφάλμα δεν είναι πραγματικό προβάδισμα.'],
+    done: () => !!x63GSelRes(),
+    checks: () => {
+      const r = x63GSelRes(), R = x63GRes();
+      if (!r || !r.cv) return [x63GC('info', 'Train the models first (step 9).', 'Εκπαίδευσε πρώτα τα μοντέλα (βήμα 9).')];
+      const nm = x63MetricName(r.cv.metric), se = r.cv.se;
+      const out = [x63GC('ok', `Selected by CV: ${x63GB(r.label)}, mean CV ${nm} ${x63F(r.cv.mean, 3)} (SE ${x63F(se, 3)}).`, `Επιλογή με CV: ${x63GB(r.label)}, μέσο ${nm} στο CV ${x63F(r.cv.mean, 3)} (τυπικό σφάλμα ${x63F(se, 3)}).`)];
+      if (Number.isFinite(se)) {
+        const close = R.filter(x => x !== r && x.cv && Number.isFinite(x.cv.mean) && Math.abs(x.cv.mean - r.cv.mean) <= se).map(x => x.label);
+        if (close.length) out.push(x63GC('warn', `The choice is close: ${x63GList(close)} ${close.length > 1 ? 'are' : 'is'} within one standard error (${x63F(se, 3)}); a simpler model may be as good.`, `Η επιλογή είναι οριακή: ${x63GListEl(close)} ${close.length > 1 ? 'απέχουν' : 'απέχει'} λιγότερο από ένα τυπικό σφάλμα (${x63F(se, 3)})· ένα απλούστερο μοντέλο μπορεί να είναι εξίσου καλό.`));
+        else out.push(x63GC('ok', `No other model is within one standard error (${x63F(se, 3)}): the choice is clear.`, `Κανένα άλλο μοντέλο δεν απέχει λιγότερο από ένα τυπικό σφάλμα (${x63F(se, 3)}): η επιλογή είναι σαφής.`));
+      }
+      return out;
+    } },
+
+  { id: 'testcv', tab: 'tabModel', sel: '#x491OfCard||#metricsCard', t: ['Test Set against CV', 'Test Set και CV'],
+    go: () => { const r = x63GSelRes(), n = r ? x63H(r.label) : ''; return [`Compare the Test Set score of ${n || 'the selected model'} with its CV score; the ${x63GB(x63GCard('x491OfCard', 'Overfitting'))} card sums up the checks.`, `Σύγκρινε το σκορ ${n ? 'του ' + n : 'του επιλεγμένου μοντέλου'} στο Test Set με το σκορ του στο CV· η κάρτα ${x63GB(x63GCard('x491OfCard', 'Overfitting'))} συνοψίζει τους ελέγχους.`]; },
+    why: ['The Test Set gives the honest estimate; a score well below the CV range is a sign of overfitting.', 'Το Test Set δίνει την έντιμη εκτίμηση· σκορ αρκετά κάτω από το εύρος του CV είναι ένδειξη υπερπροσαρμογής (overfitting).'],
+    done: () => !!x63GSelRes(),
+    checks: () => {
+      const r = x63GSelRes(), out = []; if (!r || !r.cv) return out;
+      const key = r.cv.metric, test = x63TestOf(r, key), se = r.cv.se, nm = x63MetricName(key), lower = x63Lower(key), n = globalState.y_val ? globalState.y_val.length : NaN;
+      if (Number.isFinite(test) && Number.isFinite(se)) {
+        const lo = r.cv.mean - 2 * se, hi = r.cv.mean + 2 * se, pos = test < lo ? 'below' : test > hi ? 'above' : 'inside', rg = `${x63F(lo, 3)} to ${x63F(hi, 3)}`, rgEl = `${x63F(lo, 3)} έως ${x63F(hi, 3)}`;
+        const worse = pos !== 'inside' && ((pos === 'below') !== lower);
+        if (pos === 'inside') out.push(x63GC('ok', `Test Set ${nm} ${x63F(test, 3)} is inside the CV range (${rg}, mean ± 2 SE): no sign of overfitting.`, `Το ${nm} στο Test Set (${x63F(test, 3)}) είναι μέσα στο εύρος του CV (${rgEl}, μέσος ± 2 τυπικά σφάλματα): καμία ένδειξη υπερπροσαρμογής.`));
+        else if (worse) out.push(x63GC('warn', `Test Set ${nm} ${x63F(test, 3)} is ${pos} the CV range (${rg}): worse than CV led to expect, a possible sign of overfitting or of a Test Set that differs from the training rows.`, `Το ${nm} στο Test Set (${x63F(test, 3)}) είναι ${pos === 'below' ? 'κάτω' : 'πάνω'} από το εύρος του CV (${rgEl}): χειρότερο από ό,τι έδειχνε το CV, πιθανή ένδειξη υπερπροσαρμογής ή ενός Test Set που διαφέρει από τις γραμμές εκπαίδευσης.`));
+        else out.push(x63GC('info', `Test Set ${nm} ${x63F(test, 3)} is ${pos} the CV range (${rg}): better than CV led to expect; with ${n} Test Set rows this is most likely sampling variation.`, `Το ${nm} στο Test Set (${x63F(test, 3)}) είναι ${pos === 'below' ? 'κάτω' : 'πάνω'} από το εύρος του CV (${rgEl}): καλύτερο από ό,τι έδειχνε το CV· με ${n} γραμμές στο Test Set αυτό είναι πιθανότατα τυχαία διακύμανση.`));
+      }
+      const vEl = document.querySelector('.x491-of-verdict'), vt = vEl ? vEl.textContent.replace(/\s+/g, ' ').trim().match(/^(No sign|Mild|Strong)/i) : null;
+      if (vt) {
+        const k = vt[1].toLowerCase();
+        out.push(x63GC(k === 'no sign' ? 'ok' : k === 'mild' ? 'warn' : 'bad', `Overfitting checks: ${k === 'no sign' ? 'no sign' : k + ' signs'} of overfitting.`, `Έλεγχοι υπερπροσαρμογής: ${k === 'no sign' ? 'καμία ένδειξη' : k === 'mild' ? 'ήπιες ενδείξεις' : 'ισχυρές ενδείξεις'}.`));
+      }
+      return out;
+    } },
+
+  { id: 'eval', tab: 'tabModel', sel: '#v46EvalCard||#v46EvalOutput', t: ['Is the model selected by CV really better?', 'Είναι πράγματι καλύτερο το μοντέλο του CV;'],
+    go: () => { const c = x63GCard('v46EvalCard', 'Is the model selected by CV really better?'); return [`In the ${x63GB(x63GTabName('tabModel'))} tab, read the card ${x63GB(c)}.`, `Στην καρτέλα ${x63GB(x63GTabName('tabModel'))}, διάβασε την κάρτα ${x63GB(c)}.`]; },
+    why: ['A lead on one Test Set can be luck; the tests, with the Holm adjustment for several comparisons, show which differences are real.', 'Ένα προβάδισμα σε ένα Test Set μπορεί να είναι τύχη· οι έλεγχοι, με τη διόρθωση Holm για πολλαπλές συγκρίσεις, δείχνουν ποιες διαφορές είναι πραγματικές.'],
+    done: () => !!(typeof V46 !== 'undefined' && V46.eval && V46.eval.rows),
+    checks: () => {
+      if (!x63GRes()) return [];
+      const E = (typeof V46 !== 'undefined' && V46.eval) || null;
+      if (!E || !E.rows) return [x63GC('info', 'The tests are being computed.', 'Οι έλεγχοι υπολογίζονται.')];
+      const isB = r => r.isBench || /benchmark|base-rate/i.test(r.label || '');
+      const M = E.rows.filter(r => !isB(r)), g = v => M.filter(r => r.verdict === v).map(r => r.label), bt = g('better'), td = g('tied'), ws = g('worse'), bench = E.rows.find(isB), sel = x63H(E.selLabel || '');
+      const nm = (a, el) => a.length && a.length <= 4 ? ` (${el ? x63GListEl(a) : x63GList(a)})` : '';
+      const out = !bt.length && !ws.length ? [x63GC('info', `At 5% after the Holm adjustment, ${sel} is tied with all ${M.length} other models: the Test Set cannot tell them apart.`, `Στο 5% μετά τη διόρθωση Holm, το ${sel} είναι ισοδύναμο με όλα τα ${M.length} άλλα μοντέλα: το Test Set δεν μπορεί να τα ξεχωρίσει.`)] : [x63GC(ws.length ? 'warn' : td.length ? 'info' : 'ok',
+        `At 5% after the Holm adjustment, ${sel} is significantly better than ${bt.length} of the ${M.length} other models${nm(bt)}, tied with ${td.length}${nm(td)}${ws.length ? ` and significantly worse than ${x63GList(ws)}` : ''}.${td.length ? ' Tied means the Test Set cannot tell the two apart.' : ''}`,
+        `Στο 5% μετά τη διόρθωση Holm, το ${sel} είναι σημαντικά καλύτερο από ${bt.length} από τα ${M.length} άλλα μοντέλα${nm(bt, 1)}, ισοδύναμο με ${td.length}${nm(td, 1)}${ws.length ? ` και σημαντικά χειρότερο από ${x63GListEl(ws)}` : ''}.${td.length ? ' Ισοδύναμο σημαίνει ότι το Test Set δεν μπορεί να ξεχωρίσει τα δύο.' : ''}`)];
+      if (bench) out.push(bench.verdict === 'better' ? x63GC('ok', 'It beats the base-rate benchmark significantly.', 'Ξεπερνά σημαντικά το benchmark της βασικής συχνότητας (base rate).')
+        : x63GC('bad', 'It does not beat the base-rate benchmark significantly: the model may add little to predicting the share of positives.', 'Δεν ξεπερνά σημαντικά το benchmark της βασικής συχνότητας: το μοντέλο ίσως προσθέτει λίγα σε σχέση με το να προβλέπεις απλώς το ποσοστό των θετικών.'));
+      return out;
+    } },
+
+  { id: 'cm', tab: 'tabModel', sel: '#cmCard', t: ['Confusion matrix', 'Πίνακας σύγχυσης'],
+    go: () => [`Read the ${x63GB(x63GCard('cmCard', 'Confusion Matrix'))} card for the Test Set.`, `Διάβασε την κάρτα ${x63GB(x63GCard('cmCard', 'Confusion Matrix'))} για το Test Set.`],
+    why: ['It shows the two kinds of error in counts: positives the model misses (false negatives) and false alarms (false positives).', 'Δείχνει σε πλήθη τα δύο είδη λάθους: θετικά που χάνει το μοντέλο (ψευδώς αρνητικά) και ψευδείς συναγερμούς (ψευδώς θετικά).'],
+    done: () => !!x63GRes() && !!X63G.seen.cm,
+    checks: () => {
+      const st = globalState; if (!x63GRes() || !st.y_val || !st.rawValOutputs) return [];
+      const t = x63CmThr(), p = thresholdPredictions(st.rawValOutputs, t); let tp = 0, fn = 0, fp = 0, tn = 0;
+      st.y_val.forEach((y, i) => { if (y === 1) { if (p[i] === 1) tp++; else fn++; } else { if (p[i] === 1) fp++; else tn++; } });
+      const P = tp + fn, Nn = fp + tn, N = x63ClsNames(), f = x63FocusRes(), mdl = f ? x63H(f.label) : '', th = q50FmtThr(t), pn = N[1].txt !== '1' ? ` (${x63H(N[1].txt)})` : '';
+      const out = [x63GC('info', `${mdl} at threshold ${th}: ${fn} of the ${P} positives${pn} are missed (${x63Pct(P ? fn / P : NaN)}) and ${fp} of the ${Nn} negatives get a false alarm (${x63Pct(Nn ? fp / Nn : NaN)}).`,
+        `${mdl} στο κατώφλι ${th}: χάνονται ${fn} από τα ${P} θετικά${pn}, δηλαδή ${x63Pct(P ? fn / P : NaN)}, και ${fp} από τα ${Nn} αρνητικά δίνουν ψευδή συναγερμό (${x63Pct(Nn ? fp / Nn : NaN)}).`)];
+      if (P && fn / P > 0.3) out.push(x63GC('warn', 'Many positives are missed: if missing one costs more than a false alarm, lower the threshold in the next step.', 'Χάνονται πολλά θετικά: αν το να χάσεις ένα κοστίζει περισσότερο από έναν ψευδή συναγερμό, χαμήλωσε το κατώφλι στο επόμενο βήμα.'));
+      return out;
+    } },
+
+  { id: 'thr', g: 6, sel: '#thrRule', t: ['Threshold and costs', 'Κατώφλι και κόστη'],
+    go: () => [`In ${x63GB(x63GGroup(6))}, enter the ${x63GB('Misclassification costs')} and choose a ${x63GB('Threshold rule')}.`, `Στην ομάδα ${x63GB(x63GGroup(6))}, δώσε τα ${x63GB('Misclassification costs')} και διάλεξε ${x63GB('Threshold rule')}.`],
+    why: ['The threshold turns probabilities into decisions; when a missed positive costs more than a false alarm, 0.5 is rarely the best cut-off.', 'Το κατώφλι μετατρέπει τις πιθανότητες σε αποφάσεις· όταν ένα χαμένο θετικό κοστίζει περισσότερο από έναν ψευδή συναγερμό, το 0.5 σπάνια είναι το καλύτερο σημείο.'],
+    done: () => x63GV('thrRule') !== 'manual' && !!x63GV('thrRule'),
+    checks: () => {
+      const rule = x63GV('thrRule'), cFP = parseFloat(x63GV('costFP')), cFN = parseFloat(x63GV('costFN')), slider = parseFloat(x63GV('probThreshold')), out = [];
+      const uneq = Number.isFinite(cFP) && Number.isFinite(cFN) && cFP !== cFN, Rt = x63GB(x63GOpt('thrRule')), half = Number.isFinite(slider) && Math.abs(slider - 0.5) < 1e-9;
+      if (rule === 'manual' && half && uneq) out.push(x63GC('warn', `Manual threshold 0.5 with unequal costs (false positive ${cFP} : false negative ${cFN}): choose ${x63GB('Minimum expected cost')}, which sets the threshold from the costs.`, `Χειροκίνητο κατώφλι 0.5 με άνισα κόστη (ψευδώς θετικό ${cFP} : ψευδώς αρνητικό ${cFN}): διάλεξε ${x63GB('Minimum expected cost')}, που ορίζει το κατώφλι από τα κόστη.`));
+      else if (rule === 'manual' && !half) out.push(x63GC('warn', `Threshold set by hand (${q50FmtThr(slider)}): explain the choice in your paper, or use a rule.`, `Κατώφλι ορισμένο με το χέρι (${q50FmtThr(slider)}): εξήγησε την επιλογή στην εργασία σου ή χρησιμοποίησε κανόνα.`));
+      else if (rule === 'manual') out.push(x63GC('info', `Threshold 0.5 (Manual). With equal costs this is the usual choice; if one error is worse, enter its cost and choose ${x63GB('Minimum expected cost')}.`, `Κατώφλι 0.5 (Manual). Με ίσα κόστη είναι η συνηθισμένη επιλογή· αν ένα λάθος είναι χειρότερο, δώσε το κόστος του και διάλεξε ${x63GB('Minimum expected cost')}.`));
+      else if (x63GRes()) { const T = x63ThrNow(), m = T.model ? x63H(T.model) : ''; out.push(x63GC('ok', `${Rt}: threshold ${q50FmtThr(T.t)}${m ? ` for ${m}` : ''}, chosen on the CV predictions of the training set, not on the Test Set.`, `${Rt}: κατώφλι ${q50FmtThr(T.t)}${m ? ` για το ${m}` : ''}, επιλεγμένο στις προβλέψεις CV του συνόλου εκπαίδευσης, όχι στο Test Set.`)); }
+      else out.push(x63GC('ok', `${Rt}: the threshold will be chosen on the CV predictions of the training set after training.`, `${Rt}: το κατώφλι θα επιλεγεί στις προβλέψεις CV του συνόλου εκπαίδευσης μετά την εκπαίδευση.`));
+      if (rule !== 'manual' && rule && !uneq) out.push(x63GC('info', 'The costs are equal (1 : 1): if a missed positive is worse than a false alarm, enter its cost.', 'Τα κόστη είναι ίσα (1 : 1): αν ένα χαμένο θετικό είναι χειρότερο από έναν ψευδή συναγερμό, δώσε το κόστος του.'));
+      let TI = []; try { TI = x63TestInformed(); } catch (e) {}
+      if (TI.length) out.push(x63GC('bad', `Chosen with the Test Set on screen: ${x63H(TI.join('; '))}. Such a choice makes the Test Set part of the selection.`, `Επιλογή με τα αποτελέσματα του Test Set στην οθόνη (${x63H(TI.join('; '))}). Μια τέτοια επιλογή κάνει το Test Set μέρος της επιλογής.`));
+      return out;
+    } },
+
+  { id: 'diag', tab: 'tabDiag', sel: '#v45RocCard||#calibrationCard', t: ['ROC, PR and calibration', 'ROC, PR και βαθμονόμηση'],
+    go: () => { const c = x63GCard('calibrationCard', 'Calibration'); return [`In ${x63GB(x63GTabName('tabDiag'))}, look at the card ${x63GB(c)} and at the ROC and Precision-Recall curves.`, `Στην καρτέλα ${x63GB(x63GTabName('tabDiag'))}, δες την κάρτα ${x63GB(c)} και τις καμπύλες ROC και Precision-Recall.`]; },
+    why: ['AUC says how well the model ranks the cases; calibration says whether a predicted 30% really means 30%.', 'Το AUC δείχνει πόσο καλά κατατάσσει το μοντέλο τις περιπτώσεις· η βαθμονόμηση δείχνει αν μια πρόβλεψη 30% σημαίνει πράγματι 30%.'],
+    done: () => !!x63GRes() && !!X63G.seen.diag,
+    checks: () => {
+      const out = []; if (!x63GRes()) return out;
+      const tv = document.querySelector('#v46RocTestLive table'), cv = document.querySelector('#v46RocCvLive table');
+      if (tv) {
+        const T = x63KV(tv), C2 = cv ? x63KV(cv) : null, a = T['AUC (ROC)'];
+        if (Number.isFinite(a)) out.push(x63GC(a >= 0.7 ? 'ok' : 'warn', `Test Set AUC ${x63F(a, 3)}${C2 && Number.isFinite(C2['AUC (ROC)']) ? ` (CV predictions ${x63F(C2['AUC (ROC)'], 3)})` : ''}: a random positive gets a higher score than a random negative in about ${x63Pct(a, 0)} of pairs.`,
+          `AUC στο Test Set ${x63F(a, 3)}${C2 && Number.isFinite(C2['AUC (ROC)']) ? ` (προβλέψεις CV ${x63F(C2['AUC (ROC)'], 3)})` : ''}: ένα τυχαίο θετικό παίρνει μεγαλύτερο σκορ από ένα τυχαίο αρνητικό σε περίπου ${x63Pct(a, 0)} των ζευγών.`));
+      }
+      const c = document.getElementById('calibrationCard'), blocks = c ? Array.from(c.querySelectorAll('.v46-rocblock')) : [];
+      const D = blocks.map(b => ({ n: ((b.querySelector('.v46-roctitle') || {}).textContent || '').trim(), t: b.querySelector('table.v462-rocmet') })).filter(x => x.t);
+      const te = D.find(x => /^Test/.test(x.n)) || D[D.length - 1];
+      if (te) {
+        const m = x63KV(te.t), k = re => Object.keys(m).find(x => re.test(x)), sl = m[k(/^Calibration slope/)], ece = m[k(/^ECE|calibration error/i)];
+        if (Number.isFinite(sl)) {
+          const okS = Math.abs(sl - 1) <= 0.2;
+          out.push(x63GC(okS ? 'ok' : 'warn', `Calibration slope ${x63F(sl, 3)} on the Test Set: ${okS ? 'close to 1, so the probabilities can be read as probabilities' : sl < 1 ? 'below 1, so the predictions are too extreme (too close to 0 and 1)' : 'above 1, so the predictions are too cautious (too close to the average)'}.`,
+            `Κλίση βαθμονόμησης ${x63F(sl, 3)} στο Test Set: ${okS ? 'κοντά στο 1, άρα οι πιθανότητες διαβάζονται ως πιθανότητες' : sl < 1 ? 'κάτω από 1, άρα οι προβλέψεις είναι υπερβολικές (πολύ κοντά στο 0 και στο 1)' : 'πάνω από 1, άρα οι προβλέψεις είναι πολύ συντηρητικές (πολύ κοντά στον μέσο όρο)'}.`));
+        }
+        if (Number.isFinite(ece)) out.push(x63GC(ece <= 0.05 ? 'ok' : 'warn', `ECE ${x63F(ece, 3)}: on average the predicted probability is ${x63Pct(ece)} away from the observed share.`, `ECE ${x63F(ece, 3)}: κατά μέσο όρο η προβλεπόμενη πιθανότητα απέχει ${x63Pct(ece)} από το παρατηρούμενο ποσοστό.`));
+        const n = globalState.y_val ? globalState.y_val.length : NaN;
+        if (Number.isFinite(sl) && n < 300) out.push(x63GC('info', `With ${n} Test Set rows the slope is imprecise; the block of CV predictions is the main evidence.`, `Με ${n} γραμμές στο Test Set η κλίση είναι ανακριβής· κύρια ένδειξη είναι το μπλοκ των προβλέψεων CV.`));
+      }
+      return out;
+    } },
+
+  { id: 'boot', tab: 'tabBootstrap', expert: true, sel: 'button[onclick="runBootstrap()"]', t: ['Bootstrap intervals', 'Διαστήματα bootstrap'],
+    go: () => [`In ${x63GB(x63GTabName('tabBootstrap'))}, press ${x63GB('▶ Run Bootstrap')} and read experiment B (the Test Set).`, `Στην καρτέλα ${x63GB(x63GTabName('tabBootstrap'))}, πάτησε ${x63GB('▶ Run Bootstrap')} και διάβασε το πείραμα B (το Test Set).`],
+    why: ['The Test Set metrics come from few rows; the bootstrap intervals show how precisely they are known.', 'Οι μετρικές του Test Set προέρχονται από λίγες γραμμές· τα διαστήματα bootstrap δείχνουν με πόση ακρίβεια είναι γνωστές.'],
+    done: () => !!document.querySelector('#bootValTable table'),
+    checks: () => {
+      if (!x63GRes()) return [];
+      const tb = document.querySelector('#bootValTable table'), out = [];
+      if (!tb) return [x63GC('info', `Not run yet: press ${x63GB('▶ Run Bootstrap')}.`, `Δεν έχει τρέξει ακόμη: πάτησε ${x63GB('▶ Run Bootstrap')}.`)];
+      const T = x63ThrNow();
+      if (typeof bootstrapRun !== 'undefined' && bootstrapRun && bootstrapRun.isClassification && Number.isFinite(bootstrapRun.thresh)) {
+        const same = Math.abs(T.t - bootstrapRun.thresh) < 1e-9;
+        out.push(same ? x63GC('ok', `Run at the model's threshold (${q50FmtThr(T.t)}).`, `Έτρεξε στο κατώφλι του μοντέλου (${q50FmtThr(T.t)}).`)
+          : x63GC('warn', `Run at threshold ${q50FmtThr(bootstrapRun.thresh)}, but the model's threshold is now ${q50FmtThr(T.t)}: run it again.`, `Έτρεξε στο κατώφλι ${q50FmtThr(bootstrapRun.thresh)}, αλλά το κατώφλι του μοντέλου είναι τώρα ${q50FmtThr(T.t)}: τρέξε το ξανά.`));
+      }
+      const R = x63BootRows(tb), deg = R.filter(x => Number.isFinite(x.lo) && x.lo === x.hi), nmL = deg.map(x => x.name);
+      if (deg.length) out.push(x63GC('warn', `The interval of ${x63GList(nmL)} is a single value (${x63F(deg[0].lo, 4)} to ${x63F(deg[0].hi, 4)}): every resample gave the same value. This comes from few cases (for example no errors among few positives), not from certainty.`,
+        `Το διάστημα ${deg.length > 1 ? 'των' : 'της'} ${x63GListEl(nmL)} είναι μία μόνο τιμή (${x63F(deg[0].lo, 4)} έως ${x63F(deg[0].hi, 4)}): κάθε επαναδειγματοληψία έδωσε την ίδια τιμή. Αυτό οφείλεται στις λίγες περιπτώσεις (π.χ. κανένα λάθος σε λίγα θετικά), όχι σε βεβαιότητα.`));
+      const se = R.find(x => /^Sensitivity/i.test(x.name)), pT = x63GTestPos();
+      if (se && Number.isFinite(se.hi) && se.hi - se.lo > 0.2) out.push(x63GC('warn', `The 95% interval of sensitivity is ${x63F(se.lo, 3)} to ${x63F(se.hi, 3)}, ${x63F(se.hi - se.lo, 2)} wide: with ${pT} positives in the Test Set it is imprecise.`, `Το διάστημα 95% της ευαισθησίας είναι ${x63F(se.lo, 3)} έως ${x63F(se.hi, 3)}, πλάτους ${x63F(se.hi - se.lo, 2)}: με ${pT} θετικά στο Test Set είναι ανακριβής.`));
+      else if (se && Number.isFinite(se.hi) && se.hi > se.lo) out.push(x63GC('ok', `Sensitivity ${x63F(se.est, 3)}, 95% interval ${x63F(se.lo, 3)} to ${x63F(se.hi, 3)}.`, `Ευαισθησία ${x63F(se.est, 3)}, διάστημα 95% ${x63F(se.lo, 3)} έως ${x63F(se.hi, 3)}.`));
+      return out;
+    } },
+
+  { id: 'xai', tab: 'tabInterp', sel: '#featureRankingCard', t: ['Explain the model', 'Ερμήνευσε το μοντέλο'],
+    go: () => [`In ${x63GB(x63GTabName('tabInterp'))}, read the feature ranking, the permutation importance, SHAP and the PDP / ICE curves.`, `Στην καρτέλα ${x63GB(x63GTabName('tabInterp'))}, διάβασε την κατάταξη των μεταβλητών, την permutation importance, το SHAP και τις καμπύλες PDP / ICE.`],
+    why: ['They show which predictors the model relies on and in which direction; they describe the model, not causes.', 'Δείχνουν σε ποιες μεταβλητές στηρίζεται το μοντέλο και προς ποια κατεύθυνση· περιγράφουν το μοντέλο, όχι αιτίες.'],
+    done: () => !!(globalRankingData && globalRankingData.length) && !!X63G.seen.xai,
+    checks: () => {
+      if (!x63GRes()) return [];
+      const D = globalRankingData, out = [];
+      if (!D || !D.length) return [x63GC('info', 'The importances are computed after training, in this tab.', 'Οι σημαντικότητες υπολογίζονται μετά την εκπαίδευση, σε αυτή την καρτέλα.')];
+      const kw = typeof V45 !== 'undefined' && V45.kendall;
+      if (kw && Number.isFinite(kw.W)) {
+        const w = kw.W, ag = w >= 0.7 ? ['strong', 'ισχυρή'] : w >= 0.5 ? ['moderate', 'μέτρια'] : w >= 0.3 ? ['weak', 'ασθενής'] : ['little', 'ελάχιστη'];
+        out.push(x63GC(w >= 0.5 ? 'ok' : 'warn', `Kendall's W = ${x63F(w, 3)}: ${ag[0]} agreement between the ${kw.m} importance criteria.${w < 0.5 ? ' Read the ranking with caution: the criteria order the features differently.' : ''}`,
+          `Kendall's W = ${x63F(w, 3)}: ${ag[1]} συμφωνία ανάμεσα στα ${kw.m} κριτήρια σημαντικότητας.${w < 0.5 ? ' Διάβασε την κατάταξη με προσοχή: τα κριτήρια ταξινομούν διαφορετικά τις μεταβλητές.' : ''}`));
+      }
+      const z = D.filter(r => Number.isFinite(r.permLo) && r.permLo <= 0).map(r => r.feature);
+      if (z.length) { const sh = z.slice(0, 4), more = z.length > 4 ? z.length - 4 : 0;
+        out.push(x63GC('info', `The permutation importance of ${x63GList(sh)}${more ? ` and ${more} more` : ''} cannot be told from zero (its 95% interval includes zero).`, `Η permutation importance ${z.length > 1 ? 'των' : 'της'} ${x63GListEl(sh)}${more ? ` και ${more} ακόμη` : ''} δεν ξεχωρίζει από το μηδέν (το διάστημα 95% περιέχει το μηδέν).`)); }
+      else if (D.some(r => Number.isFinite(r.permLo))) out.push(x63GC('ok', 'Every permutation importance is above zero: each predictor contributes.', 'Κάθε permutation importance είναι πάνω από το μηδέν: κάθε μεταβλητή συνεισφέρει.'));
+      const hi = x63GPairs().filter(p => Math.abs(p.r) > 0.8).slice(0, 2);
+      if (hi.length) out.push(x63GC('info', `${hi.map(p => `${x63H(p.a)} and ${x63H(p.b)} (r = ${x63F(p.r, 2)})`).join('; ')} ${hi.length > 1 ? 'are correlated pairs' : 'are correlated'}: they share importance, so each looks less important than the pair is.`,
+        `${hi.map(p => `Οι ${x63H(p.a)} και ${x63H(p.b)} (r = ${x63F(p.r, 2)})`).join('· ')} συσχετίζονται: μοιράζονται τη σημαντικότητα, γι’ αυτό η καθεμιά φαίνεται λιγότερο σημαντική από ό,τι είναι το ζεύγος.`));
+      return out;
+    } },
+
+  { id: 'report', tab: 'tabReports', sel: '.x63-seg button[data-w="full"]||button[onclick="buildReport(\'full\')"]', t: ['Reports', 'Αναφορές'],
+    go: () => [`In ${x63GB(x63GTabName('tabReports'))}, press ${x63GB('Full Report')}; then save it with ${x63GB('Word (.docx)')} or ${x63GB('Print / Save as PDF')}.`, `Στην καρτέλα ${x63GB(x63GTabName('tabReports'))}, πάτησε ${x63GB('Full Report')}· μετά αποθήκευσέ την με ${x63GB('Word (.docx)')} ή ${x63GB('Print / Save as PDF')}.`],
+    why: ['The report collects the data, the design, the methods, every table and the methodology checklist in one document.', 'Η αναφορά συγκεντρώνει σε ένα έγγραφο τα δεδομένα, τον σχεδιασμό, τις μεθόδους, κάθε πίνακα και τη λίστα ελέγχου μεθοδολογίας.'],
+    done: () => !!(typeof X63R !== 'undefined' && X63R.which),
+    checks: () => {
+      const out = []; let I = [];
+      try { I = v41ChecklistItems('forecast'); } catch (e) {}
+      if (I.length) {
+        const nb = I.filter(i => i.level === 'bad'), nw = I.filter(i => i.level === 'warn').length, no = I.filter(i => i.level === 'ok').length, c = x63H(x63GCard('v41ChecklistCard', 'Methodology Checklist')), bt = nb.map(i => x63GStrip(i.title));
+        out.push(x63GC(nb.length ? 'bad' : nw ? 'warn' : 'ok', `${c}: ${nb.length} problem(s), ${nw} caution(s), ${no} passed.${nb.length ? ' Problems: ' + x63GList(bt) + '.' : ''}`, `${c}: ${nb.length} προβλήματα, ${nw} επιφυλάξεις, ${no} εντάξει.${nb.length ? ' Προβλήματα: ' + x63GListEl(bt) + '.' : ''}`));
+      }
+      if (x63GSelRes()) out.push(x63GC('info', `<button type="button" class="x63g-link" data-a="list">${X63G.list ? '▾' : '▸'} What to report in your paper</button>: a list built from this run.`, `<button type="button" class="x63g-link" data-a="list">${X63G.list ? '▾' : '▸'} Τι να γράψεις στην εργασία σου</button>: λίστα από αυτή την ανάλυση.`));
+      return out;
+    } }
+];
+
+/* ---------- "What to report in your paper" ---------- */
+function x63GReportList() {
+  const st = globalState, r = x63GSelRes(), out = []; if (!r || !st) return out;
+  const add = (en, el, txt, go) => out.push({ en, el, txt, go });
+  const D = typeof x63DropSummary === 'function' ? x63DropSummary() : null, S = x63GShare(), pT = x63GTestPos();
+  const rows = D ? `${x63GFmt(D.used)} rows used of ${x63GFmt(D.loaded)} loaded${D.removed ? `, ${x63GFmt(D.removed)} removed by listwise deletion` : ''}` : `${x63GFmt(rawData.length)} rows`;
+  add('Data and rows used', 'Δεδομένα και γραμμές', `${x63H(currentDatasetFileName || 'your file')}: ${rows}; target ${x63H(st.targetName)}, positive class ${x63H(String(st.positiveLabel))}${S ? ` (${x63Pct(S.s)} of the rows)` : ''}; ${(st.features || []).length} predictors.`, { tab: 'tabData', sel: '#importReportCard' });
+  const tr = Math.round((st.trainRatio || 0) * 100);
+  add('Split', 'Διαχωρισμός', `${st.splitStrategy === 'time_series' ? 'time-series (sequential)' : 'random'}${st.splitStrategy !== 'time_series' && x63GV('stratifySampling') ? ', stratified' : ''}, ${tr}/${100 - tr}: ${st.y_train.length} training rows and ${st.y_val.length} Test Set rows (${pT} positives); seed ${x63H(String(st.x47Seed != null ? st.x47Seed : x63GV('x47Seed')))}.`, { g: 4, sel: '#splitStrategy' });
+  add('Cross-validation', 'Διασταυρούμενη επικύρωση', `${x63H((typeof CV_SCHEME_LABELS !== 'undefined' && CV_SCHEME_LABELS[st.cvScheme]) || st.cvScheme || 'k-fold cross-validation')} with ${st.kFolds} folds, inside the training set.`, { g: 4, sel: '#kFolds' });
+  let sp = ''; try { sp = x63SearchPhrase(); } catch (e) {}
+  if (sp) add('Hyperparameter search', 'Αναζήτηση υπερπαραμέτρων', x63H(sp.charAt(0).toUpperCase() + sp.slice(1)) + '.', { g: 5, sel: '#hpMode' });
+  const nm = x63MetricName(r.cv && r.cv.metric);
+  add('Selection metric', 'Μετρική επιλογής', `${x63H(nm)}, the mean over the CV folds of the training set.`, { g: 5, sel: '#v46SelMetric' });
+  if (r.cv) add('Selected model and CV score', 'Επιλεγμένο μοντέλο και σκορ CV', `${x63H(r.label)}: mean CV ${x63H(nm)} ${x63F(r.cv.mean, 3)} (SE ${x63F(r.cv.se, 3)}).`, { tab: 'tabModel', sel: '#metricsCard' });
+  const bt = document.querySelector('#bootValTable table'), Bt = bt ? x63BootRows(bt) : [];
+  const met = [['auc', 'AUC', /^(ROC-)?AUC/i], ['sens', 'sensitivity', /^Sensitivity/i], ['spec', 'specificity', /^Specificity/i], ['balancedAccuracy', 'balanced accuracy', /^Balanced/i], ['f1', 'F1', /^F1/i]];
+  const parts = met.map(([k, n, re]) => { const v = r.val && r.val[k]; if (!Number.isFinite(v)) return null; const b = Bt.find(x => re.test(x.name)); return `${n} ${x63F(v, 3)}${b && Number.isFinite(b.lo) ? ` [${x63F(b.lo, 3)}, ${x63F(b.hi, 3)}]` : ''}`; }).filter(Boolean);
+  if (parts.length) add('Test Set metrics', 'Μετρικές στο Test Set', `${parts.join(', ')}${Bt.length ? ' (95% bootstrap intervals, experiment B)' : '; run the bootstrap (step 16) for their intervals'}; threshold ${q50FmtThr(x63ThrNow().t)}.`, Bt.length ? { tab: 'tabBootstrap', sel: '#bootValCard' } : { tab: 'tabModel', sel: '#metricsCard' });
+  if (typeof V46 !== 'undefined' && V46.eval && V46.eval.rows) { let s = ''; try { s = x63EvalSummary(V46.eval); } catch (e) {} if (s) add('Comparison tests', 'Έλεγχοι σύγκρισης', s, { tab: 'tabModel', sel: '#v46EvalCard' }); }
+  let ts = ''; try { ts = x63ThrSentence(); } catch (e) {}
+  add('Threshold rule and costs', 'Κανόνας κατωφλίου και κόστη', `${ts} Costs: false positive ${x63H(x63GV('costFP'))}, false negative ${x63H(x63GV('costFN'))}.`, { g: 6, sel: '#thrRule' });
+  const Dg = globalRankingData;
+  if (Dg && Dg.length) {
+    const top = Dg.filter(x => Number.isFinite(x.perm)).sort((a, b) => b.perm - a.perm).slice(0, 3);
+    if (top.length) add('Main predictors', 'Κύριες μεταβλητές', `By permutation importance: ${top.map(x => `${x63H(x.feature)}${Number.isFinite(x.corr) ? ` (correlation with the target ${x63F(x.corr, 2)})` : ''}`).join('; ')}. The PDP and SHAP plots show the direction of each effect in the model.`, { tab: 'tabInterp', sel: '#featureRankingCard' });
+  }
+  return out;
+}
+
+/* ---------- navigation and highlight ---------- */
+function x63GTarget(S, any) {
+  for (const s of String(S.sel).split('||')) {
+    const all = Array.from(document.querySelectorAll(s)); if (!all.length) continue;
+    const vis = all.find(e => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden');
+    if (vis) return vis;
+    if (any) return all[0];
+  }
+  return null;
+}
+function x63GOpenDetails(el) { let p = el && el.parentElement; while (p) { if (p.tagName === 'DETAILS' && !p.open) p.open = true; p = p.parentElement; } }
+function x63GPlace2(S) {
+  if (S.tab) { X63G.navTab = S.tab; try { showTab(S.tab); } catch (e) {} }
+  if (S.g) { try { x47ShowGroup(S.g, true); } catch (e) {} }
+  x63GOpenDetails(x63GTarget(S, true));
+}
+function x63GNav(S) {
+  try { if (typeof X50 !== 'undefined' && X50.view) w44SetView('core'); } catch (e) {}
+  try { if (typeof appMode !== 'undefined' && appMode !== 'forecast') setAppMode('forecast'); } catch (e) {}
+  const exNote = x63GL('Switched to the Expert view: this step needs a control that only Expert shows.', 'Πέρασα στην προβολή Expert: αυτό το βήμα χρειάζεται μια ρύθμιση που υπάρχει μόνο εκεί.');
+  if (S.expert && typeof w44IsCore === 'function' && w44IsCore()) { try { w44SetView('expert'); } catch (e) {} X63G.note = exNote; }
+  x63GPlace2(S);
+  setTimeout(() => {
+    let el = x63GTarget(S);
+    if (!el && x63GTarget(S, true) && typeof w44IsCore === 'function' && w44IsCore()) { try { w44SetView('expert'); } catch (e) {} X63G.note = exNote; x63GPlace2(S); el = x63GTarget(S); }
+    if (el) { try { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} setTimeout(() => x63GReveal(el), 650); }
+    x63GHi(); x63GRender(true);
+  }, 260);
+}
+/* the target must not sit under the bar: scroll its container a little further */
+function x63GReveal(el) {
+  const bar = document.getElementById('x63Guide'); if (!el || !bar || X63G.paused) return;
+  const r = el.getBoundingClientRect(), top = bar.getBoundingClientRect().top;
+  if (el.closest('#leftPanel')) { const bl = bar.getBoundingClientRect(); if (r.right < bl.left) return; }
+  if (r.top < top - 12 && r.top > 0 && (r.bottom < top - 12 || r.height > top * 0.6)) return;
+  let p = el.parentElement;
+  while (p && p !== document.body) { const cs = getComputedStyle(p); if (/(auto|scroll)/.test(cs.overflowY) && p.scrollHeight > p.clientHeight + 4) break; p = p.parentElement; }
+  const sc = p && p !== document.body ? p : (document.scrollingElement || document.documentElement);
+  const want = Math.max(70, (top - r.height) / 2), delta = r.top - want;
+  try { sc.scrollBy({ top: delta, behavior: 'smooth' }); } catch (e) { sc.scrollTop += delta; }
+}
+function x63GHi() {
+  const S = X63G.on && !X63G.paused ? X63_GSTEPS[X63G.i] : null, el = S ? x63GTarget(S) : null;
+  document.querySelectorAll('.x63g-hl').forEach(e => { if (e !== el) e.classList.remove('x63g-hl'); });
+  if (el && !el.classList.contains('x63g-hl')) el.classList.add('x63g-hl');
+}
+function x63GJump(go) {
+  if (!go) return;
+  if (go.g) { try { x47ShowGroup(go.g, true); } catch (e) {} }
+  if (go.tab) { try { showTab(go.tab); } catch (e) {} }
+  setTimeout(() => { const el = document.querySelector(go.sel); if (!el) return; x63GOpenDetails(el); if (typeof q51Flash === 'function') q51Flash(go.sel); else el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 200);
+}
+
+/* ---------- the caption bar ---------- */
+function x63GChecks(j) { try { return (X63_GSTEPS[j].checks() || []).filter(Boolean); } catch (e) { console.error('x63 guide check', X63_GSTEPS[j].id, e); return []; } }
+function x63GDone(j) { try { return !!X63_GSTEPS[j].done(); } catch (e) { return false; } }
+function x63GBody() {
+  const L = x63GL, i = X63G.i, n = X63_GSTEPS.length, S = X63_GSTEPS[i], done = x63GDone(i), el = X63G.lang === 'el';
+  const where = S.tab ? L(`${x63H(x63GTabName(S.tab))} tab`, `καρτέλα ${x63H(x63GTabName(S.tab))}`) : L(`group ${x63H(x63GGroup(S.g))}`, `ομάδα ${x63H(x63GGroup(S.g))}`);
+  const ic = { ok: '✓', warn: '!', bad: '✗', info: '•' };
+  const go = S.go(), why = S.why, C = x63GChecks(i);
+  let off = '';
+  const cur = typeof activeTabId !== 'undefined' ? activeTabId : '';
+  if (S.tab && cur && cur !== S.tab) off = `<div class="x63g-off">${L(`You are in ${x63GB(x63GTabName(cur))}. The next step is ${x63GB(S.t[0])}: go there, or skip it.`, `Είσαι στην καρτέλα ${x63GB(x63GTabName(cur))}. Το επόμενο βήμα είναι ${x63GB(S.t[1])}: πήγαινε εκεί ή παράλειψέ το.`)} <button type="button" class="x63g-link" data-a="here">${L('Go there', 'Πήγαινε εκεί')}</button></div>`;
+  let back = '';
+  for (let j = 0; j < i; j++) {
+    if (!X63G.ok[j]) continue;
+    const bad = x63GChecks(j).find(c => c.s === 'bad');
+    if (bad) { back = `<div class="x63g-back">${L(`Step ${j + 1} (${x63H(X63_GSTEPS[j].t[0])}) now has a problem: `, `Το βήμα ${j + 1} (${x63H(X63_GSTEPS[j].t[1])}) έχει τώρα πρόβλημα: `)}${el ? bad.el : bad.en} <button type="button" class="x63g-link" data-a="goto" data-j="${j}">${L('Go back', 'Γύρνα πίσω')}</button></div>`; break; }
+  }
+  let list = '';
+  if (X63G.list && S.id === 'report') {
+    X63G.listItems = x63GReportList();
+    list = `<ol class="x63g-list">${X63G.listItems.map((it, k) => `<li><button type="button" class="x63g-link" data-a="jump" data-k="${k}">${x63H(el ? it.el : it.en)}</button>: ${it.txt}</li>`).join('')}</ol>`;
+  }
+  const lang = `<span class="x63g-lang" role="group" aria-label="Language of the guide"><button type="button" data-a="en" class="${el ? '' : 'on'}" aria-pressed="${!el}">EN</button><button type="button" data-a="el" class="${el ? 'on' : ''}" aria-pressed="${el}">ΕΛ</button></span>`;
+  return `<div class="x63g-top" title="${L('Drag to move the bar up or down', 'Σύρε για να μετακινήσεις τη μπάρα')}">
+    <span class="x63g-grip" aria-hidden="true">⠿</span>
+    <span class="x63g-no">${L(`Step ${i + 1} of ${n}`, `Βήμα ${i + 1} από ${n}`)} · ${where}</span>
+    <b class="x63g-ttl">${x63H(el ? S.t[1] : S.t[0])}</b>${done ? `<span class="x63g-done">✓ ${L('Done', 'Έγινε')}</span>` : ''}
+    <span class="x63g-sp"></span>${lang}
+    <button type="button" class="x63g-ib" data-a="min" title="${X63G.min ? L('Show the whole bar', 'Δείξε όλη τη μπάρα') : L('Make the bar smaller', 'Μίκρυνε τη μπάρα')}" aria-label="${X63G.min ? L('Show the whole bar', 'Δείξε όλη τη μπάρα') : L('Make the bar smaller', 'Μίκρυνε τη μπάρα')}">${X63G.min ? '▴' : '▾'}</button>
+  </div>
+  <div class="x63g-body"${X63G.min ? ' hidden' : ''}>
+    ${X63G.note ? `<div class="x63g-note">${X63G.note}</div>` : ''}${off}${back}
+    <div class="x63g-do">${el ? go[1] : go[0]}</div>
+    <div class="x63g-why">${el ? why[1] : why[0]}</div>
+    ${C.length ? `<ul class="x63g-chk">${C.map(c => `<li class="x63g-${c.s}"><span class="x63g-ic" aria-label="${c.s}">${ic[c.s] || '•'}</span><span>${el ? c.el : c.en}</span></li>`).join('')}</ul>` : ''}${list}
+  </div>
+  <div class="x63g-btns">
+    <button type="button" data-a="back"${i === 0 ? ' disabled' : ''}>◂ ${L('Back', 'Πίσω')}</button>
+    <button type="button" data-a="next" class="${done ? 'x63g-lit' : ''}">${i === n - 1 ? L('Finish', 'Τέλος') : L('Next', 'Επόμενο')} ▸</button>
+    <button type="button" data-a="skip"${i === n - 1 ? ' disabled' : ''}>${L('Skip', 'Παράλειψη')}</button>
+    <span class="x63g-sp"></span>
+    <button type="button" data-a="pause">${L('Pause', 'Παύση')}</button>
+    <button type="button" data-a="exit">${L('Exit', 'Έξοδος')}</button>
+  </div>`;
+}
+function x63GPlace() {
+  const bar = document.getElementById('x63Guide'), pill = document.getElementById('x63GuidePill'), rp = document.getElementById('v452Right');
+  let left = 8, w = window.innerWidth - 16;
+  if (rp) { const R = rp.getBoundingClientRect(); if (R.width > 200) { left = Math.max(8, R.left + 8); w = Math.min(R.width - 16, window.innerWidth - left - 8); } }
+  w = Math.max(300, w);
+  X63G.dy = Math.max(0, Math.min(X63G.dy, window.innerHeight - 140));
+  if (bar) { bar.style.left = left + 'px'; bar.style.width = w + 'px'; bar.style.bottom = (10 + X63G.dy) + 'px'; }
+  if (pill) { pill.style.left = (left + w) + 'px'; pill.style.bottom = '12px'; }
+}
+function x63GRender(force) {
+  if (!X63G.on) return;
+  let bar = document.getElementById('x63Guide');
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'x63Guide'; bar.className = 'x63g no-print'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Guided analysis'); bar.setAttribute('aria-live', 'polite');
+    document.body.appendChild(bar);
+    bar.addEventListener('click', x63GClick);
+    bar.addEventListener('mousedown', x63GDragStart);
+  }
+  let pill = document.getElementById('x63GuidePill');
+  if (!pill) { pill = document.createElement('button'); pill.type = 'button'; pill.id = 'x63GuidePill'; pill.className = 'x63g-pill no-print'; pill.onclick = () => x63GPause(false); document.body.appendChild(pill); }
+  pill.innerHTML = `🧭 ${x63GL('Guided analysis', 'Καθοδηγούμενη ανάλυση')} · ${x63GL('step', 'βήμα')} ${X63G.i + 1} ▸ ${x63GL('Resume', 'Συνέχεια')}`;
+  if (!X63G.paused) {
+    if (X63_GSTEPS[X63G.i].g && !X63_GSTEPS[X63G.i].tab) X63G.seen[X63_GSTEPS[X63G.i].id] = true;
+    const html = x63GBody();
+    if (force || html !== X63G.html) { const sc = (bar.querySelector('.x63g-body') || {}).scrollTop || 0; bar.innerHTML = html; X63G.html = html; const b2 = bar.querySelector('.x63g-body'); if (b2) b2.scrollTop = sc; }
+  }
+  bar.style.display = X63G.paused ? 'none' : '';
+  pill.style.display = X63G.paused ? '' : 'none';
+  document.body.classList.toggle('x63g-on', !X63G.paused);
+  x63GPlace();
+}
+function x63GShow(i, nav) {
+  X63G.i = Math.max(0, Math.min(X63_GSTEPS.length - 1, i | 0)); X63G.list = false; X63G.note = '';
+  const S = X63_GSTEPS[X63G.i];
+  if (nav !== false) x63GNav(S);
+  x63GRender(true); x63GHi();
+}
+function x63GLeave(mark) {
+  const j = X63G.i;
+  if (mark) X63G.ok[j] = !x63GChecks(j).some(c => c.s === 'bad');
+}
+function x63GClick(e) {
+  const b = e.target.closest('[data-a]'); if (!b || !X63G.on) return;
+  const a = b.dataset.a, n = X63_GSTEPS.length;
+  if (a === 'en' || a === 'el') { X63G.lang = a; try { v41SavePref('x63gLang', a); } catch (er) {} x63GRender(true); return; }
+  if (a === 'min') { X63G.min = !X63G.min; x63GRender(true); return; }
+  if (a === 'back') { x63GShow(X63G.i - 1); return; }
+  if (a === 'next') { x63GLeave(true); if (X63G.i >= n - 1) { x63GStop(true); return; } x63GShow(X63G.i + 1); return; }
+  if (a === 'skip') { x63GLeave(false); x63GShow(X63G.i + 1); return; }
+  if (a === 'pause') { x63GPause(true); return; }
+  if (a === 'exit') { x63GStop(); return; }
+  if (a === 'here') { x63GNav(X63_GSTEPS[X63G.i]); return; }
+  if (a === 'goto') { x63GShow(+b.dataset.j); return; }
+  if (a === 'list') { X63G.list = !X63G.list; x63GRender(true); return; }
+  if (a === 'jump') { x63GJump((X63G.listItems[+b.dataset.k] || {}).go); return; }
+}
+function x63GDragStart(e) {
+  if (e.button !== 0 || !e.target.closest('.x63g-top') || e.target.closest('button')) return;
+  e.preventDefault();
+  const y0 = e.clientY, d0 = X63G.dy;
+  const mv = ev => { X63G.dy = d0 + (y0 - ev.clientY); x63GPlace(); };
+  const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); try { v41SavePref('x63gDy', X63G.dy); } catch (er) {} };
+  document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+}
+function x63GPause(on) { X63G.paused = !!on; x63GRender(true); x63GHi(); if (!on) x63GNav(X63_GSTEPS[X63G.i]); }
+function x63GSig() {
+  const v = x63GV;
+  let ev = 0, kw = '', boot = '', rep = '', sel = '';
+  try { ev = typeof V46 !== 'undefined' && V46.eval ? 1 : 0; } catch (e) {}
+  try { kw = typeof V45 !== 'undefined' && V45.kendall ? V45.kendall.W : ''; } catch (e) {}
+  try { boot = (document.querySelector('#bootValTable table') ? 1 : 0) + ':' + (typeof bootstrapRun !== 'undefined' && bootstrapRun ? bootstrapRun.thresh : ''); } catch (e) {}
+  try { rep = typeof X63R !== 'undefined' ? X63R.which : ''; } catch (e) {}
+  try { const r = x63GSelRes(); sel = r ? r.label : ''; } catch (e) {}
+  return [X63G.i, X63G.lang, X63G.list, X63G.min, X63G.note, typeof activeTabId !== 'undefined' ? activeTabId : '', x63GKey(), String(x63GPos().p), x63GFeats().join(','), v('splitStrategy'), v('trainRatio'), v('kFolds'), v('stratifySampling'), v('deterministicSampling'), v('x47Seed'), v('hpMode'), v('v46SelMetric'), v('scalingType'), v('thrRule'), v('costFP'), v('costFN'), v('probThreshold'), v('imputeType'), v('taskTypeSelect'),
+    (x63GRes() || []).length, sel, x63GStale(), ev, (globalRankingData || []).length, kw, boot, rep, typeof w44IsCore === 'function' && w44IsCore(), document.body.classList.contains('dark'), document.querySelector('.x491-of-verdict') ? 1 : 0, (document.querySelector('#v46RocTestLive table') ? 1 : 0), Object.keys(X63G.ok).filter(k => X63G.ok[k]).join(',')].join('|');
+}
+function x63GTick() {
+  if (!X63G.on) return;
+  const S = X63_GSTEPS[X63G.i], cur = typeof activeTabId !== 'undefined' ? activeTabId : '';
+  if (!X63G.paused && S.tab && cur === S.tab) X63G.seen[S.id] = true;
+  const sig = x63GSig();
+  if (sig !== X63G.sig || x63GBusy()) { X63G.sig = sig; x63GRender(); }
+  x63GPlace();
+  if (!X63G.paused) x63GHi();
+}
+window.x63GuideStart = function (at) {
+  try { if (document.getElementById('a58Welcome')) a58WelcomeClose(); } catch (e) {}
+  X63G.on = true; X63G.paused = false; X63G.min = false; X63G.ok = {}; X63G.seen = {}; X63G.cache = {}; X63G.html = ''; X63G.sig = '';
+  if (!X63G.timer) X63G.timer = setInterval(x63GTick, 700);
+  x63GShow(Number.isFinite(at) ? at : 0);
+  x63GMeBtn();
+};
+function x63GStop(finished) {
+  X63G.on = false; X63G.paused = false;
+  if (X63G.timer) { clearInterval(X63G.timer); X63G.timer = null; }
+  ['x63Guide', 'x63GuidePill'].forEach(id => { const e = document.getElementById(id); if (e) e.remove(); });
+  document.querySelectorAll('.x63g-hl').forEach(e => e.classList.remove('x63g-hl'));
+  document.body.classList.remove('x63g-on');
+  x63GMeBtn();
+  if (finished) { try { if (typeof x54Toast === 'function') x54Toast(x63GL('Guided analysis finished. Restart it from Help, Guided analysis.', 'Η καθοδηγούμενη ανάλυση τελείωσε. Ξεκίνα την ξανά από Help, Guided analysis.')); } catch (e) {} }
+}
+window.x63GuideStop = x63GStop;
+
+/* ---------- entry points: Help menu, header button, welcome screen, "Guide me" ---------- */
+v462TourStart = function () { x63GuideStart(0); };   // the Help menu's old "New user walkthrough" now opens the guide
+(function () {
+  const oH = x47HelpMenu;
+  x47HelpMenu = function () {
+    const r = oH.apply(this, arguments);
+    try { const b = document.querySelector('#x47HelpPop [data-a="t"] span'); if (b) b.innerHTML = '<b>Guided analysis</b><small>Step-by-step captions with checks on your data, in English or Greek</small>'; } catch (e) {}
+    return r;
+  };
+  const oW = a58WelcomeOpen;
+  a58WelcomeOpen = function () {
+    const r = oW.apply(this, arguments);
+    try {
+      if (!document.getElementById('a58GuideBtn')) {
+        const host = document.querySelector('#a58Welcome .a58-try') || document.querySelector('#a58Welcome .a58-choices');
+        if (host) {
+          const d = document.createElement('div'); d.className = 'a58-try x63g-wel';
+          d.innerHTML = '<button type="button" id="a58GuideBtn">🧭 Guided analysis</button><span>Step-by-step captions with checks on your data, from loading it to the report (English or Greek).</span>';
+          host.insertAdjacentElement('afterend', d);
+          d.querySelector('button').onclick = () => { try { a58WelcomeClose(); } catch (e) {} try { if (typeof appMode !== 'undefined' && appMode !== 'forecast') setAppMode('forecast'); w44SetView('core'); } catch (e) {} x63GuideStart(0); };
+        }
+      }
+    } catch (e) { console.error('x63 guide welcome', e); }
+    return r;
+  };
+})();
+function x63GMeBtn() {
+  const bar = document.getElementById('tabBar'); if (!bar) return;
+  let b = document.getElementById('x63GuideMe');
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.id = 'x63GuideMe'; b.className = 'x63g-me no-print'; b.title = 'Guided analysis: step-by-step captions with checks on your data, in English or Greek'; b.innerHTML = '🧭 Guide me'; b.onclick = () => x63GuideStart(0); bar.appendChild(b); }
+  b.style.display = X63G.on || x63GRes() ? 'none' : '';
+}
+function x63GInstall() {
+  try {
+    const tb = document.getElementById('v462TourBtn');
+    if (tb) { tb.onclick = () => x63GuideStart(0); tb.title = 'Guided analysis: step-by-step captions with checks on your data, in English or Greek'; tb.setAttribute('aria-label', 'Guided analysis'); }
+    const hb = document.getElementById('x47HelpBtn'); if (hb) hb.title = 'Help: Glossary, About 4Cast Lab, Guided analysis';
+    x63GMeBtn();
+  } catch (e) { console.error('x63 guide install', e); }
+}
+window.addEventListener('load', () => { setTimeout(x63GInstall, 600); setTimeout(x63GInstall, 3000); });
+window.addEventListener('resize', () => { if (X63G.on) x63GPlace(); });
+setInterval(() => { try { if (!X63G.on) x63GMeBtn(); } catch (e) {} }, 2000);
+
+/* ---------- the place in the guide travels with the session (.4cl) ---------- */
+(function () {
+  const oS = v41SessionState, oR = v41RestoreSession;
+  v41SessionState = function () {
+    const s = oS.apply(this, arguments);
+    try { s.x63guide = X63G.on ? { on: true, i: X63G.i, lang: X63G.lang, paused: X63G.paused, ok: X63G.ok, seen: X63G.seen } : { on: false }; } catch (e) {}
+    return s;
+  };
+  v41RestoreSession = function (s) {
+    const r = oR.apply(this, arguments);
+    try {
+      const g = s && s.x63guide;
+      if (g && g.on) setTimeout(() => { if (g.lang === 'el' || g.lang === 'en') X63G.lang = g.lang; x63GuideStart(g.i | 0); X63G.ok = g.ok || {}; X63G.seen = g.seen || {}; if (g.paused) x63GPause(true); else x63GRender(true); }, 1500);
+      else if (X63G.on) x63GStop();
+    } catch (e) { console.error('x63 guide restore', e); }
+    return r;
+  };
+})();
+
+/* ---------- build test: every step's target exists and is visible in its view ---------- */
+window.x63GuideSelfTest = async function () {
+  const wait = ms => new Promise(r => setTimeout(r, ms)), out = [];
+  const was = X63G.on;
+  if (!was) x63GuideStart(0);
+  for (let i = 0; i < X63_GSTEPS.length; i++) {
+    x63GShow(i); await wait(700);
+    const S = X63_GSTEPS[i], el = x63GTarget(S);
+    out.push({ step: i + 1, id: S.id, ok: !!el, view: (typeof w44IsCore === 'function' && w44IsCore()) ? 'core' : 'expert', sel: S.sel });
+  }
+  if (!was) x63GStop();
+  return out;
+};
+
+</script>
 
 </body>
 </html>
