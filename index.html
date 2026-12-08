@@ -34286,7 +34286,7 @@ autoSuggestMetaVars = function (data) {
     const nonMissingUnique = new Set(present).size;
     const isHighCardinalityString = isText && nonMissingUnique > present.length * 0.5;
     if (columnIsDate(data, col)) s.add(col);
-    else if (isText && (looksLikeMetaName(col) || isHighCardinalityString)) s.add(col);
+    else if (isText && isHighCardinalityString) s.add(col);   // v6.3 A31: a text column is an identifier by its values, never by its name
     else if (!isText && x47IdName(col) && present.length >= 10 && nonMissingUnique === present.length && present.every(v => Number.isInteger(Number(v)))) s.add(col);   // named like an ID AND every value a different whole number
   });
   if (X47.joined && (X47.joined.year in data[0])) { s.add(X47.joined.year); s.add(X47.joined.part); }
@@ -68493,6 +68493,1007 @@ A19('estAF', () => {
       ['<b>Reports tab:</b> a Full Report | Methods Report switch with a "Showing" line that turns amber when the report is out of date, and one row of identical Save or share buttons.', null, 1]
     );
   } catch (e) { console.error('x63 s2 news', e); }
+})();
+
+</script>
+<style id="v63s3-style">
+/* ===== v6.3 stage 3 ===== */
+.x63-useit.x63-obtn { padding: 2px 10px; font-size: 12px; margin-left: 4px; vertical-align: baseline; }
+.x63-seg.x63-seg-s button { padding: 4px 12px; min-width: 0; font-size: 12.5px; }
+.x63-pisel { font-size: 12.5px; padding: 3px 6px; border-radius: 6px; width: auto !important; }
+.x63-pibar { margin: 6px 0 10px; }
+.x63-ipbar { margin: 4px 0 8px; }
+.x63-ipchk { font-size: 13px; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.x63-ipchk input { width: auto !important; margin: 0; }
+.x63-hline { margin: 2px 0 6px; }
+.x63-beelg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 13px; color: var(--text, #1e293b); margin: 4px 0 6px; }
+.x63-beelg .x63-dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; }
+.x63-beelg .x63-cbar { display: inline-block; width: 90px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #2563eb, #8b31b4, #e3272d); }
+.x63-beelg .x63-been { color: var(--x63-note-c); margin-left: 8px; }
+
+</style>
+<script id="v63s3-layer">
+/* ===== v6.3 stage 3 ===== */
+/* =====================================================================
+   v6.3 stage 3, A31 (reported by Panagiotis E. Goumenidis, 8 Dec 2026).
+   Part 1: a text column is suggested as an identifier only by its values,
+   never by its name (the edit is made in place in the v4.7 rule).
+   Part 2: AutoML lists every column it left out, with the real reason and
+   the real numbers, and a "Use it" button that puts it back and runs again.
+   ===================================================================== */
+const X63A31 = window.X63A31 = { use: new Set(), arm: null };
+function x63A31Profile(D, c) {
+  let n = 0, txt = false; const s = new Set(); let allInt = true;
+  for (let i = 0; i < D.length; i++) {
+    const v = D[i][c]; if (v === null || v === undefined || v === '') continue;
+    n++; s.add(typeof v === 'string' ? v : String(v));
+    if (typeof v === 'string') txt = true;
+    const x = Number(v); if (!Number.isFinite(x) || Math.abs(x - Math.round(x)) > 1e-9) allInt = false;
+  }
+  try { txt = txt && columnIsText(D, c); } catch (e) {}
+  return { n, u: s.size, txt, allInt };
+}
+function x63A31Btn(c, wideN) {
+  return ` <button type="button" class="x63-useit x63-obtn no-print" data-col="${x50Esc(c)}"${wideN ? ` data-wide="${wideN}"` : ''} onclick="x63A31Use(this)">Use it</button>`;
+}
+/* the data step of AutoML, with one line per column left out */
+x50PrepareData = function (cfg, info) {
+  const fixes = [];
+  const D = (typeof baseData !== 'undefined' && baseData && baseData.length) ? baseData : rawData;
+  const tgt = cfg.target;
+  const cols = Object.keys(D[0]);
+  if (info.dateCol) fixes.push({ k: 'date', html: `<b>${x50Esc(info.dateCol)}</b> gives the time order (${x50FreqAdj(info.freq)} data); it is not used as a predictor.` });
+  if (info.panel && info.unit) fixes.push({ k: 'panel', html: `<b>${x50Esc(info.unit)}</b> identifies the units (panel data): each unit is followed over time, and the split keeps the time order.` });
+  // columns the user put back with "Use it" stay in
+  X63A31.use.forEach(c => { if (cols.indexOf(c) >= 0) { userMetaVars.delete(c); try { delete X491.wide[c]; } catch (e) {} try { Q51.catForce.add(c); } catch (e) {} } });
+  const wide = [], constant = [];
+  cols.forEach(c => {
+    if (c === tgt || c === info.dateCol) return;
+    const s = new Set();
+    for (let i = 0; i < D.length; i++) { const v = D[i][c]; if (v === null || v === undefined || v === '') continue; s.add(v); if (s.size > 25) break; }
+    const txt = x50IsTextCol(D, c);
+    if (s.size === 1) { constant.push(c); userMetaVars.add(c); }
+    else if (txt && s.size > X491_CAT_MAX && !X63A31.use.has(c)) { const n = x491Distinct(c); wide.push([c, n]); userMetaVars.add(c); X491.wide[c] = n; }
+  });
+  const nRows = D.length;
+  wide.forEach(([c, n]) => {
+    const p = x63A31Profile(D, c);
+    if (p.u > p.n * 0.5) fixes.push({ k: 'id', col: c, html: `<b>${x50Esc(c)}</b>: ${p.u === p.n ? 'a different value in every row' : `${p.u.toLocaleString()} different values in ${p.n.toLocaleString()} rows`}, treated as an identifier and not used.${x63A31Btn(c, n)}` });
+    else fixes.push({ k: 'wide', col: c, html: `<b>${x50Esc(c)}</b>: ${n} different values: as a category it would need ${n} dummy columns, so it was not used.${x63A31Btn(c, n)}` });
+  });
+  constant.forEach(c => fixes.push({ k: 'const', col: c, html: `<b>${x50Esc(c)}</b>: the same value in every row, not used.` }));
+  // other columns left out (identifiers found at import, or ticked as Meta)
+  const ids = Array.from(userMetaVars).filter(c => cols.indexOf(c) >= 0 && c !== tgt && c !== info.dateCol && !wide.some(w => w[0] === c) && constant.indexOf(c) < 0 && !(X491.dateCols && X491.dateCols.has(c)) && c !== info.unit);
+  ids.forEach(c => {
+    const p = x63A31Profile(D, c);
+    let why;
+    if (p.n && p.u === p.n) why = p.txt ? 'a different value in every row, treated as an identifier and not used.' : 'a different whole number in every row, treated as an identifier and not used.';
+    else if (p.txt && p.u > p.n * 0.5) why = `${p.u.toLocaleString()} different values in ${p.n.toLocaleString()} rows, treated as an identifier and not used.`;
+    else why = `marked as an identifier (Meta), so it was not used (${p.u.toLocaleString()} different values in ${p.n.toLocaleString()} rows).`;
+    fixes.push({ k: 'id', col: c, html: `<b>${x50Esc(c)}</b>: ${why}${x63A31Btn(c, p.txt && p.u > X491_CAT_MAX ? p.u : 0)}` });
+  });
+  try { renderMetaVarChecklist(); } catch (e) {}
+  return fixes;
+};
+/* "Use it": the column goes back in and AutoML runs again with the same settings */
+window.x63A31Use = function (btn) {
+  const c = btn && btn.getAttribute('data-col'); if (!c) return;
+  const wideN = parseInt(btn.getAttribute('data-wide') || '0', 10);
+  if (wideN > 0 && X63A31.arm !== c) {
+    X63A31.arm = c;
+    btn.textContent = `Use it: ${wideN} dummy columns, training will be slower. Click again to confirm`;
+    return;
+  }
+  X63A31.arm = null;
+  X63A31.use.add(c);
+  try { userMetaVars.delete(c); } catch (e) {}
+  try { delete X491.wide[c]; } catch (e) {}
+  try { Q51.catForce.add(c); } catch (e) {}
+  try { renderMetaVarChecklist(); } catch (e) {}
+  try { updateFeatureChecklist(); } catch (e) {}
+  try { if (typeof X50 !== 'undefined' && X50.running) return; x50Run(); } catch (e) { console.error('x63 use it', e); }
+};
+/* a weak or unusable model with columns left out says so */
+(function () {
+  const o = x50VerdictWords;
+  x50VerdictWords = function (R) {
+    const w = o.apply(this, arguments);
+    try {
+      if (R && (R.verdict === 'weak' || R.verdict === 'none' || /No usable/.test(w.badge)) && R.fixes) {
+        const n = R.fixes.filter(f => f.col && (f.k === 'id' || f.k === 'wide')).length;
+        if (n) w.head += ` ${n === 1 ? '1 column was' : n + ' columns were'} not used: see What AutoML did to your data.`;
+      }
+    } catch (e) {}
+    return w;
+  };
+  // reports: no buttons
+  const oS = x50SummaryHTML;
+  x50SummaryHTML = function (R, forReport) {
+    const h = oS.apply(this, arguments);
+    return forReport && typeof h === 'string' ? h.replace(/ ?<button type="button" class="x63-useit[^"]*"[^>]*>[\s\S]*?<\/button>/g, '') : h;
+  };
+  // a new dataset starts with no column put back
+  if (typeof handleDatasetChange === 'function') { const oD = handleDatasetChange; handleDatasetChange = function () { X63A31.use.clear(); X63A31.arm = null; return oD.apply(this, arguments); }; }
+  if (typeof handleFileUpload === 'function') { const oU = handleFileUpload; handleFileUpload = function () { X63A31.use.clear(); X63A31.arm = null; return oU.apply(this, arguments); }; }
+})();
+
+/* =====================================================================
+   v6.3 stage 3, A16 to A18: permutation importance by variable (the
+   dummies of one variable shuffled together), measured on the selection
+   metric, with its interpretation. The shuffles of every column are kept,
+   so a change of metric reuses exactly the same shuffles.
+   ===================================================================== */
+const X63PI = window.X63PI = { view: 'var', metric: null, byDummy: null, byVar: null, shapRows: null, ctx: null };
+const X63_PI_METRICS = {
+  cls: [['auc', 'AUC', 'drop', false], ['prauc', 'PR-AUC', 'drop', false], ['logloss', 'log loss', 'rise', false], ['brier', 'Brier score', 'rise', false], ['acc', 'accuracy', 'drop', true], ['bal', 'balanced accuracy', 'drop', true], ['f1', 'F1', 'drop', true]],
+  reg: [['mse', 'MSE (%)', 'rise', false], ['rmse', 'RMSE', 'rise', false], ['mae', 'MAE', 'rise', false], ['r2', 'R²', 'drop', false]]
+};
+function x63PiDefault(isC) {
+  if (!isC) return 'mse';
+  let k = 'auc'; try { k = v46SelKey(true) || 'auc'; } catch (e) {}
+  return X63_PI_METRICS.cls.some(m => m[0] === k) ? k : 'auc';
+}
+function x63PiDef(isC, k) { const L = X63_PI_METRICS[isC ? 'cls' : 'reg']; return L.find(m => m[0] === k) || L[0]; }
+function x63PiThr() { try { const T = typeof x63ThrNow === 'function' ? x63ThrNow() : null; const t = T && typeof T === 'object' ? T.t : T; return Number.isFinite(t) ? t : 0.5; } catch (e) { return 0.5; } }
+/* the score of the predictions on the metric (higher or lower is better, as the metric says) */
+function x63PiScore(isC, key, y, outs, thr) {
+  if (!isC) {
+    const m = computeRegMetrics(y, outs);
+    return key === 'rmse' ? Math.sqrt(m.mse) : key === 'mae' ? m.mae : key === 'r2' ? m.r2 : m.mse;
+  }
+  if (key === 'auc') return calculateROCAUC(y, outs);
+  if (key === 'prauc') return averagePrecision(y, outs);
+  if (key === 'logloss' || key === 'brier') {
+    let s = 0, n = 0;
+    for (let i = 0; i < y.length; i++) { const p = outs[i]; if (!Number.isFinite(p)) continue; const q = Math.min(1 - 1e-15, Math.max(1e-15, p)); s += key === 'brier' ? (p - y[i]) ** 2 : -(y[i] === 1 ? Math.log(q) : Math.log(1 - q)); n++; }
+    return n ? s / n : NaN;
+  }
+  const m = computeClassMetrics(calculateConfusionMatrix(y, thresholdPredictions(outs, thr)));
+  return key === 'acc' ? m.acc : key === 'bal' ? (Number.isFinite(m.balancedAccuracy) ? m.balancedAccuracy : (m.sens + m.spec) / 2) : m.f1;
+}
+/* importance = how much worse the shuffled score is (positive = the variable matters) */
+function x63PiImp(isC, key, base, sc) {
+  const d = x63PiDef(isC, key);
+  if (!isC && key === 'mse') return base > 0 ? (sc - base) / base : NaN;     // as before: % increase in MSE
+  return d[2] === 'drop' ? base - sc : sc - base;
+}
+function x63PiStats(drops) {
+  const R = drops.length, m = drops.reduce((a, b) => a + b, 0) / R;
+  const sd = R > 1 ? Math.sqrt(drops.reduce((a, b) => a + (b - m) * (b - m), 0) / (R - 1)) : 0;
+  const half = R > 1 ? studentTInv(0.975, R - 1) * sd / Math.sqrt(R) : 0;
+  return { m, sd, lo: m - half, hi: m + half, R };
+}
+/* the variable a column belongs to (dummies of one text variable share it) */
+function x63PiBase(f) {
+  try { const t = v45ColumnType(f); if (t && t.kind === 'dummy' && t.of) return t.of; } catch (e) {}
+  return f;
+}
+function x63PiGroups(features) {
+  const G = [], at = {};
+  features.forEach((f, j) => { const b = x63PiBase(f); if (!(b in at)) { at[b] = G.length; G.push({ name: b, cols: [], dummy: false }); } G[at[b]].cols.push(j); if (b !== f) G[at[b]].dummy = true; });
+  return G;
+}
+/* MI and correlation of a whole categorical variable with the target: the category as a discrete variable, eta for the correlation */
+function x63CatIndex(X, cols) { return X.map(r => { let k = -1, best = 0.5; cols.forEach((j, i) => { if (r[j] > best) { best = r[j]; k = i; } }); return k; }); }
+function x63Eta(cat, y) {
+  const n = y.length, my = y.reduce((a, b) => a + b, 0) / n, g = {};
+  for (let i = 0; i < n; i++) { const k = cat[i]; (g[k] = g[k] || { s: 0, n: 0 }); g[k].s += y[i]; g[k].n++; }
+  let sb = 0, st = 0; Object.values(g).forEach(o => { const m = o.s / o.n; sb += o.n * (m - my) ** 2; }); for (let i = 0; i < n; i++) st += (y[i] - my) ** 2;
+  return st > 0 ? Math.sqrt(sb / st) : NaN;
+}
+function x63MiCat(cat, y, bins) {
+  bins = bins || 6; const n = y.length; if (n < 4) return 0;
+  const lo = safeMin(y), hi = safeMax(y), step = (hi - lo) / bins || 1, yb = v => Math.min(bins - 1, Math.max(0, Math.floor((v - lo) / step)));
+  const J = {}, px = {}, py = new Array(bins).fill(0);
+  for (let i = 0; i < n; i++) { const a = cat[i], b = yb(y[i]); J[a + '|' + b] = (J[a + '|' + b] || 0) + 1 / n; px[a] = (px[a] || 0) + 1 / n; py[b] += 1 / n; }
+  let mi = 0; Object.keys(J).forEach(k => { const [a, b] = k.split('|'); const p = J[k]; mi += p * Math.log(p / (px[a] * py[+b])); });
+  return mi;
+}
+
+/* SHAP: the same computation, with the signed contribution of each sampled row kept (for SHAP by variable) */
+q50ShapG = function* (fittedModel, X_data, numFeatures, randFunc, numSamples, numPermutations) {
+  randFunc = randFunc || Math.random;
+  numSamples = numSamples || Math.min(25, X_data.length);
+  numPermutations = numPermutations || 25;
+  const background = Array.from({ length: numFeatures }, (_, j) => safeMean(X_data.map(r => r[j])));
+  const sampleIdx = fisherYatesShuffle(Array.from({ length: X_data.length }, (_, i) => i), randFunc).slice(0, numSamples);
+  const shapSums = new Array(numFeatures).fill(0);
+  const rowsKept = [];
+  for (const idx of sampleIdx) {
+    const x = X_data[idx];
+    const contrib = new Array(numFeatures).fill(0);
+    for (let m = 0; m < numPermutations; m++) {
+      const perm = fisherYatesShuffle(Array.from({ length: numFeatures }, (_, i) => i), randFunc);
+      let current = [...background];
+      let prevPred = fittedModel.predict([current])[0];
+      for (let p = 0; p < numFeatures; p++) {
+        const feat = perm[p];
+        current[feat] = x[feat];
+        const newPred = fittedModel.predict([current])[0];
+        contrib[feat] += (newPred - prevPred);
+        prevPred = newPred;
+      }
+      if (numFeatures > 8) yield;
+    }
+    rowsKept.push(contrib.map(c => c / numPermutations));
+    for (let j = 0; j < numFeatures; j++) shapSums[j] += Math.abs(contrib[j] / numPermutations);
+    yield;
+  }
+  X63PI.shapRows = rowsKept;
+  return shapSums.map(s => s / (sampleIdx.length || 1));
+};
+
+/* the ranking: the same shuffles as before (the first one from the run's stream), scored on the chosen metric */
+q50RankG = function* (X_train, y_train, X_val, y_val, featureNames, fittedModel, isClassification, randFunc, shapValues) {
+  const K = featureNames.length;
+  const baselineOutputs = fittedModel.predict(X_val);
+  yield;
+  const key = X63PI.metric && x63PiDef(isClassification, X63PI.metric)[0] === X63PI.metric ? X63PI.metric : x63PiDefault(isClassification);
+  X63PI.metric = key;
+  const thr = x63PiThr();
+  const baselineScore = x63PiScore(isClassification, key, y_val, baselineOutputs, thr);
+  const mdiMap = new Array(K).fill(0);
+  const treeModel = buildTreeReg(X_train, y_train, 0, 5);
+  yield;
+  calculateTreeMDI(treeModel, K, mdiMap);
+  const totalMdi = mdiMap.reduce((a, b) => a + b, 0) || 1;
+  const rankingResults = [];
+  const mt = globalState && globalState.modelType;
+  const kern = v46KernelOf(globalState && globalState.bestParams);
+  const heavy = mt === 'knn' || mt === 'stacking' || (mt === 'svm' && kern !== 'linear');
+  const PERM_REPEATS = heavy && X_train.length * X_val.length > 4e6 ? 3 : PERM_REPEATS_DEFAULT;
+  const detEl = document.getElementById('deterministicSampling');
+  const permRand = (!detEl || detEl.checked) ? mulberry32(20260928) : Math.random;
+  const shuffles = [];
+  for (let j = 0; j < K; j++) {
+    const feat = featureNames[j];
+    const colTrain = X_train.map(r => r[j]);
+    const colVal = X_val.map(r => r[j]);
+    const corr = safeCorr(colTrain, y_train);
+    const drops = [], perms = [];
+    for (let rep = 0; rep < PERM_REPEATS; rep++) {
+      const rf = rep === 0 ? randFunc : permRand;
+      const order = fisherYatesShuffle(Array.from({ length: colVal.length }, (_, i) => i), rf);   // the same draws as shuffling the values
+      perms.push(Int32Array.from(order));
+      const shuffledVal = X_val.map(r => [...r]);
+      for (let i = 0; i < shuffledVal.length; i++) shuffledVal[i][j] = colVal[order[i]];
+      drops.push(x63PiImp(isClassification, key, baselineScore, x63PiScore(isClassification, key, y_val, fittedModel.predict(shuffledVal), thr)));
+      yield;
+    }
+    shuffles.push(perms);
+    const S = x63PiStats(drops);
+    const mdiVal = (mdiMap[j] / totalMdi);
+    const miVal = calculateMutualInformation(colTrain, y_train);
+    yield;
+    rankingResults.push({ feature: feat, corr, perm: S.m, permRaw: S.m, permLo: S.lo, permHi: S.hi, permSd: S.sd, permRepeats: S.R, shap: shapValues[j], mdi: mdiVal, mi: miVal });
+  }
+  // by variable: the dummies of one variable shuffled together (one row order for all of them)
+  const G = x63PiGroups(featureNames);
+  const byVar = [];
+  for (let g = 0; g < G.length; g++) {
+    const grp = G[g];
+    if (grp.cols.length === 1) {
+      const r = Object.assign({}, rankingResults[grp.cols[0]], { feature: grp.name, cols: grp.cols.slice() });
+      byVar.push(r); continue;
+    }
+    const gr = mulberry32(20261208 + 7919 * g);
+    const drops = [], perms = [];
+    for (let rep = 0; rep < PERM_REPEATS; rep++) {
+      const order = fisherYatesShuffle(Array.from({ length: X_val.length }, (_, i) => i), gr);
+      perms.push(Int32Array.from(order));
+      const sh = X_val.map(r => [...r]);
+      for (let i = 0; i < sh.length; i++) grp.cols.forEach(j => { sh[i][j] = X_val[order[i]][j]; });
+      drops.push(x63PiImp(isClassification, key, baselineScore, x63PiScore(isClassification, key, y_val, fittedModel.predict(sh), thr)));
+      yield;
+    }
+    grp.perms = perms;
+    const S = x63PiStats(drops);
+    const cat = x63CatIndex(X_train, grp.cols);
+    let shapG = grp.cols.reduce((s, j) => s + (Number.isFinite(shapValues[j]) ? shapValues[j] : 0), 0);
+    if (X63PI.shapRows && X63PI.shapRows.length) shapG = X63PI.shapRows.reduce((s, c) => s + Math.abs(grp.cols.reduce((a, j) => a + c[j], 0)), 0) / X63PI.shapRows.length;
+    byVar.push({ feature: grp.name, cols: grp.cols.slice(), grouped: true, corr: x63Eta(cat, y_train), eta: true, perm: S.m, permRaw: S.m, permLo: S.lo, permHi: S.hi, permSd: S.sd, permRepeats: S.R,
+      shap: shapG, mdi: grp.cols.reduce((s, j) => s + rankingResults[j].mdi, 0), mi: x63MiCat(cat, y_train) });
+  }
+  X63PI.byDummy = rankingResults; X63PI.byVar = byVar;
+  X63PI.ctx = { isC: isClassification, X_val, y_val, model: fittedModel, groups: G, shuffles, features: featureNames.slice(), n: X_val.length };
+  X63PI.hasGroups = G.some(g => g.cols.length > 1 || g.dummy);
+  return X63PI.view === 'dummy' || !X63PI.hasGroups ? rankingResults : byVar;
+};
+
+/* a new metric: the same shuffles, scored again */
+function x63PiRescore(key) {
+  const C = X63PI.ctx; if (!C || !C.model) return false;
+  const thr = x63PiThr(), base = x63PiScore(C.isC, key, C.y_val, C.model.predict(C.X_val), thr);
+  const one = (orders, cols) => {
+    const drops = orders.map(order => { const sh = C.X_val.map(r => [...r]); for (let i = 0; i < sh.length; i++) cols.forEach(j => { sh[i][j] = C.X_val[order[i]][j]; }); return x63PiImp(C.isC, key, base, x63PiScore(C.isC, key, C.y_val, C.model.predict(sh), thr)); });
+    return x63PiStats(drops);
+  };
+  const set = (r, S) => Object.assign(r, { perm: S.m, permRaw: S.m, permLo: S.lo, permHi: S.hi, permSd: S.sd, permRepeats: S.R });
+  X63PI.byDummy.forEach((r, j) => set(r, one(C.shuffles[j], [j])));
+  X63PI.byVar.forEach(r => {
+    const g = C.groups.find(x => x.name === r.feature); if (!g) return;
+    if (g.perms) set(r, one(g.perms, g.cols)); else set(r, X63PI.byDummy[g.cols[0]]);
+  });
+  X63PI.metric = key;
+  return true;
+}
+function x63PiApplyView() {
+  if (!X63PI.byDummy || !X63PI.byVar) return;
+  globalRankingData = X63PI.view === 'dummy' || !X63PI.hasGroups ? X63PI.byDummy : X63PI.byVar;
+  try { renderFeatureRankingTable(); } catch (e) { console.error('x63 pi table', e); }
+  try { renderPermCiChart(); } catch (e) { console.error('x63 pi chart', e); }
+  try { x63PiShap(); } catch (e) { console.error('x63 pi shap', e); }
+  x63PiControls();
+}
+window.x63PiSetView = function (v) { X63PI.view = v === 'dummy' ? 'dummy' : 'var'; x63PiApplyView(); try { v41SetDirty(true); } catch (e) {} };
+window.x63PiSetMetric = function (k) {
+  const note = document.getElementById('permCiNote'); if (note) note.textContent = 'Computing…';
+  setTimeout(() => { try { if (x63PiRescore(k)) x63PiApplyView(); } catch (e) { console.error('x63 pi metric', e); } }, 20);
+};
+/* SHAP Summary by variable */
+function x63PiShap() {
+  if (!X63PI.byVar || !document.getElementById('shapChart')) return;
+  const rows = (X63PI.view === 'dummy' || !X63PI.hasGroups ? X63PI.byDummy : X63PI.byVar).filter(r => Number.isFinite(r.shap));
+  if (!rows.length) return;
+  renderSHAPSummary(rows.map(r => r.feature), rows.map(r => r.shap));
+}
+/* the switch and the metric drop-down */
+function x63PiUnit(isC, key) { const d = x63PiDef(isC, key); return !isC ? (key === 'mse' ? '%' : '') : (d[3] ? ' pp' : ''); }
+function x63PiK(isC, key) { return !isC ? (key === 'mse' ? 100 : 1) : (x63PiDef(isC, key)[3] ? 100 : 1); }
+function x63PiControls() {
+  if (!X63PI.byDummy) return;
+  const isC = !!(globalState && globalState.isClassification);
+  const sw = `<span class="x63-rlbl" style="min-width:0;">Show</span><div class="x63-seg x63-seg-s" role="group" aria-label="By variable or by dummy"><button type="button" class="${X63PI.view !== 'dummy' ? 'on' : ''}" onclick="x63PiSetView('var')">By variable</button><button type="button" class="${X63PI.view === 'dummy' ? 'on' : ''}" onclick="x63PiSetView('dummy')">By dummy</button></div>`;
+  const ms = `<span class="x63-rlbl" style="min-width:0; margin-left:8px;">Measured on</span><select class="x63-pisel" onchange="x63PiSetMetric(this.value)">${X63_PI_METRICS[isC ? 'cls' : 'reg'].map(m => `<option value="${m[0]}"${m[0] === X63PI.metric ? ' selected' : ''}>${m[1]}${m[0] === x63PiDefault(isC) ? ' (default)' : ''}</option>`).join('')}</select>`;
+  [['permCiCard', true], ['featureRankingCard', false], ['shapCard', false]].forEach(([id, withMetric]) => {
+    const card = document.getElementById(id); if (!card) return;
+    let bar = card.querySelector(':scope .x63-pibar');
+    const html = (X63PI.hasGroups ? sw : '') + (withMetric ? ms : '');
+    if (!html) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = document.createElement('div'); bar.className = 'x63-rrow x63-pibar no-print'; const h = card.querySelector('.card-header-flex, h3'); (h && h.parentElement === card ? h : card.firstElementChild).insertAdjacentElement('afterend', bar); }
+    if (bar.innerHTML !== html) bar.innerHTML = html;
+  });
+}
+/* the chart: the metric, its unit and the view in the axis and the note */
+renderPermCiChart = function () {
+  const card = document.getElementById('permCiCard'), cv = document.getElementById('permCiChart'), note = document.getElementById('permCiNote');
+  if (!card || !cv) return;
+  destroyChart('permCi');
+  if (!globalRankingData || !globalRankingData.length || !Number.isFinite(globalRankingData[0].permLo)) { card.style.display = 'none'; return; }
+  card.style.display = 'block';
+  const isC = !!(globalState && globalState.isClassification);
+  const key = X63PI.metric || (isC ? 'acc' : 'mse'), d = x63PiDef(isC, key), k = x63PiK(isC, key), u = x63PiUnit(isC, key);
+  const rows = [...globalRankingData].filter(r => Number.isFinite(r.perm)).sort((a, b) => b.perm - a.perm);
+  const box = document.getElementById('permCiBox'); if (box) box.style.height = Math.max(220, 36 + 26 * rows.length) + 'px';
+  const lo = rows.map(r => r.permLo * k), hi = rows.map(r => r.permHi * k);
+  const whiskers = { id: 'permWhiskers', afterDatasetsDraw(chart) {
+    const { ctx, scales } = chart, xs = scales.x, ys = scales.y; ctx.save();
+    ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue('--text').trim() || '#1B2340'; ctx.lineWidth = 1.4;
+    rows.forEach((r, i) => { const y = ys.getPixelForValue(i), x0 = xs.getPixelForValue(lo[i]), x1 = xs.getPixelForValue(hi[i]); ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.moveTo(x0, y - 5); ctx.lineTo(x0, y + 5); ctx.moveTo(x1, y - 5); ctx.lineTo(x1, y + 5); ctx.stroke(); });
+    const xz = xs.getPixelForValue(0); ctx.setLineDash([4, 4]); ctx.strokeStyle = '#94a3b8'; ctx.beginPath(); ctx.moveTo(xz, chart.chartArea.top); ctx.lineTo(xz, chart.chartArea.bottom); ctx.stroke(); ctx.restore(); } };
+  const minX = Math.min(0, v621Min(lo)), maxX = Math.max(0, v621Max(hi)), pad = (maxX - minX) * 0.06 || (k === 100 ? 1 : 0.01);
+  const what = !isC && key === 'mse' ? 'Increase in Test Set MSE (% of unshuffled MSE)' : `${d[2] === 'drop' ? 'Drop' : 'Increase'} in Test Set ${d[1]}${u === ' pp' ? ' (percentage points)' : ''}`;
+  const lab = !isC && key === 'mse' ? 'Mean increase in Test Set MSE (%)' : `Mean ${d[2] === 'drop' ? 'drop' : 'increase'} in ${d[1]}${u === ' pp' ? ' (pp)' : ''}`;
+  const dec = k === 100 ? 2 : 4;
+  v31Charts.permCi = new Chart(cv.getContext('2d'), {
+    type: 'bar', plugins: [whiskers],
+    data: { labels: rows.map(r => r.feature), datasets: [{ label: lab, data: rows.map(r => r.perm * k), backgroundColor: rows.map((r, i) => lo[i] > 0 ? 'rgba(2,132,199,0.75)' : 'rgba(148,163,184,0.55)'), borderWidth: 0, barPercentage: 0.7 }] },
+    options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => { const i = c.dataIndex; return `mean ${(rows[i].perm * k).toFixed(dec)}${u}, 95% CI ${lo[i].toFixed(dec)} to ${hi[i].toFixed(dec)}${u}`; } } } },
+      scales: { x: { suggestedMin: minX < 0 ? minX - pad : 0, suggestedMax: maxX + pad, title: { display: true, text: what, color: '#64748b' }, grid: { color: '#e2e8f0' } }, y: { grid: { display: false } } } }
+  });
+  const nSig = rows.filter((r, i) => lo[i] > 0).length, unitW = X63PI.view === 'dummy' || !X63PI.hasGroups ? 'column' : 'variable';
+  const thrTxt = isC && d[3] ? ` at threshold ${q50FmtThr(x63PiThr())}` : '';
+  if (note) note.innerHTML = `${what}${thrTxt}, ${rows[0].permRepeats} shuffles per ${unitW}${rows[0].permRepeats < PERM_REPEATS_DEFAULT ? ' (reduced from 10 because this model re-scans the training data for every prediction and the data are large)' : ''}${unitW === 'variable' && X63PI.hasGroups ? '; the dummies of a variable are shuffled together' : ''}. ${nSig} of ${rows.length} ${unitW}s have an interval entirely above zero (blue); grey bars are not distinguishable from zero.`;
+};
+/* the table's number format follows the metric */
+fmtPermImportance = function (v, isClass) {
+  if (!Number.isFinite(v)) return 'N/A';
+  const key = X63PI.metric || (isClass ? 'acc' : 'mse');
+  if (!isClass) return key === 'mse' ? `${v >= 0 ? '+' : ''}${(v * 100).toFixed(2)}%` : fmtMetric(v, 4);
+  return x63PiDef(true, key)[3] ? `${(v * 100).toFixed(2)} pp` : fmtMetric(v, 4);
+};
+/* after every ranking render: the controls, the SHAP chart, the frame title says which view */
+(function () {
+  const o = renderFeatureRankingTable;
+  renderFeatureRankingTable = function () {
+    const r = o.apply(this, arguments);
+    try { x63PiControls(); const h = document.querySelector('#v45RankBox > h4'); if (h && X63PI.byDummy && X63PI.hasGroups) { const t = X63PI.view === 'dummy' ? ' (by dummy)' : ' (by variable)'; const fc = h.firstChild; if (fc && fc.nodeType === 3 && !/\(by /.test(fc.textContent)) fc.textContent = fc.textContent.replace(/\s*$/, '') + t; } } catch (e) {}
+    return r;
+  };
+  // the SHAP chart drawn by the run follows the view
+  if (typeof renderSHAPSummary === 'function') {
+    const oS = renderSHAPSummary;
+    renderSHAPSummary = function (names, vals) {
+      try {
+        if (X63PI.byVar && X63PI.hasGroups && X63PI.view !== 'dummy' && names && X63PI.byDummy && names.length === X63PI.byDummy.length) {
+          const rows = X63PI.byVar.filter(r => Number.isFinite(r.shap)).slice().sort((a, b) => b.shap - a.shap);
+          return oS.call(this, rows.map(r => r.feature), rows.map(r => r.shap));
+        }
+      } catch (e) {}
+      return oS.apply(this, arguments);
+    };
+  }
+  // a new run starts in the default view and on the selection metric
+  ['runPipeline', 'runTrainAll'].forEach(n => { if (typeof window[n] !== 'function') return; const f = window[n]; window[n] = function () { X63PI.view = 'var'; X63PI.metric = null; X63PI.byDummy = null; X63PI.byVar = null; X63PI.shapRows = null; return f.apply(this, arguments); }; });
+  // the Python script compares column by column
+  if (typeof v45PythonScript === 'function') {
+    const oP = v45PythonScript;
+    v45PythonScript = function () {
+      const keep = globalRankingData;
+      if (X63PI.byDummy && globalRankingData === X63PI.byVar) globalRankingData = X63PI.byDummy;
+      try { const r = oP.apply(this, arguments); if (r && typeof r === 'object' && typeof r.py === 'string') { r.py = x63PiPy(r.py); return r; } return x63PiPy(r); } finally { globalRankingData = keep; }
+    };
+  }
+})();
+/* Python: the same metric, and the grouped permutation by variable */
+function x63PiPy(s) {
+  if (typeof s !== 'string' || s.indexOf('def perf(p):') < 0 || !X63PI.byDummy) return s;
+  const isC = !!(globalState && globalState.isClassification), key = X63PI.metric || (isC ? 'acc' : 'mse'), thr = x63PiThr();
+  const body = !isC ? ({ mse: 'float(np.mean((y_va - p) ** 2))', rmse: 'float(np.sqrt(np.mean((y_va - p) ** 2)))', mae: 'float(np.mean(np.abs(y_va - p)))', r2: 'float(1 - np.sum((y_va - p) ** 2) / np.sum((y_va - np.mean(y_va)) ** 2))' })[key]
+    : ({ auc: 'float(roc_auc_score(y_va, p))', prauc: 'float(average_precision_score(y_va, p))', logloss: 'float(log_loss(y_va, np.clip(p, 1e-15, 1 - 1e-15), labels=[0, 1]))', brier: 'float(np.mean((p - y_va) ** 2))',
+        acc: `float(np.mean((p >= ${thr}).astype(int) == y_va))`, bal: `float(balanced_accuracy_score(y_va, (p >= ${thr}).astype(int)))`, f1: `float(f1_score(y_va, (p >= ${thr}).astype(int), zero_division=0))` })[key];
+  const d = x63PiDef(isC, key), worse = !isC && key === 'mse' ? '(s - base) / base' : d[2] === 'drop' ? 'base - s' : 's - base';
+  s = s.replace(/def perf\(p\):[^\n]*\n\s+return [^\n]*\n/, `def perf(p):    # ${d[1]}${d[3] && isC ? ` at threshold ${thr}` : ''}, the metric of the permutation importance in 4Cast Lab\n    from sklearn.metrics import roc_auc_score, average_precision_score, log_loss, balanced_accuracy_score, f1_score\n    return ${body}\n`);
+  s = s.replace('d.append(base - s if IS_CLASSIFICATION else (s - base) / base)', `d.append(${worse})`);
+  s = s.replace('lab = "accuracy drop" if IS_CLASSIFICATION else "MSE increase (share)"', `lab = "${!isC && key === 'mse' ? 'MSE increase (share)' : (d[2] === 'drop' ? 'drop in ' : 'increase in ') + d[1]}"`);
+  const groups = (X63PI.ctx && X63PI.ctx.groups || []).filter(g => g.cols.length > 1);
+  if (groups.length) {
+    const G = groups.map(g => `    ${v45Py(g.name)}: [${g.cols.map(j => v45Py(X63PI.ctx.features[j])).join(', ')}],`).join('\n');
+    const app = X63PI.byVar.filter(r => r.grouped).map(r => `    ${v45Py(r.feature)}: ${v451PyNum(r.perm, 8)},`).join('\n');
+    s = s.replace(/(print\(f"Rank agreement with 4Cast Lab \(Spearman\)[^\n]*\n[^\n]*\n)/, `$1# grouped permutation importance: the dummies of one variable shuffled together (one row order for all of them)
+GROUPS = {
+${G}
+}
+APP_GROUPED = {
+${app}
+}
+for g, cols in GROUPS.items():
+    idx = [FEATURES.index(c) for c in cols if c in FEATURES]
+    d = []
+    for _ in range(R):
+        Z = Xs_va.copy(); o = rng.permutation(len(Z)); Z[:, idx] = Z[o][:, idx]; s = perf(pred(Z))
+        d.append(${worse})
+    print(f"{g[:27]:<28}{np.mean(d):>18.4f} ({APP_GROUPED.get(g, float('nan')):>9.4f})  grouped, {len(idx)} dummies")
+`);
+  }
+  return s;
+}
+/* reports: the importance sentence names the metric and the grouping; the references */
+(function () {
+  try {
+    X63_EXTRA_REFS.push(
+      'Fisher, A., Rudin, C. &amp; Dominici, F. (2019). All models are wrong, but many are useful: learning a variable\'s importance by studying an entire class of prediction models simultaneously. <i>Journal of Machine Learning Research</i> 20(177), 1–81.',
+      'Gregorutti, B., Michel, B. &amp; Saint-Pierre, P. (2017). Correlation and variable importance in random forests. <i>Statistics and Computing</i> 27(3), 659–678.',
+      'Au, Q., Herbinger, J., Stachl, C., Bischl, B. &amp; Casalicchio, G. (2022). Grouped feature importance and combined features effect plot. <i>Data Mining and Knowledge Discovery</i> 36, 1401–1450.');
+  } catch (e) {}
+  const o = buildMethodsSummaryText;
+  buildMethodsSummaryText = function () {
+    let t = o.apply(this, arguments);
+    try {
+      if (typeof t !== 'string' || !X63PI.byDummy) return t;
+      const isC = !!(globalState && globalState.isClassification), key = X63PI.metric || (isC ? 'acc' : 'mse'), d = x63PiDef(isC, key);
+      const how = !isC && key === 'mse' ? 'the percentage increase in Test Set MSE' : `the ${d[2] === 'drop' ? 'drop' : 'increase'} in Test Set ${d[1]}${d[3] && isC ? ` at the threshold of the model (${q50FmtThr(x63PiThr())})` : ''}`;
+      const grp = X63PI.hasGroups && X63PI.view !== 'dummy' ? '; the dummy columns of one categorical variable were shuffled together, so that every shuffled row is a valid category (grouped permutation importance; Gregorutti, Michel and Saint-Pierre 2017; Au et al. 2022)' : '';
+      t = t.replace(/Feature importance was assessed via permutation importance \([^)]*\)/, `Feature importance was assessed via permutation importance (Breiman 2001; Fisher, Rudin and Dominici 2019), measured as ${how} when a variable is randomly shuffled, averaged over ${(X63PI.byDummy[0] || {}).permRepeats || 10} shuffles with a 95% interval${grp}`);
+    } catch (e) {}
+    return t;
+  };
+})();
+
+/* the ranking table: a note on what the columns mean for a variable shown as a whole */
+(function () {
+  const o = renderFeatureRankingTable;
+  renderFeatureRankingTable = function () {
+    const r = o.apply(this, arguments);
+    try {
+      const fro = document.getElementById('featureRankingOutput'); if (!fro) return r;
+      const fr = fro.closest('.x63-frame') || fro.parentElement;
+      let n = fr.querySelector(':scope > .x63-pinote');
+      const on = X63PI.byDummy && X63PI.hasGroups && X63PI.view !== 'dummy' && X63PI.byVar.some(x => x.grouped);
+      if (!on) { if (n) n.remove(); } else {
+        if (!n) { n = document.createElement('div'); n.className = 'x63-fnote x63-pinote'; fro.insertAdjacentElement('afterend', n); }
+        n.textContent = 'By variable: for a categorical variable the dummies are shuffled together (permutation importance), their SHAP values are summed row by row before the mean of the absolute value, their MDI is summed, the correlation column is η (the correlation ratio) and the mutual information uses its categories.';
+      }
+      x63PiShap();
+    } catch (e) {}
+    return r;
+  };
+})();
+/* A18: the interpretation under the chart */
+(function () {
+  const i = X63_A19.findIndex(e => e.k === 'perm'); if (i < 0) return;
+  X63_A19[i].fn = () => {
+    const ch = x63Chart('permCiChart'), D = globalRankingData; if (!ch || !D || !x63Card('permCiCard')) return null;
+    const isC = !!(globalState && globalState.isClassification), key = X63PI.metric || (isC ? 'acc' : 'mse'), d = x63PiDef(isC, key), k = x63PiK(isC, key), u = x63PiUnit(isC, key);
+    const rows = D.filter(r => Number.isFinite(r.perm)).slice().sort((a, b) => b.perm - a.perm).map(r => ({ f: r.feature, v: r.perm * k, lo: r.permLo * k, hi: r.permHi * k }));
+    if (!rows.length) return null;
+    const byVar = X63PI.byDummy && X63PI.hasGroups && X63PI.view !== 'dummy', unitW = byVar || !X63PI.hasGroups ? 'variables' : 'columns';
+    const dec = k === 100 ? 1 : 3, fv = x => x63F(x, dec) + u;
+    const n = globalState && globalState.y_val ? globalState.y_val.length : NaN, R = (D[0] || {}).permRepeats || 10;
+    const what = !isC && key === 'mse' ? 'increase in MSE' : `${d[2]} in ${d[1]}${d[3] && isC ? ` at threshold ${q50FmtThr(x63PiThr())}` : ''}`;
+    const above = rows.filter(r => r.lo > 0), zero = rows.filter(r => r.lo <= 0);
+    const one = unitW === 'variables' ? 'variable' : 'column';
+    let mean = `Permutation importance on the Test Set (${n} rows; ${what} when a ${one} is shuffled; ${R} shuffles per ${one}; 95% intervals). `;
+    if (!above.length) mean += `No ${one} has an interval entirely above zero: the model relies on none of them clearly.`;
+    else {
+      mean += `<b>${above.length} of ${rows.length}</b> ${unitW} have an interval entirely above zero, so the model relies on them`;
+      mean += zero.length ? (zero.length <= 6 ? `; ${x63ListAnd(zero.map(r => x63H(r.f)))} ${zero.length > 1 ? 'are' : 'is'} not distinguishable from zero.` : `; ${zero.length} are not distinguishable from zero.`) : '.';
+      // the leaders: the first variables whose intervals overlap the first one's
+      let m = 1; while (m < rows.length && rows[m].hi >= rows[0].lo) m++;
+      const lead = rows.slice(0, m);
+      if (m === 1) mean += ` The most important variable is <b>${x63H(rows[0].f)}</b> (${fv(rows[0].v)}), clearly ahead of ${rows[1] ? `${x63H(rows[1].f)} (${fv(rows[1].v)})` : 'the others'}.`;
+      else {
+        mean += ` The ${m === 2 ? 'two' : m} most important variables, ${x63ListAnd(lead.map(r => `<b>${x63H(r.f)}</b> (${fv(r.v)})`))}, have overlapping intervals, so their order is not established`;
+        mean += rows[m] ? `; ${m === 2 ? 'both are' : 'all are'} clearly above the next, ${x63H(rows[m].f)} (${fv(rows[m].v)}).` : '.';
+      }
+    }
+    mean += byVar ? ' Dummies of the same variable were permuted together (grouped permutation importance).' : (X63PI.hasGroups ? ' Each dummy was shuffled on its own; the importance of a categorical variable is split over its dummies.' : '');
+    mean += ' The intervals reflect the randomness of the shuffles on these Test Set rows, not the sampling uncertainty of the Test Set itself (Breiman 2001; Fisher, Rudin and Dominici 2019).';
+    const box = document.getElementById('permCiBox') || document.getElementById('permCiChart').parentElement;
+    return { anchor: box, see: `For each ${unitW === 'variables' ? 'variable' : 'column'}, how much the Test Set score gets worse when its values are shuffled (the mean over repeated shuffles), with a 95% interval; a longer bar is a more important variable, blue bars lie entirely above zero.`, mean };
+  };
+})();
+
+/* =====================================================================
+   v6.3 stage 3, A22 and A23: PDP and ICE centred (Goldstein et al. 2015),
+   on the probability or the log-odds scale, with a rug of the training
+   rows and the curve dashed beyond the 5th and 95th percentiles; the
+   two-feature PDP with its interaction H-statistic (Friedman and Popescu
+   2008), the rate of substitution along its contours and its rug.
+   The charts are drawn by the app as before; this layer transforms them.
+   ===================================================================== */
+const X63IP = window.X63IP = { center: false, logit: false, H: {} };
+function x63Logit(p) { const q = Math.min(1 - 1e-6, Math.max(1e-6, p)); return Math.log(q / (1 - q)); }
+function x63Pctl(a, q) { const s = a.filter(Number.isFinite).slice().sort((x, y) => x - y); if (!s.length) return NaN; const i = (s.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); }
+function x63FeatCol(name) {
+  const st = globalState; if (!st || !st.features || !st.X_train) return null;
+  const j = st.features.indexOf(name); if (j < 0) return null;
+  const v = st.X_train.map(r => unscaleFeature(j, r[j])).filter(Number.isFinite);
+  return { j, v, p5: x63Pctl(v, 0.05), p95: x63Pctl(v, 0.95) };
+}
+/* one chart (pdpChart or iceChart): centre, scale, rug, dashes */
+function x63IpChart(id, featSel) {
+  const ch = x63Chart(id); if (!ch || !globalState) return false;
+  const isC = !!globalState.isClassification, logit = isC && X63IP.logit, center = X63IP.center;
+  const feat = (document.getElementById(featSel) || {}).value || '';
+  const sig = [logit, center, feat, ch.data.datasets.length].join('|');
+  if (ch._x63sig === sig) return false;
+  const F = x63FeatCol(feat);
+  ch.data.datasets = ch.data.datasets.filter(d => !d._x63rug);
+  ch.data.datasets.forEach(d => {
+    if (!d._x63raw) d._x63raw = (d.data || []).map(p => (p && typeof p === 'object') ? { x: p.x, y: p.y } : p);
+    const raw = d._x63raw; if (!raw.length || typeof raw[0] !== 'object') return;
+    const tr = y => logit ? x63Logit(y) : y;
+    const y0 = tr(raw[0].y);
+    d.data = raw.map(p => ({ x: p.x, y: Number.isFinite(p.y) ? tr(p.y) - (center ? y0 : 0) : p.y }));
+    if (F && Number.isFinite(F.p5)) d.segment = { borderDash: c => { const a = c.p0.parsed.x, b = c.p1.parsed.x; return (b <= F.p5 + 1e-12 || a >= F.p95 - 1e-12) ? [5, 4] : undefined; } };
+  });
+  // on the ICE chart the bold line is the average of the curves as drawn (centred and on the chosen scale)
+  if (id === 'iceChart') {
+    const obs = ch.data.datasets.filter(d => /^observation/.test(d.label || '') && d.data && d.data.length), pd = ch.data.datasets.find(d => /^PDP/.test(d.label || ''));
+    if (pd && obs.length) pd.data = pd.data.map((p, s) => { let t = 0, m = 0; obs.forEach(d => { const q = d.data[s]; if (q && Number.isFinite(q.y)) { t += q.y; m++; } }); return { x: p.x, y: m ? t / m : p.y }; });
+  }
+  // the rug: one tick per training row (a sample of 500 for larger data), under the curves
+  if (F && F.v.length) {
+    const all = ch.data.datasets.reduce((a, d) => a.concat((d.data || []).map(p => p && p.y)), []).filter(Number.isFinite);
+    const ymin = Math.min(...all), ymax = Math.max(...all), span = (ymax - ymin) || 1, base = ymin - 0.06 * span;
+    let pts = F.v; if (pts.length > 500) { const step = pts.length / 500; pts = Array.from({ length: 500 }, (_, i) => pts[Math.floor(i * step)]); }
+    ch.data.datasets.push({ _x63rug: true, type: 'scatter', label: `Training rows (rug${F.v.length > 500 ? ', 500 of ' + F.v.length : ''})`, data: pts.map(x => ({ x, y: base })), pointStyle: 'line', rotation: 90, pointRadius: 5, borderColor: 'rgba(30,41,59,0.45)', borderWidth: 1, backgroundColor: 'rgba(30,41,59,0.45)', showLine: false, order: 3 });
+    ch.options.scales.y.min = base - 0.02 * span;
+  } else if (ch.options.scales.y) delete ch.options.scales.y.min;
+  const yl = isC ? (logit ? 'Log-odds of the positive class' : 'Predicted probability') : `Predicted ${(typeof tgtLabel === 'function' && tgtLabel(globalState)) || 'Y'}`;
+  try { ch.options.scales.y.title.text = center ? `Change from the lowest value (${isC ? (logit ? 'log-odds' : 'probability') : 'prediction'})` : (logit ? 'Log-odds' : yl); } catch (e) {}
+  try { const lf = ch.options.plugins.legend.labels.filter; ch.options.plugins.legend.labels.filter = it => !/^Training rows/.test(it.text) && (!lf || lf(it)); } catch (e) {}
+  ch._x63sig = sig;
+  ch.update('none');
+  return true;
+}
+function x63IpControls() {
+  const isC = !!(globalState && globalState.isClassification);
+  ['pdpCard', 'iceCard'].forEach(id => {
+    const card = document.getElementById(id); if (!card || card.style.display === 'none') return;
+    let bar = card.querySelector(':scope .x63-ipbar');
+    const html = `<label class="x63-ipchk"><input type="checkbox" ${X63IP.center ? 'checked' : ''} onchange="x63IpSet('center', this.checked)"> Centered (change from the lowest value)</label>` +
+      (isC ? `<span class="x63-rlbl" style="min-width:0; margin-left:10px;">Scale</span><select class="x63-pisel" onchange="x63IpSet('logit', this.value === 'logit')"><option value="p"${X63IP.logit ? '' : ' selected'}>Probability</option><option value="logit"${X63IP.logit ? ' selected' : ''}>Log-odds</option></select>` : '');
+    if (!bar) { bar = document.createElement('div'); bar.className = 'x63-rrow x63-ipbar no-print'; const cc = card.querySelector('.chart-container-box'); if (!cc) return; cc.insertAdjacentElement('beforebegin', bar); }
+    if (bar.dataset.h !== html) { bar.innerHTML = html; bar.dataset.h = html; }
+  });
+}
+window.x63IpSet = function (k, v) { X63IP[k] = !!v; ['pdpChart', 'iceChart'].forEach(id => { const ch = x63Chart(id); if (ch) ch._x63sig = null; }); x63Schedule(10); try { v41SetDirty(true); } catch (e) {} };
+
+/* ---- the two-feature PDP: legend title in full, H-statistic, rate of substitution, rug ---- */
+function x63Pdp2Feats() { return [(document.getElementById('pdp2dX') || {}).value, (document.getElementById('pdp2dY') || {}).value]; }
+function x63HStat(fx, fy) {
+  const st = globalState; if (!st || !st.fittedModel || !st.X_train) return null;
+  const j = st.features.indexOf(fx), k = st.features.indexOf(fy); if (j < 0 || k < 0 || j === k) return null;
+  const key = [fx, fy, st.modelType, st.X_train.length, (window.V41 && V41.runSeq) || 0].join('|');
+  if (X63IP.H[key] !== undefined) return X63IP.H[key];
+  const n = Math.min(40, st.X_train.length), rnd = mulberry32(20261208);
+  const idx = fisherYatesShuffle(Array.from({ length: st.X_train.length }, (_, i) => i), rnd).slice(0, n), S = idx.map(i => st.X_train[i]);
+  const tr = st.isClassification ? x63Logit : (v => v);
+  const pd = (fix) => S.map(r => { const rows = S.map(o => { const z = o.slice(); fix.forEach(c => { z[c] = r[c]; }); return z; }); const p = st.fittedModel.predict(rows); let s = 0, m = 0; p.forEach(v => { if (Number.isFinite(v)) { s += tr(v); m++; } }); return m ? s / m : NaN; });
+  const c = a => { const m = a.reduce((x, y) => x + y, 0) / a.length; return a.map(v => v - m); };
+  const pjk = c(pd([j, k])), pj = c(pd([j])), pk = c(pd([k]));
+  let num = 0, den = 0; for (let i = 0; i < n; i++) { num += (pjk[i] - pj[i] - pk[i]) ** 2; den += pjk[i] ** 2; }
+  const H = den > 0 ? Math.sqrt(num / den) : NaN;
+  X63IP.H[key] = H;
+  return H;
+}
+/* the grid of the table under the chart (original units): rate of substitution along the contours */
+function x63Pdp2Grid() {
+  const tb = document.querySelector('#pdp2dCard table.heatmap-table'); if (!tb) return null;
+  const rows = Array.from(tb.rows).map(x63Cells); if (rows.length < 3) return null;
+  const xs = rows[0].slice(1).map(x63Num), ys = rows.slice(1).map(r => x63Num(r[0])), Z = rows.slice(1).map(r => r.slice(1).map(x63Num));
+  return { xs, ys, Z };
+}
+function x63Mrs(G) {
+  const sl = [];
+  for (let b = 0; b < G.ys.length - 1; b++) for (let a = 0; a < G.xs.length - 1; a++) {
+    const fx = ((G.Z[b][a + 1] - G.Z[b][a]) + (G.Z[b + 1][a + 1] - G.Z[b + 1][a])) / 2 / (G.xs[a + 1] - G.xs[a]);
+    const fy = ((G.Z[b + 1][a] - G.Z[b][a]) + (G.Z[b + 1][a + 1] - G.Z[b][a + 1])) / 2 / (G.ys[b + 1] - G.ys[b]);
+    if (Number.isFinite(fx) && Number.isFinite(fy) && Math.abs(fy) > 1e-9) sl.push(-fx / fy);
+  }
+  if (sl.length < 4) return null;
+  return { med: x63Pctl(sl, 0.5), p10: x63Pctl(sl, 0.1), p90: x63Pctl(sl, 0.9) };
+}
+function x63Pdp2Post() {
+  const ch = x63Chart('pdp2dChart'); if (!ch) return false;
+  const [fx, fy] = x63Pdp2Feats(); const sig = fx + '|' + fy + '|' + ch.data.datasets.length;
+  let changed = false;
+  if (ch._x63sig !== sig) {
+    try { ch.options.plugins.legend.position = 'top'; ch.options.plugins.legend.title.font = { size: 11 }; } catch (e) {}
+    ch.data.datasets = ch.data.datasets.filter(d => !d._x63rug);
+    const A = x63FeatCol(fx), B = x63FeatCol(fy);
+    if (A && B && A.v.length) {
+      const st = globalState, j = A.j, k = B.j, step = Math.max(1, Math.floor(st.X_train.length / 400));
+      const pts = []; for (let i = 0; i < st.X_train.length; i += step) pts.push({ x: unscaleFeature(j, st.X_train[i][j]), y: unscaleFeature(k, st.X_train[i][k]) });
+      ch.data.datasets.push({ _x63rug: true, type: 'scatter', label: 'Training rows', data: pts, pointRadius: 1.6, backgroundColor: 'rgba(30,41,59,0.28)', borderWidth: 0, showLine: false, order: 5 });
+      try { const lf = ch.options.plugins.legend.labels.filter; ch.options.plugins.legend.labels.filter = it => it.text !== 'Training rows' && (!lf || lf(it)); } catch (e) {}
+    }
+    ch._x63sig = sig; ch.update('none'); changed = true;
+  }
+  // the H line under the title
+  const card = document.getElementById('pdp2dCard'); if (!card) return changed;
+  let line = card.querySelector('.x63-hline');
+  const H = x63HStat(fx, fy), txt = Number.isFinite(H) ? `Interaction strength H = ${x63F(H, 3)} (${globalState.isClassification ? 'log-odds' : 'raw'} scale; Friedman and Popescu 2008)` : '';
+  if (txt) {
+    if (!line) { line = document.createElement('div'); line.className = 'x63-hline x63-fnote'; const cc = card.querySelector('.chart-container-box'); if (cc) cc.insertAdjacentElement('beforebegin', line); }
+    if (line && line.textContent !== txt) { line.textContent = txt; changed = true; }
+  }
+  return changed;
+}
+X63_PASS.unshift({ name: 'a22', fn: () => { x63IpControls(); let c = false; c = x63IpChart('pdpChart', 'pdpFeatureSelect') || c; c = x63IpChart('iceChart', 'iceFeatureSelect') || c; c = x63Pdp2Post() || c; return c; } });
+
+/* sessions: the options are kept */
+(function () {
+  try {
+    const oS = V451.origSaveSession;
+    V451.origSaveSession = async function () { const s = await oS.apply(this, arguments); try { if (s && typeof s === 'object') s.x63ip = { center: X63IP.center, logit: X63IP.logit, piView: X63PI.view, piMetric: X63PI.metric }; } catch (e) {} return s; };
+    const oL = V451.origLoadSession;
+    V451.origLoadSession = function () { try { const s = Q70.preParsed; if (s && s.x63ip) { X63IP.center = !!s.x63ip.center; X63IP.logit = !!s.x63ip.logit; } } catch (e) {} return oL.apply(this, arguments); };
+  } catch (e) { console.error('x63 a22 session', e); }
+})();
+
+/* ---- the interpretations of PDP, ICE and the two-feature PDP ---- */
+function x63CurveReading() {
+  // the ICE curves, centred, on the log-odds scale (classification) or the raw scale: parallel or fanning out?
+  const ch = x63Chart('iceChart'); if (!ch) return null;
+  const isC = !!(globalState && globalState.isClassification), tr = isC ? x63Logit : (v => v);
+  const DS = ch.data.datasets.filter(d => /^observation/.test(d.label || '') && d._x63raw);
+  const C = DS.map(d => { const r = d._x63raw.filter(p => p && Number.isFinite(p.y)); const y0 = tr(r[0].y); return r.map(p => tr(p.y) - y0); }).filter(a => a.length > 2);
+  if (C.length < 3) return null;
+  const xs = DS[0]._x63raw.map(p => p.x), feat = (document.getElementById('iceFeatureSelect') || {}).value || '', F = x63FeatCol(feat);
+  const L = Math.min(...C.map(a => a.length));
+  // the spread of the centred curves where the data still are: at the grid point nearest the 95th percentile
+  let at = L - 1; if (F && Number.isFinite(F.p95)) { let best = Infinity; for (let s = 1; s < L; s++) { const d = Math.abs(xs[s] - F.p95); if (d < best) { best = d; at = s; } } }
+  const v = C.map(a => a[at]), m = v.reduce((x, y) => x + y, 0) / v.length, sdv = Math.sqrt(v.reduce((x, y) => x + (y - m) ** 2, 0) / (v.length - 1));
+  const lo = x63Pctl(v, 0.1), hi = x63Pctl(v, 0.9);
+  const het = Math.abs(m) > 1e-9 ? sdv / Math.abs(m) : (sdv > 1e-9 ? Infinity : 0);
+  const shapes = C.map(a => { const rg = (Math.max(...a) - Math.min(...a)) || 1e-12, tol = 0.02 * rg; let up = 0, dn = 0; for (let i = 1; i < a.length; i++) { if (a[i] > a[i - 1] + tol) up++; else if (a[i] < a[i - 1] - tol) dn++; } return up && dn ? 'mixed' : up ? 'up' : dn ? 'down' : 'flat'; });
+  return { het, at: xs[at], m, lo, hi, n: C.length, isC, up: shapes.filter(s => s === 'up').length, down: shapes.filter(s => s === 'down').length, mixed: shapes.filter(s => s === 'mixed').length, flat: shapes.filter(s => s === 'flat').length };
+}
+(function () {
+  const set = (k, fn) => { const i = X63_A19.findIndex(e => e.k === k); if (i >= 0) X63_A19[i].fn = fn; else X63_A19.push({ k, fn }); };
+  const tail = feat => { const F = x63FeatCol(feat); return F && Number.isFinite(F.p95) ? ` The dashed parts of the curves lie below the 5th percentile (${x63F(F.p5, 2)}) or above the 95th percentile (${x63F(F.p95, 2)}) of ${x63H(feat)} in the training rows: they rest on few rows.` : ''; };
+  const scaleWord = isC => isC ? (X63IP.logit ? 'on the log-odds scale' : 'in predicted probability') : 'in the prediction';
+  set('pdp', () => {
+    const ch = x63Chart('pdpChart'); if (!ch || !x63Card('pdpCard')) return null;
+    const d = ch.data.datasets.find(x => !x._x63rug && /^PDP/.test(x.label || '')) || ch.data.datasets.find(x => !x._x63rug); if (!d || !d.data || d.data.length < 3) return null;
+    const isC = !!(globalState && globalState.isClassification), feat = (document.getElementById('pdpFeatureSelect') || {}).value || (d.label || '').replace(/^PDP for\s*/, '');
+    const P = d.data.filter(p => p && Number.isFinite(p.y)), first = P[0], last = P[P.length - 1];
+    let up = 0, dn = 0; for (let i = 1; i < P.length; i++) { if (P[i].y > P[i - 1].y + 1e-12) up++; else if (P[i].y < P[i - 1].y - 1e-12) dn++; }
+    const shape = dn === 0 && up > 0 ? 'monotone and rising' : up === 0 && dn > 0 ? 'monotone and falling' : up > 2 * dn ? 'mostly rising' : dn > 2 * up ? 'mostly falling' : 'rising and falling';
+    const lo = Math.min(...P.map(p => p.y)), hi = Math.max(...P.map(p => p.y));
+    let mean = `The average effect (PDP) of ${x63H(feat)} is ${shape}${X63IP.center ? ', shown as the change from its lowest value' : ''}: ${scaleWord(isC)} from ${x63F(first.y, 3)} at ${x63F(first.x, 2)} to ${x63F(last.y, 3)} at ${x63F(last.x, 2)} (range ${x63F(lo, 3)} to ${x63F(hi, 3)}).`;
+    mean += ' This is an average over the rows; the ICE curves show whether it hides different effects in different rows.' + tail(feat);
+    return { anchor: document.getElementById('pdpChart').closest('.chart-container-box'), see: `The average prediction as one variable is moved across its range, every other variable left at its observed values${isC ? `, ${X63IP.logit ? 'on the log-odds scale' : 'in predicted probability'}` : ''}${X63IP.center ? ', centred at the lowest value' : ''}. The ticks under the curve are the training rows (the rug).`, mean };
+  });
+  set('ice', () => {
+    const ch = x63Chart('iceChart'); if (!ch || !x63Card('iceCard')) return null;
+    const R = x63CurveReading(); if (!R) return null;
+    const feat = (document.getElementById('iceFeatureSelect') || {}).value || '';
+    const dir = R.up > 0.85 * R.n ? `Nearly all ${R.n} curves rise with ${x63H(feat)}` : R.down > 0.85 * R.n ? `Nearly all ${R.n} curves fall as ${x63H(feat)} rises` : `Of the ${R.n} curves, ${R.up} rise and ${R.down} fall with ${x63H(feat)}${R.flat ? `, ${R.flat} stay almost flat` : ''}${R.mixed ? `, ${R.mixed} change direction` : ''}`;
+    const reading = R.het < 0.2 ? `parallel: the effect is the same for every row, with no sign of interaction with the other variables` : R.het < 0.5 ? `roughly parallel, with some spread: a weak interaction with the other variables` : `fanning out: the effect differs between rows, a sign of interaction with other variables`;
+    let mean = `${dir}. Centred and ${R.isC ? 'on the log-odds scale' : 'on the scale of the prediction'}, the curves are ${reading}: at ${x63H(feat)} = ${x63F(R.at, 2)} the change from the lowest value averages ${x63F(R.m, 3)}, with 80% of the curves between ${x63F(R.lo, 3)} and ${x63F(R.hi, 3)} (standard deviation ${Number.isFinite(R.het) ? x63F(R.het, 2) : 'large'} times the average; below 0.2 is read as parallel, above 0.5 as fanning out, as rules of thumb).`;
+    if (R.isC && !X63IP.logit) mean += ' On the probability scale curves cannot be parallel (they are bounded by 0 and 1), so this reading uses the log-odds; choose Log-odds and Centered to see it.';
+    mean += tail(feat);
+    return { anchor: document.getElementById('iceChart').closest('.chart-container-box'), see: `One curve per sampled training row: its prediction as the variable is moved across its range, everything else kept as in that row; the bold line is their average (the PDP)${X63IP.center ? '; every curve starts at zero at the lowest value (centred ICE, Goldstein et al. 2015)' : ''}. The ticks under the curves are the training rows (the rug).`, mean };
+  });
+  set('pdp2d', () => {
+    const c = x63Card('pdp2dCard'); if (!c) return null;
+    const G = x63Pdp2Grid(); if (!G) return null;
+    const isC = !!(globalState && globalState.isClassification), [fx, fy] = x63Pdp2Feats();
+    let best = null, worst = null;
+    G.Z.forEach((r, b) => r.forEach((v, a) => { if (!Number.isFinite(v)) return; if (!best || v > best.v) best = { v, x: G.xs[a], y: G.ys[b] }; if (!worst || v < worst.v) worst = { v, x: G.xs[a], y: G.ys[b] }; }));
+    if (!best) return null;
+    const what = isC ? 'average predicted probability' : 'average prediction';
+    const rises = (best.x >= worst.x ? `rises with ${x63H(fx)}` : `falls as ${x63H(fx)} rises`) + ' and ' + (best.y >= worst.y ? `with ${x63H(fy)}` : `falls as ${x63H(fy)} rises`);
+    let mean = `The ${what} ${rises}: it is lowest, ${x63F(worst.v, 3)}, at ${x63H(fx)} = ${x63F(worst.x, 2)} and ${x63H(fy)} = ${x63F(worst.y, 2)}, and highest, ${x63F(best.v, 3)}, at ${x63F(best.x, 2)} and ${x63F(best.y, 2)}.`;
+    const M = x63Mrs(G);
+    if (M) {
+      const same = Math.abs(M.p90 - M.p10) <= 0.25 * Math.abs(M.med);
+      mean += same ? ` Along the contours, about ${x63F(Math.abs(M.med), 3)} units of ${x63H(fy)} give the same change in the prediction as one unit of ${x63H(fx)}, at every level (slope ${x63F(M.p10, 3)} to ${x63F(M.p90, 3)} across the grid).`
+                   : ` The slope of the contours changes across the grid (from ${x63F(M.p10, 3)} to ${x63F(M.p90, 3)}, median ${x63F(M.med, 3)}), so the rate of substitution between ${x63H(fx)} and ${x63H(fy)} is not the same everywhere.`;
+    }
+    const H = x63HStat(fx, fy);
+    if (Number.isFinite(H)) mean += ` Friedman and Popescu's (2008) H-statistic for the pair is ${x63F(H, 3)} on the ${isC ? 'log-odds' : 'raw'} scale: ${H < 0.05 ? 'little or no interaction, the two variables act almost additively' : H <= 0.2 ? 'some interaction' : 'a clear interaction, the effect of one depends on the level of the other'} (below 0.05 and above 0.2 as rules of thumb).`;
+    const A = x63FeatCol(fx), B = x63FeatCol(fy);
+    if (A && B) { const hiA = best.x > A.p95 || best.x < A.p5, hiB = best.y > B.p95 || best.y < B.p5; if (hiA || hiB) mean += ` The corner where the prediction is highest lies beyond the 5th to 95th percentile of ${hiA && hiB ? 'both variables' : hiA ? x63H(fx) : x63H(fy)} in the training rows (the grey dots), so it rests on few rows.`; }
+    const tb = c.querySelector('table.heatmap-table');
+    return { anchor: tb.closest('div[style*="overflow"], .table-container') || tb, see: `Each contour line joins the combinations of the two variables that give the same ${what}; the grey dots are the training rows. The slope of a line is the marginal rate of substitution: how much of one variable gives the same change in the prediction as one unit of the other. Straight, parallel contours mean the two variables act independently; curved or non-parallel contours mean an interaction.${isC ? ' On the probability scale contours can bend even without an interaction, because probabilities are bounded by 0 and 1; the H-statistic is computed on the log-odds scale.' : ''}`, mean };
+  });
+})();
+/* the PDP charts are redrawn in the background without changing the page: a light watch applies the options */
+setInterval(() => {
+  try {
+    if (document.hidden || X63B.busy) return;
+    const need = ['pdpChart', 'iceChart', 'pdp2dChart'].some(id => { const ch = x63Chart(id); return ch && !ch._x63sig; });
+    if (need) x63Schedule(20);
+  } catch (e) {}
+}, 700);
+
+/* =====================================================================
+   v6.3 stage 3, A25 and A24: more precise SHAP values and their
+   interpretation. Interventional Shapley values (Lundberg and Lee 2017;
+   Štrumbelj and Kononenko 2010) estimated by antithetic permutation
+   sampling against a background sample of training rows, for every
+   Test Set row up to 500; additive by construction (each ordering goes
+   from the background row to the explained row), exact for models that
+   are linear in their inputs, with the standard error of each mean |SHAP|.
+   The run's random stream is consumed exactly as before, so nothing else
+   in the run changes.
+   ===================================================================== */
+const X63SH = window.X63SH = { rows: null, X: null, idx: null, bgIdx: null, base: NaN, se: null, gap: NaN, exact: false, pairs: 0, nB: 0, secs: 0, budget: 8000 };
+function x63Burn(n, k, reps, rf) { fisherYatesShuffle(Array.from({ length: n }, (_, i) => i), rf); for (let r = 0; r < reps; r++) fisherYatesShuffle(Array.from({ length: k }, (_, i) => i), rf); }
+function x63ShapHeavy() { const mt = globalState && globalState.modelType; let kern = ''; try { kern = v46KernelOf(globalState.bestParams); } catch (e) {} return mt === 'knn' || mt === 'stacking' || mt === 'ann' || (mt === 'svm' && kern !== 'linear'); }
+function* x63ShapEngine(model, X, K) {
+  const t0 = performance.now(), rnd = mulberry32(20261208);
+  const st = globalState, Xtr = st && st.X_train && st.X_train[0] && st.X_train[0].length === K ? st.X_train : X;
+  const nB = Math.min(x63ShapHeavy() ? 25 : 50, Xtr.length), bgIdx = fisherYatesShuffle(Array.from({ length: Xtr.length }, (_, i) => i), rnd).slice(0, nB).sort((a, b) => a - b), B = bgIdx.map(i => Xtr[i]);
+  let idx = Array.from({ length: X.length }, (_, i) => i); if (idx.length > 500) idx = fisherYatesShuffle(idx, rnd).slice(0, 500).sort((a, b) => a - b);
+  const n = idx.length, phi = idx.map(() => new Float64Array(K)), cnt = new Int32Array(n), pairDiff = new Float64Array(n);
+  const base = (() => { const p = model.predict(B); let s = 0, m = 0; p.forEach(v => { if (Number.isFinite(v)) { s += v; m++; } }); return m ? s / m : NaN; })();
+  const fx = model.predict(idx.map(i => X[i]));
+  const order1 = (x, ord, acc) => {
+    const rows = []; const cur = B.map(z => z.slice());
+    rows.push(...cur.map(r => r.slice()));
+    for (let s = 0; s < K; s++) { const f = ord[s]; cur.forEach(r => { r[f] = x[f]; }); rows.push(...cur.map(r => r.slice())); }
+    const p = model.predict(rows), mean = s => { let t = 0, m = 0; for (let b = 0; b < nB; b++) { const v = p[s * nB + b]; if (Number.isFinite(v)) { t += v; m++; } } return m ? t / m : NaN; };
+    let prev = mean(0);
+    for (let s = 0; s < K; s++) { const now = mean(s + 1); acc[ord[s]] += now - prev; prev = now; }
+  };
+  const MAXP = 16; let pairs = 0;
+  for (let pass = 0; pass < MAXP; pass++) {
+    for (let r = 0; r < n; r++) {
+      const ord = fisherYatesShuffle(Array.from({ length: K }, (_, i) => i), rnd), rev = ord.slice().reverse();
+      const a = new Float64Array(K), b = new Float64Array(K);
+      order1(X[idx[r]], ord, a); order1(X[idx[r]], rev, b);
+      for (let j = 0; j < K; j++) { phi[r][j] += a[j] + b[j]; pairDiff[r] = Math.max(pairDiff[r], Math.abs(a[j] - b[j])); }
+      cnt[r] += 2;
+      if (r % 4 === 3) yield;
+    }
+    pairs = pass + 1;
+    if (pass >= 1 && performance.now() - t0 > X63SH.budget) break;
+    if (pass === 0 && Math.max(...pairDiff) < 1e-10) break;            // linear in the inputs: every ordering gives the same values
+  }
+  const rows = phi.map((p, r) => Array.from(p, v => v / cnt[r]));
+  let gap = 0; rows.forEach((p, r) => { const s = p.reduce((a, b) => a + b, 0) + base; if (Number.isFinite(fx[r])) gap = Math.max(gap, Math.abs(s - fx[r])); });
+  const meanAbs = Array.from({ length: K }, (_, j) => rows.reduce((s, p) => s + Math.abs(p[j]), 0) / n);
+  const se = Array.from({ length: K }, (_, j) => { const m = meanAbs[j]; const v = rows.reduce((s, p) => s + (Math.abs(p[j]) - m) ** 2, 0) / Math.max(1, n - 1); return Math.sqrt(v / n); });
+  Object.assign(X63SH, { rows, X, idx, bgIdx, base, se, gap, exact: Math.max(...pairDiff) < 1e-10, pairs, nB, n, K, secs: (performance.now() - t0) / 1000, meanAbs });
+  X63PI.shapRows = rows;
+  return meanAbs;
+}
+/* the run's SHAP step: same random draws as before, the new estimator */
+q50ShapG = function* (fittedModel, X_data, numFeatures, randFunc, numSamples, numPermutations) {
+  randFunc = randFunc || Math.random;
+  numSamples = numSamples || Math.min(25, X_data.length);
+  numPermutations = numPermutations || 25;
+  x63Burn(X_data.length, numFeatures, numSamples * numPermutations, randFunc);
+  return yield* x63ShapEngine(fittedModel, X_data, numFeatures);
+};
+/* the beeswarm: the same rows as the summary (same random draws as before) */
+q50BeeG = function* (featureNames, fittedModel, X_data, randFunc) {
+  const card = document.getElementById('beeswarmCard'), cv = document.getElementById('beeswarmChart');
+  if (!card || !cv || !fittedModel || !X_data || X_data.length === 0) { if (card) card.style.display = 'none'; return null; }
+  const K = featureNames.length, rand = randFunc || Math.random, nS = Math.min(40, X_data.length);
+  x63Burn(X_data.length, K, nS * 12, rand); for (let i = 0; i < K * nS; i++) rand();
+  if (!X63SH.rows || X63SH.X !== X_data || X63SH.K !== K) { yield* x63ShapEngine(fittedModel, X_data, K); }
+  return () => { try { x63DrawBee(featureNames); } catch (e) { console.error('x63 bee', e); } };
+};
+function x63BeeView(featureNames) {
+  // by variable: the SHAP values of a variable's dummies summed row by row; the colour is the variable's category (0/1) or value
+  const groups = X63PI.ctx && X63PI.hasGroups && X63PI.view !== 'dummy' ? X63PI.ctx.groups : featureNames.map((f, j) => ({ name: f, cols: [j] }));
+  return groups.map(g => ({ name: g.name, cols: g.cols, phi: X63SH.rows.map(p => g.cols.reduce((s, j) => s + p[j], 0)), val: X63SH.idx.map(i => g.cols.length > 1 ? x63CatIndex([X63SH.X[i]], g.cols)[0] : X63SH.X[i][g.cols[0]]), cat: g.cols.length > 1 }));
+}
+function x63DrawBee(featureNames) {
+  const card = document.getElementById('beeswarmCard'), cv = document.getElementById('beeswarmChart'); if (!card || !cv || !X63SH.rows) return;
+  const V = x63BeeView(featureNames).map(v => Object.assign(v, { imp: v.phi.reduce((s, x) => s + Math.abs(x), 0) / v.phi.length })).sort((a, b) => b.imp - a.imp);
+  const K = V.length, jit = mulberry32(777), all = V.reduce((a, v) => a.concat(v.phi), []);
+  const lo = x63Pctl(all, 0.005), hi = x63Pctl(all, 0.995), span = (hi - lo) || 1, xmin = lo - 0.05 * span, xmax = hi + 0.05 * span;
+  let clipped = 0;
+  const datasets = V.map((v, rank) => {
+    const vals = v.val.filter(Number.isFinite), a = Math.min(...vals), b = Math.max(...vals), rg = (b - a) || 1;
+    const pts = v.phi.map((x, r) => { const t = v.cat ? (v.val[r] >= 0 ? (v.val[r] + 1) / (Math.max(...vals) + 1) : 0) : (v.val[r] - a) / rg; const out = x < xmin || x > xmax; if (out) clipped++; return { x: Math.min(xmax, Math.max(xmin, x)), y: K - 1 - rank + (jit() - 0.5) * 0.45, t, raw: x, row: X63SH.idx[r] + 1, out }; });
+    return { label: v.name, data: pts, pointRadius: pts.map(p => p.out ? 4.5 : 3), pointStyle: pts.map(p => p.out ? 'triangle' : 'circle'), backgroundColor: pts.map(p => `rgba(${Math.round(37 + 190 * p.t)}, ${Math.round(99 - 60 * p.t)}, ${Math.round(235 - 200 * p.t)}, 0.72)`), showLine: false };
+  });
+  card.style.display = 'block';
+  destroyChart('beeswarm');
+  const isC = !!(globalState && globalState.isClassification);
+  v31Charts.beeswarm = new Chart(cv.getContext('2d'), {
+    type: 'scatter', data: { datasets },
+    options: { responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false }, title: { display: false }, tooltip: { callbacks: { label: c => { const p = c.raw; return `${c.dataset.label}: SHAP ${p.raw.toFixed(4)} (Test Set row ${p.row})${p.out ? ', drawn at the edge' : ''}`; } } } },
+      scales: { x: { type: 'linear', min: xmin, max: xmax, title: { display: true, text: `Signed SHAP contribution${isC ? ' to the predicted probability' : ''} (right raises the prediction, left lowers it)`, color: '#475569' }, grid: { color: '#e2e8f0' } },
+        y: { type: 'linear', min: -0.7, max: K - 0.3, grid: { color: '#e2e8f0' }, ticks: { stepSize: 1, autoSkip: false, callback: v => { const r = K - 1 - Math.round(v); return r >= 0 && r < K ? V[r].name : ''; } } } } }
+  });
+  X63SH.bee = { V, clipped, xmin, xmax };
+  // the colour legend, in normal text, above the chart
+  const box = cv.closest('.chart-container-box');
+  let lg = card.querySelector('.x63-beelg');
+  if (!lg && box) { lg = document.createElement('div'); lg.className = 'x63-beelg'; box.insertAdjacentElement('beforebegin', lg); }
+  if (lg) lg.innerHTML = `<span class="x63-dot" style="background:#2563eb"></span>Low feature value <span class="x63-cbar"></span> High feature value <span class="x63-dot" style="background:#e3272d"></span><span class="x63-been">For a 0/1 variable: blue = 0, red = 1. ${X63SH.n} Test Set rows.${clipped ? ` ${clipped} extreme ${clipped === 1 ? 'value is' : 'values are'} drawn as triangles at the edge.` : ''}</span>`;
+}
+/* the summary chart: label, standard errors in the tooltip */
+(function () {
+  const o = renderSHAPSummary;
+  renderSHAPSummary = function (names, vals) {
+    const r = o.apply(this, arguments);
+    try {
+      const ch = shapChartInstance; if (!ch || !X63SH.rows) return r;
+      const lab = `Mean |SHAP| (${X63SH.exact ? 'exact' : 'approximate, SE shown'}; ${X63SH.n} Test Set rows, background ${X63SH.nB} training rows)`;
+      ch.data.datasets[0].label = lab;
+      const seOf = name => { const d = X63PI.byDummy ? X63PI.byDummy.findIndex(x => x.feature === name) : -1; return d >= 0 && X63SH.se ? X63SH.se[d] : NaN; };
+      ch.options.plugins = ch.options.plugins || {}; ch.options.plugins.tooltip = { callbacks: { label: c => { const s = seOf(c.label); return `mean |SHAP| ${Number(c.parsed.x !== undefined && Number.isFinite(c.parsed.x) ? c.parsed.x : c.parsed.y).toFixed(4)}${Number.isFinite(s) ? ` (SE ${s.toFixed(4)})` : ''}`; } } };
+      ch.update('none');
+    } catch (e) {}
+    return r;
+  };
+})();
+/* the ranking table: the SHAP column says how it was computed */
+X63_PASS.push({ name: 'shaphdr', fn: () => {
+  const th = Array.from(document.querySelectorAll('#featureRankingOutput thead th')).find(t => /SHAP/.test(t.textContent)); if (!th || !X63SH.rows) return false;
+  const pill = th.querySelector('.x622-pill') || th, txt = `Mean |SHAP| (${X63SH.exact ? 'exact' : 'approximate'})`;
+  const node = Array.from(pill.childNodes).find(n => n.nodeType === 3 && /SHAP/.test(n.textContent));
+  if (node && node.textContent.trim() !== txt) { node.textContent = txt; return true; }
+  return false;
+} });
+/* a new run: the old values are gone */
+['runPipeline', 'runTrainAll'].forEach(n => { if (typeof window[n] !== 'function') return; const f = window[n]; window[n] = function () { X63SH.rows = null; X63SH.bee = null; return f.apply(this, arguments); }; });
+
+/* ---- A24: the interpretations of the two SHAP charts ---- */
+function x63Spearman(a, b) {
+  const rk = v => { const o = v.map((x, i) => [x, i]).sort((p, q) => p[0] - q[0]), r = new Array(v.length); let i = 0; while (i < o.length) { let j = i; while (j + 1 < o.length && o[j + 1][0] === o[i][0]) j++; for (let k = i; k <= j; k++) r[o[k][1]] = (i + j) / 2 + 1; i = j + 1; } return r; };
+  const ra = rk(a), rb = rk(b); return x63Corr(ra, rb);
+}
+(function () {
+  const set = (k, fn) => { const i = X63_A19.findIndex(e => e.k === k); if (i >= 0) X63_A19[i].fn = fn; else X63_A19.push({ k, fn }); };
+  const method = () => X63SH.rows ? `SHAP values were estimated for ${X63SH.n} Test Set rows against a background of ${X63SH.nB} training rows, by permutation sampling (${X63SH.pairs * 2} orderings per row, antithetic pairs)${X63SH.exact ? '; the model is linear in its inputs, so the values are exact' : `; the standard errors of the mean |SHAP| are at most ${x63F(Math.max(...X63SH.se), 4)}`}; the values add up to each prediction (largest gap ${X63SH.gap < 1e-9 ? 'below 1e-9' : x63F(X63SH.gap, 6)}).` : '';
+  set('shap', () => {
+    const ch = x63Chart('shapChart'); if (!ch || !x63Card('shapCard')) return null;
+    const D = globalRankingData || []; const R = D.filter(r => Number.isFinite(r.shap) && Number.isFinite(r.perm));
+    const top = R.slice().sort((a, b) => b.shap - a.shap).slice(0, 3);
+    if (!top.length) return null;
+    let mean = `The largest mean absolute SHAP values belong to ${x63ListAnd(top.map(r => `<b>${x63H(r.feature)}</b> (${x63F(r.shap, 3)})`))}.`;
+    if (R.length >= 3) {
+      const rho = x63Spearman(R.map(r => r.shap), R.map(r => r.perm));
+      mean += ` The two orderings agree ${rho >= 0.8 ? 'closely' : rho >= 0.5 ? 'broadly' : 'only weakly'} with permutation importance (Spearman rank correlation ${x63F(rho, 2)}).`;
+      const rs = x => R.slice().sort((a, b) => b[x] - a[x]).map(r => r.feature);
+      const sOrd = rs('shap'), half = Math.ceil(R.length / 2);
+      const highShapNoPerm = R.filter(r => sOrd.indexOf(r.feature) < half && r.permLo <= 0).map(r => r.feature);
+      const lowShapHighPerm = R.filter(r => sOrd.indexOf(r.feature) >= half && r.permLo > 0 && rs('perm').indexOf(r.feature) < 3).map(r => r.feature);
+      if (highShapNoPerm.length) mean += ` ${x63ListAnd(highShapNoPerm.map(x63H))} ${highShapNoPerm.length > 1 ? 'rank' : 'ranks'} high on SHAP but ${highShapNoPerm.length > 1 ? 'are' : 'is'} not distinguishable from zero in permutation importance: the model uses ${highShapNoPerm.length > 1 ? 'them' : 'it'} to form predictions, but shuffling ${highShapNoPerm.length > 1 ? 'them' : 'it'} hardly changes the Test Set score (a large effect on few rows, or information that correlated variables also carry).`;
+      if (lowShapHighPerm.length) mean += ` ${x63ListAnd(lowShapHighPerm.map(x63H))} ${lowShapHighPerm.length > 1 ? 'matter' : 'matters'} for the score more than ${lowShapHighPerm.length > 1 ? 'their' : 'its'} SHAP rank suggests.`;
+    }
+    mean += ' ' + method();
+    if (X63PI.hasGroups && X63PI.view !== 'dummy') mean += ' SHAP values of the dummies of one variable were summed (SHAP values add up).';
+    return { anchor: document.getElementById('shapChart').closest('.chart-container-box'), see: 'Each bar is the mean absolute SHAP value of a variable: how far, on average, the variable moves the prediction away from the average prediction, in either direction. SHAP and permutation importance answer different questions: permutation importance asks how much the Test Set score falls when the variable is shuffled (what it adds to correct predictions); SHAP asks how much the model relies on the variable to form each prediction, right or wrong (Lundberg and Lee 2017; Štrumbelj and Kononenko 2010).', mean };
+  });
+  set('bee', () => {
+    const ch = x63Chart('beeswarmChart'); if (!ch || !x63Card('beeswarmCard') || !X63SH.bee) return null;
+    const V = X63SH.bee.V.slice(0, 3);
+    const feats = (X63PI.ctx && X63PI.ctx.features) || [];
+    const lvl = (v, k) => { const f = feats[v.cols[k]] || ''; return f.indexOf(v.name + '_') === 0 ? f.slice(v.name.length + 1) : f; };
+    const parts = V.map(v => {
+      if (v.cat) {   // a categorical variable: the categories with the highest and the lowest mean SHAP value
+        const g = {}; v.phi.forEach((x, r) => { const c = v.val[r]; (g[c] = g[c] || []).push(x); });
+        const M = Object.keys(g).map(c => ({ c: +c, m: g[c].reduce((a, b) => a + b, 0) / g[c].length, n: g[c].length })).sort((a, b) => b.m - a.m);
+        const nm = c => c >= 0 ? x63H(lvl(v, c)) : 'the reference category';
+        return M.length > 1 ? `among the categories of ${x63H(v.name)}, ${nm(M[0].c)} pushes the prediction up most (mean SHAP ${x63F(M[0].m, 3)}, ${M[0].n} rows) and ${nm(M[M.length - 1].c)} down most (${x63F(M[M.length - 1].m, 3)}, ${M[M.length - 1].n} rows)` : `${x63H(v.name)} has one category among the rows explained`;
+      }
+      const ok = v.phi.map((x, r) => [v.val[r], x]).filter(p => Number.isFinite(p[0]) && Number.isFinite(p[1]));
+      const r = x63Corr(ok.map(p => p[0]), ok.map(p => p[1]));
+      const two = new Set(ok.map(p => p[0])).size === 2;
+      if (two && v.cols.length === 1) {
+        const hiV = Math.max(...ok.map(p => p[0])), on = ok.filter(p => p[0] === hiV).map(p => p[1]), off = ok.filter(p => p[0] !== hiV).map(p => p[1]);
+        const m1 = on.reduce((a, b) => a + b, 0) / (on.length || 1), m0 = off.reduce((a, b) => a + b, 0) / (off.length || 1);
+        const lab = feats[v.cols[0]] && feats[v.cols[0]] !== v.name ? `${x63H(v.name)} = ${x63H(lvl(v, 0))}` : `${x63H(v.name)} = 1`;
+        return `rows with ${lab} are pushed ${m1 >= m0 ? 'up' : 'down'} (mean SHAP ${x63F(m1, 3)} against ${x63F(m0, 3)} for the other rows)`;
+      }
+      return !Number.isFinite(r) || Math.abs(r) < 0.3 ? `the direction of the effect of ${x63H(v.name)} is mixed (its SHAP value does not follow its level)` : `high values of ${x63H(v.name)} push the prediction ${r > 0 ? 'up' : 'down'} (correlation of value and SHAP ${x63F(r, 2)})`;
+    });
+    let mean = parts.join('; ').replace(/^./, c => c.toUpperCase()) + '.';
+    // a large effect on few rows, and the most extreme single contribution
+    const all = X63SH.bee.V;
+    const few = all.filter(v => { const a = v.phi.map(Math.abs).sort((x, y) => y - x); const k = Math.max(1, Math.round(0.05 * a.length)); const topm = a.slice(0, k).reduce((s, x) => s + x, 0) / k, rest = a.slice(k).reduce((s, x) => s + x, 0) / Math.max(1, a.length - k); return topm > 0.05 * (X63SH.bee.xmax - X63SH.bee.xmin) && topm > 8 * rest; });
+    if (few.length) { const v = few[0], a = v.phi.map((x, r) => [Math.abs(x), x, r]).sort((p, q) => q[0] - p[0]), k = a.filter(p => p[0] > 0.5 * a[0][0]).length; mean += ` ${x63H(v.name)} has a large effect on few rows only: ${k} of the ${v.phi.length} rows move by ${x63F(a[0][1], 3)} or close to it, the others hardly at all.`; }
+    let ext = null; all.forEach(v => v.phi.forEach((x, r) => { if (!ext || Math.abs(x) > Math.abs(ext.x)) ext = { x, v: v.name, row: X63SH.idx[r] + 1 }; }));
+    if (ext) mean += ` The largest single contribution is ${x63F(ext.x, 3)} (${x63H(ext.v)}, Test Set row ${ext.row}).`;
+    mean += ` A wide band of SHAP values at the same feature value suggests interaction with other variables (see the ICE curves and the two-feature PDP). The chart is based on ${X63SH.n} Test Set rows.`;
+    return { anchor: document.getElementById('beeswarmChart').closest('.chart-container-box'), see: 'Each dot is one row: its position is the SHAP value of the variable for that row (right pushes the prediction up, left pushes it down) and its colour is the value of the variable (blue low, red high; for a 0/1 variable red = 1). The chart shows the direction of each effect and how it varies between rows, which the mean |SHAP| bars cannot show.', mean };
+  });
+  try {
+    X63_EXTRA_REFS.push('Lundberg, S. M. &amp; Lee, S.-I. (2017). A unified approach to interpreting model predictions. <i>Advances in Neural Information Processing Systems</i> 30, 4765–4774.',
+      'Friedman, J. H. &amp; Popescu, B. E. (2008). Predictive learning via rule ensembles. <i>Annals of Applied Statistics</i> 2(3), 916–954.',
+      'Goldstein, A., Kapelner, A., Bleich, J. &amp; Pitkin, E. (2015). Peeking inside the black box: visualizing statistical learning with plots of individual conditional expectation. <i>Journal of Computational and Graphical Statistics</i> 24(1), 44–65.');
+  } catch (e) {}
+})();
+/* the methods sentence: the SHAP estimator */
+(function () {
+  const o = buildMethodsSummaryText;
+  buildMethodsSummaryText = function () {
+    let t = o.apply(this, arguments);
+    try { if (typeof t === 'string' && X63SH.rows) t = t.replace(/approximate Shapley values \(Monte Carlo sampling, Strumbelj &amp; Kononenko, 2010\)|approximate Shapley values \(Monte Carlo sampling, Strumbelj & Kononenko, 2010\)/, `Shapley (SHAP) values (Lundberg and Lee 2017), estimated for ${X63SH.n} Test Set rows against a background of ${X63SH.nB} training rows by antithetic permutation sampling (Štrumbelj and Kononenko 2010; ${X63SH.pairs * 2} orderings per row${X63SH.exact ? ', exact here because the model is linear in its inputs' : ''}; the values add up to each prediction)`); } catch (e) {}
+    return t;
+  };
+})();
+/* Python: the same background rows and explained rows, with the shap library's permutation explainer */
+(function () {
+  if (typeof v45PythonScript !== 'function') return;
+  const o = v45PythonScript;
+  v45PythonScript = function () {
+    const res = o.apply(this, arguments);
+    let s = res && typeof res === 'object' && typeof res.py === 'string' ? res.py : res;
+    const back = v => { if (res && typeof res === 'object' && typeof res.py === 'string') { res.py = v; return res; } return v; };
+    try {
+      if (typeof s !== 'string' || !X63SH.rows || s.indexOf('bg = Xs_va.mean(0, keepdims=True)') < 0) return res;
+      const a = s.indexOf('    bg = Xs_va.mean(0, keepdims=True)'), b = s.indexOf('shap_v = np.abs(ex(rows).values).mean(0)');
+      if (a < 0 || b < 0) return res;
+      const repl = `    BG_ROWS = [${X63SH.bgIdx.join(', ')}]      # the background: these training rows (positions in the training set), as in 4Cast Lab
+    EX_ROWS = [${X63SH.idx.join(', ')}]      # the Test Set rows explained
+    masker = shap.maskers.Independent(Xs_tr[BG_ROWS], max_samples=len(BG_ROWS))
+    ex = shap.explainers.Permutation(pred, masker)
+    vals = ex(Xs_va[EX_ROWS], max_evals=max(2 * len(FEATURES) + 1, ${X63SH.pairs * 2} * (len(FEATURES) + 1))).values
+    `;
+      s = s.slice(0, a) + repl + s.slice(b);
+      s = s.replace('shap_v = np.abs(ex(rows).values).mean(0)', 'shap_v = np.abs(vals).mean(0)   # mean |SHAP|: agrees with 4Cast Lab within its standard errors (both are sampling estimates of the same values)');
+    } catch (e) { console.error('x63 shap py', e); }
+    return back(s);
+  };
+})();
+
+/* ---------- What's new in 6.3 (stage 3) ---------- */
+(function () {
+  try {
+    const e = Q51_NEWS.find(x => x[0] === '6.3'); if (!e) return;
+    e[2].unshift(
+      ['<b>Text columns are never left out because of their name:</b> a column such as sector_code with a few repeating values is now used as a category. AutoML lists every column it left out, with the real reason, and a <b>Use it</b> button. Reported by Panagiotis E. Goumenidis.', null, 1],
+      ['<b>Permutation importance by variable:</b> the dummies of a categorical variable are shuffled together (one bar per variable, switch to By dummy), measured on the selection metric (AUC by default, or another metric from the list), with its interpretation.', null, 1],
+      ['<b>PDP and ICE:</b> centred curves, the log-odds scale, a rug of the training rows and dashed parts where the data are few; the two-feature PDP gives the interaction H-statistic and the rate of substitution.', null, 1],
+      ['<b>More precise SHAP:</b> every Test Set row up to 500, a background of training rows, standard errors, values that add up to each prediction; a clear colour legend on the beeswarm and an interpretation under both SHAP charts.', null, 1]
+    );
+  } catch (e) { console.error('x63 s3 news', e); }
 })();
 
 </script>
