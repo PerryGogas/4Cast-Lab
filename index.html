@@ -48669,12 +48669,12 @@ async function q51ImportFile(e, forcedEncoding) {
     console.error(err);
     q51ImpEnd(J); importTypeOverrides = prev.ov;
     if (err && err.x63TooLarge && typeof X50 !== 'undefined' && X50.view) {   // v6.3 A1: AutoML shows the size message in its own box
-      try { q51SrcRestore(X50.srcBefore || prev); } catch (er) {}
+      x63A1Restore(prev);
       if (e && e.target) { try { e.target.value = ''; } catch (er) {} }
       x50WizMsg(`<b>${x50Esc(file.name)}</b>: ` + x50Esc(err.message) + (x50HasUserData() && rawData && rawData.length ? ' Your previous data are still loaded.' : ''), 'warn');
       return;
     }
-    if (err && err.x63TooLarge) { try { q51SrcRestore(prev); } catch (er) {} }
+    if (err && err.x63TooLarge) x63A1Restore(prev);
     showValidationBanner(x63ReadErrMsg(err));
     return;
   }
@@ -65684,6 +65684,12 @@ body.dark .x63-thrtbl tr.x63-on td { background: #1a3150; }
    at about 512 MB, so a larger sheet came back empty and the app said "No data rows". The zip's central
    directory gives the unpacked size of each entry without unpacking anything. */
 const X63_XLSX_LIMIT_MB = 480;
+const X63_A1 = { snap: null };
+function x63A1Restore(fallback) {
+  const P = X63_A1.snap || fallback; X63_A1.snap = null;
+  try { if (P && typeof P.file === 'string' && typeof currentDatasetFileName !== 'undefined') currentDatasetFileName = P.file; } catch (e) {}
+  try { q51SrcRestore(P); if (P && !P.src && typeof X47 !== 'undefined') { X47.source = null; x47Summaries(); } } catch (e) {}
+}
 function x63ZipSheetSizes(buffer) {
   try {
     const u = new Uint8Array(buffer), n = u.length;
@@ -65748,6 +65754,12 @@ function x63ReadErrMsg(err) {
       catch (e) { const fb = x63XlsxSizeCheck(buffer, 100); throw fb || e; }
       if (info && info.sheets && !info.sheets.some(s => !s.empty)) { const fb = x63XlsxSizeCheck(buffer, 100); if (fb) throw fb; }
       return info;
+    };
+    // the data source shown in 1 Data before this upload started, put back when the file is too large
+    const oH = handleFileUpload;
+    handleFileUpload = function (e) {
+      try { X63_A1.snap = Object.assign({ file: (typeof currentDatasetFileName !== 'undefined') ? currentDatasetFileName : '' }, q51SrcSnap()); } catch (er) { X63_A1.snap = null; }
+      return oH.apply(this, arguments);
     };
     const oW = q51XlsxInWorker;
     q51XlsxInWorker = function (buf) {                    // do not spend minutes in the background thread on a file that cannot be read
@@ -66444,7 +66456,7 @@ function x63PreprocFitSentence(imputeType, outlierType) {
 function x63SearchPhrase() {
   const st = globalState, mode = (st && st.hpMode) || getHpMode(), r = V45.run || {};
   if (mode === 'default') return 'default settings, scored by cross-validation';
-  if (mode === 'full') return r.search === 'grid' ? 'exhaustive grid search over the Full tuning grids' : `random search over the Full tuning grids, ${r.budget || v45Budget()} settings per algorithm (Bergstra and Bengio 2012)`;
+  if (mode === 'full') return r.search === 'grid' ? 'exhaustive grid search over the Full tuning grids' : `random search over the Full tuning grids, ${r.budget || v45Budget()} settings per algorithm, as in Bergstra and Bengio (2012)`;
   return 'Quick tuning: exhaustive search over a small grid';
 }
 /* the threshold, with where it came from */
@@ -66569,7 +66581,7 @@ const X63_CITE_RULES = [
   [/Kendall's coefficient of concordance W(?![^<]{0,40}\(Kendall)/, ' (Kendall and Babington Smith 1939)'],
   [/Uncertainty in the reported metrics was quantified by(?![^<]{0,300}Efron)/, ' bootstrap resampling (Efron and Tibshirani 1993; Davison and Hinkley 1997), here', 'after'],
   [/Newey-West heteroskedasticity- and autocorrelation-consistent(?! \(Newey)/, ' (Newey and West 1987)'],
-  [/by DeLong(?![^<]{0,60}1988)/, ' (DeLong, DeLong and Clarke-Pearson 1988)'],
+  [/by the DeLong test(?![^<]{0,60}1988)/, ' (DeLong, DeLong and Clarke-Pearson 1988)'],
   [/Matthews correlation coefficient(?![^<]{0,40}\(Chicco)/, ' (Chicco and Jurman 2020)'],
   [/nested cross-validation(?![^<]{0,60}Varma)/i, ' (Varma and Simon 2006)'],
   [/a Random Forest(?![^<]{0,30}Breiman)/, ' (Breiman 2001)'],
@@ -66609,6 +66621,16 @@ function x63RefList(textHtml, candidates) {
   return out.sort((a, b) => x63Norm(a).localeCompare(x63Norm(b)));
 }
 /* ---- sentences with interface words do not belong in a report ---- */
+function x63TextFixes(html) {
+  return html
+    .replace(/by DeLong; DeLong \(AUC against 0\.5\)/g, 'by the DeLong test, and against the benchmark by the DeLong test of AUC against 0.5')
+    .replace(/Test: DeLong; DeLong \(AUC against 0\.5\), at 5%/g, 'Test: the DeLong test (against the benchmark: the DeLong test of AUC against 0.5), at 5%')
+    .replace(/;\s*The box "Model used in the other tabs" at the top of this tab chooses the model the other tabs describe\./g, '.')
+    .replace(/\(DeLong \(AUC against 0\.5\)\)/g, '(DeLong test of AUC against 0.5)')
+    .replace(/the current threshold \(the slider above\)\./g, 'the threshold used in the matrices and the metrics.')
+    .replace(/, and finally how to read the numbers, the limitations and the references\./g, ', and finally how to read the numbers and the references (the limitations are part of the methods).')
+    .replace(/<div class="x49-snoopctl[^"]*">[\s\S]*?<\/div>(?=\s*<div id="x49SnoopTest")/g, '');
+}
 function x63DropUiWords(html) {
   return html.replace(/(>)([^<]+)(<)/g, (all, a, txt, b) => {
     if (!/\b(hover|hovering|click|clicking|drag|the slider moves)\b/i.test(txt)) return all;
@@ -66670,7 +66692,7 @@ function x63MethodsContent() {
   // the configuration table: one table
   secs.forEach(s => { if (/^Full configuration$/i.test(s.title)) { s.title = 'Configuration'; s.body = x63ConfigTable(); } });
   // citations, interface words
-  secs.forEach(s => { if (!/^References/i.test(s.title)) s.body = x63DropUiWords(x63ApplyCiteRules(x63SvmText(s.body))); });
+  secs.forEach(s => { if (!/^References/i.test(s.title)) s.body = x63DropUiWords(x63ApplyCiteRules(x63TextFixes(x63SvmText(s.body)))); });
   // the reference list from the registry
   const refSec = secs.find(s => /^References/i.test(s.title));
   const cand = refSec ? (refSec.body.match(/<li>([\s\S]*?)<\/li>/g) || []).map(x => x.replace(/^<li>|<\/li>$/g, '')) : [];
@@ -66683,7 +66705,7 @@ function x63SvmText(b) {
   const st = globalState; if (!st) return b;
   const lin = st.showingEnsemble ? (ensembleResultsData || []).some(r => r.id === 'svm' && (r.kernel === 'linear' || (r.params && r.params.kernel === 'linear'))) : (st.modelType === 'svm' && v46KernelOf(st.bestParams) === 'linear');
   if (!lin || v452SvmSolverChoice() !== 'exact') return b;
-  b = b.replace('SVM and SVR are solved by SMO, as LIBSVM', 'SVM and SVR are solved by SMO, as LIBSVM (with the linear kernel, the same problem is solved by an interior-point method)');
+  b = b.replace('SVM and SVR are solved by SMO, as LIBSVM', 'SVM and SVR are solved by SMO, as LIBSVM, or with the linear kernel by an interior-point method on the same problem');
   b = b.replace(/(the algorithm of LIBSVM \(Chang and Lin 2011\), with tolerance 0\.001\.)/, '$1 With the linear kernel the same problem was solved by a primal-dual interior-point method on the dual, whose matrix has rank at most the number of predictors (Ferris and Munson 2002; Mehrotra 1992), to a tighter tolerance.');
   return b;
 }
@@ -66747,7 +66769,7 @@ function x63RestructureFull(h) {
   out = out.replace(/<h2>(\d+)\.\s/g, (all, d) => { n++; map[n] = true; return `<h2>${n}. `; });
   let cur = 0;
   out = out.replace(/<h2>(\d+)\. |<h3>(\d+)\.(\d+) /g, (all, a, b, c) => { if (a) { cur = +a; return all; } return `<h3>${cur}.${c} `; });
-  out = x63DropUiWords(out);
+  out = x63TextFixes(x63DropUiWords(out));
   return x63Captions(out);
 }
 /* ---- the data section of the Full Report: rows as loaded, roles of encoded variables, time index only when used ---- */
@@ -66790,7 +66812,7 @@ function x63RestructureFull(h) {
       try {
         const D = x63DropSummary();
         const k = rawData && rawData[0] ? Object.keys(rawData[0]).length : 0;
-        if (D) h = h.replace(/<p>The dataset <b>([\s\S]*?)<\/b> has \d+ observations on (\d+) variables/, (all, name, kk) => `<p>The dataset <b>${name}</b> has ${D.loaded.toLocaleString('en-US')} rows on ${kk} variables` + ((D.removed || D.lagged) ? ` (${x63RowsSentence(D, true).replace(/^[^;]*;\s*/, '')})` : ''));
+        if (D) h = h.replace(/<p>The dataset <b>([\s\S]*?)<\/b> has \d+ observations on (\d+) variables/, (all, name, kk) => `<p>The dataset <b>${name}</b> has ${D.loaded.toLocaleString('en-US')} rows on ${kk} variables` + ((D.removed || D.lagged) ? `: ${D.removed ? `${D.removed.toLocaleString('en-US')} were removed by listwise deletion (missing ${D.perCol.map(([c, n]) => `${x63E(c)}: ${n}`).join(', ')})${D.pos !== null ? `, of which ${D.pos} positive` : ''}` : ''}${D.removed && D.lagged ? ', and ' : ''}${D.lagged ? `${D.lagged.toLocaleString('en-US')} leading rows were used up by constructed lags or changes` : ''}, so ${D.used.toLocaleString('en-US')} are used` : ''));
         const st = globalState;
         const timeUsed = (st && st.splitStrategy === 'time_series') || (typeof v48PanelActive === 'function' && v48PanelActive()) || (typeof importColumnTypes !== 'undefined' && Object.values(importColumnTypes || {}).indexOf('date') >= 0 && st && st.timeOrdered);
         if (!timeUsed) h = h.replace(/<h3>(\d+)\.(\d+) Time index and data integrity<\/h3>[\s\S]*?(?=<h3>)/, (all, a) => `<h3>${a}.2 Time order</h3><p>Rows treated as exchangeable (random split); no time order used.</p>`);
@@ -66858,7 +66880,7 @@ const X63_PY_STACKW = `class AppStackingW(ClassifierMixin, BaseEstimator):
           if (r.py.indexOf('AppStackingW(seed=') >= 0) {
             if (r.py.indexOf('ClassifierMixin') < 0 || !/from sklearn\.base import[^\n]*ClassifierMixin/.test(r.py)) r.py = r.py.replace('from sklearn.base import is_classifier', 'from sklearn.base import is_classifier, BaseEstimator, ClassifierMixin');
             r.py = r.py.replace('def make_model(X, y):', X63_PY_STACKW + 'def make_model(X, y):');
-            r.py = r.py.replace('# NOTE: Stacking: the same two base learners and meta-learner on out-of-fold predictions; the folds are drawn differently.', '# NOTE: Stacking with class weights: AppStackingW (above) uses the weights in both base learners and the meta-learner, as 4Cast Lab; the folds are drawn differently.');
+            r.py = r.py.replace(/# NOTE: Stacking: the same two base learners and meta-learner on out-of-fold predictions; the\n#\s+folds are drawn differently\./, '# NOTE: Stacking with class weights: AppStackingW (above) uses the weights in both base\n#   learners and the meta-learner, as 4Cast Lab; the folds are drawn differently.');
           }
         }
       } catch (e) { console.error('x63 py stacking', e); }
