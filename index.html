@@ -67072,6 +67072,1388 @@ function x63SnoopMethodsResult() {
 })();
 
 </script>
+<style id="v63s2-style">
+/* ===== v6.3 stage 2: A12 to A15, A19, A20, A28, A30 ===== */
+:root, body { --x63-note-c: color-mix(in srgb, var(--text, #1e293b) 84%, transparent); }
+body.dark { --x63-note-c: color-mix(in srgb, var(--text, #e2e8f0) 84%, transparent); }
+
+/* ---------- A14: notes under tables and charts, readable ---------- */
+.w44-note, .v45-note, .x53-note, .v46-note, .x62-note, .boot-note, .x50-note, .x63-note, .x47-note-key, .w44-howto, .v462-cmnote, .x63-fnote {
+  font-size: 13.5px !important; line-height: 1.5 !important; color: var(--x63-note-c) !important;
+}
+.w44-note b, .v45-note b, .v46-note b, .x62-note b, .boot-note b, .x50-note b, .x63-note b, .x63-fnote b { color: var(--text, #1e293b); }
+
+/* ---------- A15: the interpretation box (option A) ---------- */
+.x63-interp { position: relative; margin: 12px 0 4px; padding: 11px 16px 12px 16px; background: #EAF1FD !important; border: 0 !important; border-left: 4px solid #2563EB !important; border-radius: 8px !important;
+  font-size: 14px !important; line-height: 1.6 !important; color: var(--text, #1e293b) !important; text-align: left; }
+.x63-interp .x63-ih { font-family: inherit; line-height: 1.4; display: flex; align-items: center; gap: 7px; margin: 0 0 4px; padding-right: 76px; font-size: 11.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #1D4ED8; }
+.x63-interp .x63-ih svg { flex: 0 0 auto; }
+.x63-interp .x63-icopy { all: unset; box-sizing: border-box; width: auto !important; display: inline-block; position: absolute; top: 8px; right: 10px; font-size: 12px; font-weight: 600; padding: 2px 9px; line-height: 1.5; border-radius: 6px; background: #fff; color: #1D4ED8; border: 1px solid #b9cdf5; cursor: pointer; text-transform: none; letter-spacing: 0; }
+.x63-interp .x63-icopy:hover { background: #dbe7fb; }
+.x63-interp .x63-ib { padding-right: 4px; }
+.x63-interp .x63-ib p { margin: 0 0 6px; }
+.x63-interp .x63-ib p:last-child { margin-bottom: 0; }
+.x63-interp .x63-k { font-weight: 700; color: #1e3a8a; }
+.x63-interp b { font-weight: 700; }
+body.dark .x63-interp { background: #12233f !important; border-left-color: #60a5fa !important; color: #e5ecf6 !important; }
+body.dark .x63-interp .x63-ih { color: #93c5fd; }
+body.dark .x63-interp .x63-k { color: #bfdbfe; }
+body.dark .x63-interp .x63-icopy { background: #0d1a30; color: #93c5fd; border-color: #31558f; }
+body.dark .x63-interp .x63-icopy:hover { background: #1a3157; }
+@media print { .x63-interp { background: transparent !important; border-left: 0 !important; padding: 4px 0 !important; } .x63-interp .x63-ih, .x63-interp .x63-icopy { display: none !important; } }
+
+/* ---------- A13: one frame per table ---------- */
+.x63-frame { background: color-mix(in srgb, var(--bg, #f1f5f9) 55%, var(--card, #fff)); border: 1px solid var(--border, #e2e8f0); border-radius: 9px; padding: 13px 16px 15px; margin: 18px 0 0; min-width: 0; }
+.x63-frame:first-child { margin-top: 6px; }
+.x63-frame > .x63-ftitle, .x63-frame > h4.x63-ftitle { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin: 0 0 4px !important; font-size: 15.5px !important; font-weight: 700 !important; color: var(--text, #1e293b) !important; }
+.x63-frame .x63-fsub { font-size: 13px; color: var(--x63-note-c); margin: 0 0 10px; line-height: 1.45; }
+.x63-frame .table-container { margin-top: 6px; }
+body.dark .x63-frame { background: color-mix(in srgb, var(--bg, #0f172a) 60%, var(--card, #1e293b)); }
+@media print { .x63-frame { border: 0; padding: 0; background: transparent; } }
+
+/* ---------- A12: Ranks by criterion, one fixed blue scale ---------- */
+table.x622-heat td.x63-hb { font-variant-numeric: tabular-nums; }
+
+/* ---------- A20: Clean view hides the boxes and the notes, keeps frames, tables and warnings ---------- */
+html body.v46-res-only.v46-res-only .x63-interp.x63-interp,
+html body.v46-res-only.v46-res-only .w44-plain.w44-plain,
+html body.v46-res-only.v46-res-only .x53-plain.x53-plain { display: none !important; }
+html body.v46-res-only .v46-note:not(:has([class*="warn"])), html body.v46-res-only .x62-note:not(:has([class*="warn"])),
+html body.v46-res-only .x50-note:not(:has([class*="warn"])), html body.v46-res-only .x63-note, html body.v46-res-only .x63-fnote,
+html body.v46-res-only .x47-note-key, html body.v46-res-only .v462-cmnote, html body.v46-res-only .x63-cmlegend { display: none !important; }
+
+/* ---------- A30: confusion matrices ---------- */
+.x63-cmwrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 430px), 1fr)); gap: 16px; align-items: start; }
+.x63-cmwrap > .x63-frame { margin-top: 0; }
+.x63-cmtbl { border-collapse: separate; border-spacing: 4px; width: 100%; margin: 4px 0 2px; table-layout: fixed; }
+.x63-cmtbl th { font-size: 12.5px; font-weight: 600; color: var(--x63-note-c); padding: 4px 6px; text-align: center; vertical-align: middle; background: transparent !important; border: 0 !important; }
+.x63-cmtbl th.x63-cmrh { text-align: right; width: 22%; }
+.x63-cmtbl th.x63-cmtot, .x63-cmtbl td.x63-cmtot { width: 13%; }
+.x63-cmtbl td { text-align: center !important; vertical-align: middle !important; padding: 10px 6px !important; border-radius: 8px; border: 0 !important; }
+.x63-cmtbl td.x63-cmc { height: 128px; }
+.x63-cmtbl .x63-cmname { font-size: 11px; font-variant: small-caps; text-transform: lowercase; letter-spacing: .04em; font-weight: 600; opacity: .92; line-height: 1.25; }
+.x63-cmtbl .x63-cmn { font-size: 32px; font-weight: 700; line-height: 1.15; margin: 2px 0; font-variant-numeric: tabular-nums; }
+.x63-cmtbl .x63-cmr { font-size: 17.5px; font-weight: 700; line-height: 1.25; }
+.x63-cmtbl .x63-cmof { font-size: 11.5px; opacity: .85; line-height: 1.3; margin-top: 1px; }
+.x63-cmtbl td.x63-cmtot { font-size: 15px; font-weight: 700; color: var(--text, #1e293b); background: color-mix(in srgb, var(--border, #e2e8f0) 45%, transparent) !important; }
+.x63-cmtbl td.x63-cmall { font-size: 15px; font-weight: 700; }
+.x63-cmmet { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13.5px; }
+.x63-cmmet td { padding: 4px 8px !important; border-bottom: 1px solid var(--border, #e2e8f0); background: transparent !important; }
+.x63-cmmet td:nth-child(2) { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.x63-cmmet .x63-cmf { font-size: 11.5px; color: var(--x63-note-c); font-weight: 400; margin-left: 6px; }
+.x63-cmlegend { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; margin-top: 10px; font-size: 13px; color: var(--x63-note-c); }
+.x63-cmlegend .x63-sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: -2px; margin-right: 5px; }
+.x63-cmsub2 { font-size: 13px; color: var(--x63-note-c); margin: -4px 0 8px; }
+.x63-cmk { overflow-x: auto; }
+.x63-cmk .x63-cmtbl td.x63-cmc { height: 78px; }
+.x63-cmk .x63-cmtbl .x63-cmn { font-size: 22px; }
+.x63-cmk .x63-cmtbl .x63-cmr { font-size: 14px; }
+
+/* ---------- A28: Reports tab buttons ---------- */
+.x63-rrow { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 10px 0 4px; }
+.x63-rlbl { font-size: 13px; font-weight: 700; color: var(--text, #1e293b); min-width: 104px; }
+.x63-seg { display: inline-flex; border: 1px solid var(--accent, #0284c7); border-radius: 8px; overflow: hidden; }
+.x63-seg button { all: unset; cursor: pointer; padding: 7px 16px; font-size: 13.5px; font-weight: 600; color: var(--accent, #0284c7); background: var(--card, #fff); min-width: 128px; text-align: center; }
+.x63-seg button + button { border-left: 1px solid var(--accent, #0284c7); }
+.x63-seg button.on { background: var(--accent, #0284c7); color: #fff; }
+.x63-seg button:focus-visible { outline: 2px solid var(--accent, #0284c7); outline-offset: 2px; }
+.x63-obtn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 7px; padding: 6px 13px; font-size: 13px; font-weight: 600; border-radius: 7px; border: 1px solid var(--border, #cbd5e1); background: var(--card, #fff); color: var(--text, #1e293b); }
+.x63-obtn:hover:not([disabled]) { border-color: var(--accent, #0284c7); color: var(--accent, #0284c7); }
+.x63-obtn[disabled] { opacity: .45; cursor: not-allowed; }
+.x63-obtn svg { flex: 0 0 auto; }
+.x63-rshow { font-size: 13px; color: var(--x63-note-c); margin: 4px 0 2px 116px; }
+.x63-rshow.x63-old { color: #b45309; font-weight: 600; }
+.x63-rdesc { font-size: 13px; color: var(--x63-note-c); margin: 2px 0; line-height: 1.5; }
+body.dark .x63-rshow.x63-old { color: #f6b04a; }
+@media (max-width: 640px) { .x63-rshow { margin-left: 0; } }
+.x49-test.x63-frame { border: 1px solid var(--border, #e2e8f0) !important; border-left: 1px solid var(--border, #e2e8f0) !important; background: color-mix(in srgb, var(--bg, #f1f5f9) 55%, var(--card, #fff)) !important; box-shadow: none !important; }
+body.dark .x49-test.x63-frame { background: color-mix(in srgb, var(--bg, #0f172a) 60%, var(--card, #1e293b)) !important; }
+#cmCard .x63-cmcard ~ #cmPositiveClassNote, #cmCard:has(.x63-cmcard) #cmPositiveClassNote { display: none !important; }
+.report-view .x63-interp { background: transparent !important; border-left: 0 !important; padding: 0 !important; margin: 6px 0 10px !important; font-size: inherit !important; }
+.report-view .x63-interp .x63-ih, .report-view .x63-interp .x63-icopy, .report-view .x63-interp .x63-see, .report-view .x63-interp .x63-k { display: none !important; }
+details.x63-dframe > summary { margin: -2px 0 6px; }
+.x63-oldrow { display: none !important; }
+#q54ZipBtn.x63-obtn { width: auto !important; }
+/* A19: in Core, "What you see" replaces the "How to read this" line of the card */
+body.view-core .card:has(.x63-interp .x63-see) > .w44-howto, body.view-core .card:has(.x63-interp .x63-see) .w44-howto { display: none !important; }
+
+</style>
+<script id="v63s2-layer">
+/* ===== v6.3 stage 2 ===== */
+/* =====================================================================
+   v6.3 stage 2, core: A12 (blue heat map), A13 (one frame per table),
+   A14 (readable notes, CSS only), A15 (interpretation box, option A),
+   A20 (Clean view hides boxes and notes). One pass, run after every
+   change of the results area, does the decorating; it is idempotent.
+   ===================================================================== */
+const X63B = window.X63B = { busy: false, obs: null, timer: null, passes: 0, dark: null };
+const X63_BULB = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/></svg>';
+function x63H(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+function x63Dp() { return 3; }                       // fmtMetric applies the decimal-places setting (s62D)
+function x63F(v, d) { if (!Number.isFinite(v)) return 'N/A'; try { return fmtMetric(v, d == null ? x63Dp() : d); } catch (e) { return v.toFixed(d == null ? 3 : d); } }
+function x63P(p) { return !Number.isFinite(p) ? 'N/A' : p < 0.001 ? '< 0.001' : '= ' + p.toFixed(3); }
+function x63Pct(v, d) { return Number.isFinite(v) ? (100 * v).toFixed(d == null ? 1 : d) + '%' : 'N/A'; }
+function x63Num(s) { if (s == null) return NaN; const m = String(s).replace(/−/g, '-').replace(/,(?=\d{3}\b)/g, '').match(/-?\d+(?:\.\d+)?(?:e-?\d+)?/i); return m ? parseFloat(m[0]) : NaN; }
+
+/* ---------- A15: the box ---------- */
+function x63BoxHead() {
+  return `<div class="x63-ih no-print">${X63_BULB}<span>Interpretation</span></div><button type="button" class="x63-icopy no-print" onclick="x63CopyInterp(this)" title="Copy the interpretation as plain sentences, ready to paste into a paper">⧉ Copy</button>`;
+}
+function x63SeeMean(see, mean) {
+  return (see ? `<p class="x63-see no-print"><span class="x63-k">What you see.</span> ${see}</p>` : '') +
+         (mean ? `<p class="x63-mean"><span class="x63-k no-print">What it means here.</span> ${mean}</p>` : '');
+}
+function x63BoxHTML(body, key, cls) {
+  return `<div class="x63-interp${cls ? ' ' + cls : ''}"${key ? ` data-x63k="${x63H(key)}"` : ''}>${x63BoxHead()}<div class="x63-ib">${body}</div></div>`;
+}
+/* an element the app already fills with a narrative becomes a box (its text is kept) */
+function x63Boxify(el) {
+  if (!el || !el.textContent.trim()) return false;
+  if (el.querySelector(':scope > .x63-ib')) return false;
+  el.classList.add('x63-interp');
+  let html = el.innerHTML.replace(/^\s*<b>\s*In plain words:?\s*<\/b>\s*/i, '');
+  html = html.replace(/p = &lt; 0\.001|p = < 0\.001/g, 'p &lt; 0.001');                       // Kendall's W line said "p = < 0.001"
+  el.innerHTML = x63BoxHead() + `<div class="x63-ib">${html}</div>`;
+  return true;
+}
+/* plain sentences of a box: labels and buttons left out */
+function x63InterpText(box, meanOnly) {
+  if (!box) return '';
+  const ib = box.querySelector('.x63-ib') || box;
+  const c = ib.cloneNode(true);
+  c.querySelectorAll('.x63-k, button, .no-copy').forEach(x => x.remove());
+  c.querySelectorAll('br').forEach(x => x.replaceWith(' '));
+  if (meanOnly && c.querySelector('.x63-mean')) c.querySelectorAll('.x63-see').forEach(x => x.remove());
+  const paras = Array.from(c.querySelectorAll(':scope > p'));
+  const txt = paras.length ? paras.map(p => p.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n\n') : c.textContent.replace(/\s+/g, ' ').trim();
+  return txt.replace(/\s+([.,;])(?=\s|$)/g, '$1').replace(/\.\.(?=\s|$)/g, '.');
+}
+window.x63CopyInterp = function (btn) {
+  const box = btn && btn.closest('.x63-interp'); if (!box) return;
+  const t = x63InterpText(box, false);
+  const done = () => { try { const o = btn.textContent; btn.textContent = '✓ Copied'; setTimeout(() => { btn.textContent = o; }, 1400); } catch (e) {} };
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(() => { try { v41CopyFallback(t, done); } catch (e) {} });
+    else v41CopyFallback(t, done);
+  } catch (e) { try { v41CopyFallback(t, done); } catch (e2) {} }
+};
+/* put (or refresh) a box after an anchor element; returns the box */
+function x63PutBox(anchor, key, body, where) {
+  if (!anchor || !anchor.parentElement) return null;
+  const parent = where === 'inside' ? anchor : anchor.parentElement;
+  let box = parent.querySelector(`:scope > .x63-interp[data-x63k="${key}"]`);
+  document.querySelectorAll(`.x63-interp[data-x63k="${key}"]`).forEach(b => { if (b !== box) b.remove(); });
+  if (!body) { if (box) box.remove(); return null; }
+  if (box && box.dataset.x63b === body) return box;
+  if (!box) {
+    const d = document.createElement('div'); d.innerHTML = x63BoxHTML('', key, 'x63-a19'); box = d.firstChild;
+    if (where === 'inside') anchor.appendChild(box); else anchor.insertAdjacentElement('afterend', box);
+  }
+  box.querySelector('.x63-ib').innerHTML = body; box.dataset.x63b = body;
+  return box;
+}
+
+/* ---------- A12: one fixed blue scale (rank 1 deepest) ---------- */
+function x63Blue(t, dark) {
+  const S = dark ? [[30, 41, 59], [30, 64, 140], [37, 99, 235]] : [[239, 246, 255], [147, 197, 253], [30, 64, 175]];
+  const u = Math.max(0, Math.min(1, t)), a = u < 0.5 ? S[0] : S[1], b = u < 0.5 ? S[1] : S[2], w = u < 0.5 ? u / 0.5 : (u - 0.5) / 0.5;
+  return a.map((x, i) => Math.round(x + (b[i] - x) * w));
+}
+function x63RanksBlue() {
+  const tb = document.querySelector('#v45RankBox table.x622-heat'); if (!tb || !tb.tBodies[0]) return false;
+  const dark = document.body.classList.contains('dark');
+  const rows = Array.from(tb.tBodies[0].rows); if (rows.length < 2) return false;
+  const sig = (dark ? 'd' : 'l') + rows.length + ':' + rows.map(r => r.textContent).join('|').length;
+  const ncol = rows[0].cells.length;
+  let changed = false;
+  for (let c = 1; c < ncol; c++) {
+    const vals = rows.map(r => x63Num(r.cells[c] ? r.cells[c].textContent : ''));
+    const fin = vals.filter(Number.isFinite); if (!fin.length) continue;
+    const lo = Math.min(...fin), hi = Math.max(...fin);
+    rows.forEach((r, i) => {
+      const td = r.cells[c]; if (!td || !Number.isFinite(vals[i])) return;
+      const t = hi > lo ? (hi - vals[i]) / (hi - lo) : 1;
+      const rgb = x63Blue(t, dark), bg = `rgb(${rgb.join(',')})`;
+      const col = dark ? (t > 0.15 ? '#ffffff' : '#dbe4f0') : (t > 0.55 ? '#ffffff' : '#1e293b');
+      if (td.dataset.x63hb === sig + bg) return;
+      td.style.setProperty('background', bg, 'important'); td.style.setProperty('color', col, 'important');
+      td.style.fontWeight = t > 0.8 ? '700' : ''; td.classList.add('x63-hb'); td.dataset.x63hb = sig + bg; changed = true;
+    });
+  }
+  return changed;
+}
+
+/* ---------- A13: frames ---------- */
+/* group each heading (direct child of box matching headSel) with the siblings after it into a frame */
+function x63Sectionize(box, headSel, stopSel) {
+  if (!box) return false;
+  let changed = false;
+  const kids = Array.from(box.children);
+  kids.forEach((h, i) => {
+    if (!h.matches(headSel) || h.parentElement !== box) return;
+    const fr = document.createElement('div'); fr.className = 'x63-frame';
+    box.insertBefore(fr, h);
+    h.classList.add('x63-ftitle'); fr.appendChild(h);
+    let n = fr.nextElementSibling;
+    while (n && !n.matches(headSel) && !(stopSel && n.matches(stopSel))) { const nx = n.nextElementSibling; fr.appendChild(n); n = nx; }
+    changed = true;
+  });
+  return changed;
+}
+/* wrap one element into a frame with a title */
+function x63Wrap(el, title, sub) {
+  if (!el || !el.parentElement || el.parentElement.classList.contains('x63-frame')) return false;
+  const fr = document.createElement('div'); fr.className = 'x63-frame';
+  el.parentElement.insertBefore(fr, el);
+  if (title) { const t = document.createElement('div'); t.className = 'x63-ftitle'; t.innerHTML = title; fr.appendChild(t); }
+  if (sub) { const s = document.createElement('div'); s.className = 'x63-fsub'; s.innerHTML = sub; fr.appendChild(s); }
+  fr.appendChild(el);
+  return true;
+}
+/* a block that is already a natural unit becomes a frame in place */
+function x63AsFrame(el, titleSel) {
+  if (!el || el.classList.contains('x63-frame')) return false;
+  el.classList.add('x63-frame');
+  const t = titleSel ? el.querySelector(titleSel) : null; if (t) t.classList.add('x63-ftitle');
+  return true;
+}
+/* a note that follows a frame belongs to it */
+function x63PullNotes(frameSel, noteSel) {
+  let ch = false;
+  document.querySelectorAll(frameSel).forEach(fr => {
+    let n = fr.nextElementSibling;
+    while (n && n.matches(noteSel)) { const nx = n.nextElementSibling; fr.appendChild(n); n = nx; ch = true; }
+  });
+  return ch;
+}
+function x63Frames() {
+  let ch = false;
+  const q = s => document.querySelector(s);
+  // XAI: the two ranking tables
+  const fro = q('#featureRankingOutput');
+  if (fro && fro.querySelector('table')) ch = x63Wrap(fro, 'Scores of each feature by criterion') || ch;
+  const rb = q('#v45RankBox');
+  if (rb && rb.querySelector('table')) {
+    ch = x63AsFrame(rb, ':scope > h4') || ch;
+    const note = rb.querySelector(':scope > .v45-note');
+    if (note && !rb.querySelector(':scope > .x63-fnote') && /Kendall/.test(note.textContent)) {
+      const d = document.createElement('div'); d.className = 'x63-fnote';
+      d.textContent = 'Ranks: 1 = most important; ties share the average rank. ' + (rb.querySelectorAll('tbody tr').length) + ' features; the dummies of a categorical variable are ranked separately.';
+      note.insertAdjacentElement('beforebegin', d); ch = true;
+    }
+  }
+  // Model tab: classes, the main table, the fold panel
+  const cs = q('#v46ClassSplit'); if (cs && cs.querySelector('table') && !cs.classList.contains('x63-frame')) { ch = x63AsFrame(cs) || ch; if (!cs.querySelector(':scope > .x63-ftitle')) { const t = document.createElement('div'); t.className = 'x63-ftitle'; t.textContent = 'Rows of each class'; cs.insertBefore(t, cs.firstChild); } }
+  const mo = q('#metricsOutput');
+  if (mo && mo.querySelector('.v46-tblwrap, table') && !mo.querySelector(':scope > .x63-frame')) {
+    const first = mo.querySelector(':scope > .v46-tblwrap') || mo.querySelector(':scope > table, :scope > .table-container');
+    if (first) {
+      const fr = document.createElement('div'); fr.className = 'x63-frame';
+      mo.insertBefore(fr, first);
+      const t = document.createElement('div'); t.className = 'x63-ftitle'; t.textContent = 'Scores of each model: CV, training and Test Set'; fr.appendChild(t);
+      let n = first; while (n && !n.matches('details, .x63-frame')) { const nx = n.nextElementSibling; fr.appendChild(n); n = nx; }
+      ch = true;
+    }
+  }
+  document.querySelectorAll('details.v46-foldpanel, details.v46-cvcmp, details.v46-rocin').forEach(d => { if (!d.classList.contains('x63-frame')) { d.classList.add('x63-frame', 'x63-dframe'); ch = true; } });
+  // tests: every .x49-test block is one table with its title and its note
+  document.querySelectorAll('#v452Right .x49-test').forEach(b => { if (!b.closest('.x63-frame') || b.closest('details') === b.closest('.x63-frame')) { if (!b.classList.contains('x63-frame') && b.querySelector('table')) { b.classList.add('x63-frame'); const t = b.querySelector(':scope > .x49-test-title'); if (t) t.classList.add('x63-ftitle'); ch = true; } } });
+  ch = x63PullNotes('#v452Right .x49-test.x63-frame', '.v46-note:not(.x63-keepout)') || ch;
+  // ROC, calibration: one block per set
+  document.querySelectorAll('#v452Right .v46-rocblock').forEach(b => { ch = x63AsFrame(b, ':scope > .v46-roctitle') || ch; });
+  // Overfitting check: the summary table and the table of all models
+  const of = q('#x491OfOut');
+  if (of && of.querySelector('table.x491-oft') && !of.querySelector(':scope > .x63-frame')) {
+    const kids = Array.from(of.children), cut = kids.findIndex(k => k.matches('.x49-sub'));
+    if (cut > 0) {
+      const f1 = document.createElement('div'); f1.className = 'x63-frame'; of.insertBefore(f1, kids[0]);
+      const t1 = document.createElement('div'); t1.className = 'x63-ftitle'; t1.textContent = 'Checks of the selected model'; f1.appendChild(t1);
+      kids.slice(0, cut).forEach(k => { if (!k.matches('.x491-of-run')) f1.appendChild(k); });
+      const f2 = document.createElement('div'); f2.className = 'x63-frame'; of.insertBefore(f2, kids[cut]);
+      kids.slice(cut).forEach(k => f2.appendChild(k)); kids[cut].classList.add('x63-ftitle');
+      const run = of.querySelector(':scope > .x491-of-run'); if (run) of.insertBefore(run, f2);
+      ch = true;
+    }
+  }
+  // Predictions: one frame per set
+  const pt = q('#predTablesCard'); if (pt) ch = x63Sectionize(pt, 'h4', '.x63-interp:not(.x63-a19-in)') || ch;
+  // Residual diagnostics, benchmark comparison (regression)
+  const dg = q('#diagOutput'); if (dg) ch = x63Sectionize(dg, 'h4.v45-samp') || ch;
+  const bo = q('#benchmarkOutput');
+  if (bo && bo.querySelector('table') && !bo.querySelector('.x63-frame')) { ch = x63Sectionize(bo, '.x49-sub') || ch; }
+  // Bootstrap experiments
+  document.querySelectorAll('#tabBootstrap .boot-exp, #tabBootstrap .boot-result').forEach(b => { if (b.querySelector('table')) ch = x63AsFrame(b, 'h4, .boot-title') || ch; });
+  return ch;
+}
+
+/* ---------- A15: the narratives the app already writes become boxes ---------- */
+function x63NarrativeBoxes() {
+  let ch = false;
+  document.querySelectorAll('#v452Right .x53-plain, #v452Right .w44-plain').forEach(e => { ch = x63Boxify(e) || ch; });
+  const kw = document.querySelector('#v45RankBox > .v45-note'); if (kw && /Kendall/.test(kw.textContent)) ch = x63Boxify(kw) || ch;
+  document.querySelectorAll('#metricsOutput .v46-note').forEach(n => {
+    if (!/ is selected by CV/.test(n.textContent) || n.closest('details') || n.querySelector(':scope > .x63-ib')) return;
+    // the sentences about using the table stay a note; the reading goes into the box (A15: no UI words in a box)
+    const tmp = document.createElement('div'); tmp.innerHTML = n.innerHTML;
+    const parts = tmp.innerHTML.split(/(?<=\.)\s+(?=[A-Z<])/);
+    const ui = parts.filter(t => /\b(click|hover|the box|tab describe|sort)\b/i.test(t.replace(/<[^>]+>/g, '')));
+    const keep = parts.filter(t => ui.indexOf(t) < 0);
+    if (ui.length && keep.length) {
+      n.innerHTML = keep.join(' ');
+      const note = document.createElement('div'); note.className = 'v46-note x63-uinote'; note.innerHTML = ui.join(' ');
+      n.insertAdjacentElement('afterend', note);
+    }
+    ch = x63Boxify(n) || ch;
+  });
+  document.querySelectorAll('#v46EvalOutput > .v46-evalsum').forEach(n => { ch = x63Boxify(n) || ch; });
+  document.querySelectorAll('#x49SnoopTest .v46-note, #x49SnoopCv .v46-note').forEach(n => {
+    if (/largest average advantage over the benchmark|^\s*Reality Check [\d.]/.test(n.textContent)) { n.classList.add('x63-keepout'); ch = x63Boxify(n) || ch; }
+  });
+  return ch;
+}
+
+/* ---------- A20: the ¶ of each card also holds the boxes and the notes ---------- */
+const X63_NOTE_SEL = '.v46-note, .x62-note, .x50-note, .x63-note, .x63-fnote, .x47-note-key, .v462-cmnote';
+x47CleanHints = function () {
+  document.querySelectorAll('.x47-cvq').forEach(e => e.remove());
+  if (!V45.resOnly) return;
+  const SEL = '.x47-cv-x, ' + Q54_CV_CLASSES + ', .x63-interp, ' + X63_NOTE_SEL;
+  document.querySelectorAll('#v452Right .card, #leftPanel .x47-pane').forEach(card => {
+    const hid = Array.from(card.querySelectorAll(SEL))
+      .filter(e => !e.parentElement.closest('.x47-cv-x, .x63-interp') && !e.querySelector('[class*="warn"]') && e.textContent.trim().length > 20 && e.offsetParent === null);
+    if (!hid.length) return;
+    const head = card.querySelector('h3, .x47-panehead h2, h4'); if (!head) return;
+    let txt = hid.map(e => e.classList.contains('x63-interp') ? 'Interpretation: ' + x63InterpText(e, false).replace(/\n+/g, ' ') : e.textContent.replace(/\s+/g, ' ').trim()).filter((v, i, a) => a.indexOf(v) === i).join('  ');
+    if (txt.length > 4000) txt = txt.slice(0, 3990) + '…';
+    const q = document.createElement('span');
+    q.className = 'info-hint x47-cvq'; q.textContent = '¶';
+    q.dataset.v41text = 'Text hidden by Clean view: ' + txt;
+    q.setAttribute('tabindex', '0'); q.setAttribute('role', 'button'); q.setAttribute('aria-label', 'Text hidden by Clean view');
+    head.appendChild(q);
+  });
+};
+
+/* ---------- the pass ---------- */
+const X63_PASS = [];                                // later parts push { name, fn } (fn returns true when it changed the page)
+function x63Pass() {
+  X63B.timer = null;
+  if (X63B.busy) return;
+  X63B.busy = true; X63B.passes++;
+  let ch = false;
+  const run = (n, f) => { try { ch = !!f() || ch; } catch (e) { console.error('x63 ' + n, e); } };
+  try {
+    run('a30', () => typeof x63CmPass === 'function' ? x63CmPass() : false);
+    run('frames', x63Frames);
+    run('boxes', x63NarrativeBoxes);
+    X63_PASS.forEach(p => run(p.name, p.fn));
+    run('blue', x63RanksBlue);
+    if (ch && V45.resOnly) run('clean', () => { x47CleanHints(); return false; });
+  } finally {
+    if (X63B.obs) X63B.obs.takeRecords();
+    X63B.busy = false;
+  }
+}
+function x63Schedule(ms) { if (X63B.timer) clearTimeout(X63B.timer); X63B.timer = setTimeout(x63Pass, ms == null ? 120 : ms); }
+window.x63Schedule = x63Schedule;
+(function () {
+  const start = () => {
+    const root = document.getElementById('v452Right') || document.body;
+    X63B.obs = new MutationObserver(recs => {
+      if (X63B.busy) return;
+      if (recs.every(r => r.target && r.target.closest && r.target.closest('.x47-cvq, .x63-icopy, .chartjs-tooltip, #v41Pop'))) return;
+      x63Schedule();
+    });
+    X63B.obs.observe(root, { childList: true, subtree: true });
+    new MutationObserver(() => { const d = document.body.classList.contains('dark'); if (d !== X63B.dark) { X63B.dark = d; x63Schedule(30); } }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    x63Schedule(400);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+
+/* =====================================================================
+   v6.3 stage 2, A30: confusion matrices. On screen one combined matrix
+   per set (count, rate and % of the actual row in each cell), its
+   metrics under it, one frame per set. In reports and Copy two journal
+   tables per set: a (counts) and b (percentages of the actual class).
+   ===================================================================== */
+const X63CM = window.X63CM = { cur: null, bare: false, metrics: true };
+function x63ClsNames() {
+  const st = globalState || {}, tgt = st.targetName ? String(st.targetName) : '';
+  let pl = null, nl = null;
+  try { pl = currentPositiveLabel; nl = currentNegativeLabel; } catch (e) {}
+  const mk = (lbl, code, pos) => {
+    const s = lbl == null || lbl === '' ? String(code) : String(lbl), named = s !== String(code);
+    return { code, txt: named ? s : String(code), head: named ? `${s} (${code})` : (tgt ? `${code} (${pos ? tgt : 'no ' + tgt})` : String(code)),
+      of: named ? `of actual ${s}` : `of actual ${code}s`, plural: named ? `"${s}" cases` : `${code}s` };
+  };
+  return [mk(nl, 0, false), mk(pl, 1, true)];
+}
+function x63Shade(f, good, dark) {
+  const L = good ? (dark ? [[30, 41, 59], [37, 99, 235]] : [[219, 234, 254], [29, 78, 216]]) : (dark ? [[44, 36, 22], [180, 83, 9]] : [[254, 243, 199], [180, 83, 9]]);
+  const u = Number.isFinite(f) ? Math.max(0, Math.min(1, f)) : 0;
+  const c = L[0].map((x, i) => Math.round(x + (L[1][i] - x) * u));
+  return { bg: `rgb(${c.join(',')})`, fg: dark ? '#f1f5f9' : (u > 0.5 ? '#ffffff' : '#1e293b') };
+}
+const X63_CM_NAMES = { tn: 'True negative', fp: 'False positive · false alarm', fn: 'False negative · missed', tp: 'True positive · caught' };
+const X63_CM_RATES = { tn: 'Specificity', fp: 'False positive rate', fn: 'False negative rate', tp: 'Sensitivity' };
+function x63CmNorm(cm) { return { tn: cm.tn | 0, fp: cm.fp | 0, fn: cm.fn | 0, tp: cm.tp | 0 }; }
+function x63CmStats(cm) {
+  const a0 = cm.tn + cm.fp, a1 = cm.fn + cm.tp, p0 = cm.tn + cm.fn, p1 = cm.fp + cm.tp, n = a0 + a1;
+  const r = (a, b) => b > 0 ? a / b : NaN;
+  const sens = r(cm.tp, a1), spec = r(cm.tn, a0), prec = r(cm.tp, p1), npv = r(cm.tn, p0);
+  const f1 = Number.isFinite(prec) && Number.isFinite(sens) && prec + sens > 0 ? 2 * prec * sens / (prec + sens) : NaN;
+  let c = { cFP: 1, cFN: 1 }; try { c = v45Costs(); } catch (e) {}
+  return { a0, a1, p0, p1, n, sens, spec, prec, npv, f1, acc: r(cm.tp + cm.tn, n), bal: Number.isFinite(sens) && Number.isFinite(spec) ? (sens + spec) / 2 : NaN,
+    fpr: r(cm.fp, a0), fnr: r(cm.fn, a1), cost: n ? (c.cFP * cm.fp + c.cFN * cm.fn) / n : NaN, cFP: c.cFP, cFN: c.cFN };
+}
+function x63CmMatrix(cm, names) {
+  const N = names || x63ClsNames(), S = x63CmStats(cm), dark = document.body.classList.contains('dark');
+  const cell = k => {
+    const good = k === 'tn' || k === 'tp', row0 = k === 'tn' || k === 'fp', den = row0 ? S.a0 : S.a1, f = den ? cm[k] / den : NaN, s = x63Shade(f, good, dark);
+    return `<td class="x63-cmc" style="background:${s.bg} !important; color:${s.fg} !important;" title="${X63_CM_NAMES[k]}: ${cm[k]} of the ${den} actual ${row0 ? N[0].txt : N[1].txt}">` +
+      `<div class="x63-cmname">${X63_CM_NAMES[k]}</div><div class="x63-cmn">${cm[k]}</div><div class="x63-cmr">${X63_CM_RATES[k]} ${x63Pct(f)}</div><div class="x63-cmof">${x63H(row0 ? N[0].of : N[1].of)}</div></td>`;
+  };
+  return `<table class="x63-cmtbl v41-nosort"><thead><tr><th class="x63-cmrh"></th><th>Predicted ${x63H(N[0].head)}</th><th>Predicted ${x63H(N[1].head)}</th><th class="x63-cmtot">Total</th></tr></thead><tbody>
+    <tr><th class="x63-cmrh">Actual ${x63H(N[0].head)}</th>${cell('tn')}${cell('fp')}<td class="x63-cmtot">${S.a0}</td></tr>
+    <tr><th class="x63-cmrh">Actual ${x63H(N[1].head)}</th>${cell('fn')}${cell('tp')}<td class="x63-cmtot">${S.a1}</td></tr>
+    <tr><th class="x63-cmrh">Total</th><td class="x63-cmtot">${S.p0}</td><td class="x63-cmtot">${S.p1}</td><td class="x63-cmtot x63-cmall">${S.n}</td></tr></tbody></table>`;
+}
+function x63CmMetricsHTML(cm, noCost) {
+  const S = x63CmStats(cm), f = v => x63F(v, 3);
+  const rows = [['Sensitivity (recall)', f(S.sens), 'TP / (TP + FN)'], ['Specificity', f(S.spec), 'TN / (TN + FP)'], ['Precision', f(S.prec), 'TP / (TP + FP)'],
+    ['Negative predictive value', f(S.npv), 'TN / (TN + FN)'], ['Accuracy', f(S.acc), '(TP + TN) / n'], ['Balanced accuracy', f(S.bal), '(sensitivity + specificity) / 2'],
+    ['F1', f(S.f1), '2 · precision · recall / (precision + recall)']].concat(noCost ? [] : [['Cost per case', x63F(S.cost, 4), `(${S.cFP} · FP + ${S.cFN} · FN) / n`]]);
+  return `<table class="x63-cmmet v41-nosort"><tbody>${rows.map(r => `<tr><td>${r[0]}<span class="x63-cmf">${r[2]}</span></td><td>${r[1]}</td></tr>`).join('')}</tbody></table>`;
+}
+const X63_CM_SETS = {
+  cv: ['Training set (CV predictions)', n => `${n} rows, each row predicted by a model fitted without it`],
+  test: ['Test Set', n => `${n} rows, evaluated once, not used for choosing`],
+  ins: ['Training set, in-sample fit', n => `${n} rows, each row predicted by a model that was fitted on it, so the rates are optimistic`],
+  oos: ['Uploaded data', n => `${n} rows`]
+};
+/* the screen block of one set; data-x63cm lets the reports turn it into tables a and b */
+function x63CmBlock(cm, set, opts) {
+  opts = opts || {};
+  const c = x63CmNorm(cm), n = c.tn + c.fp + c.fn + c.tp, def = X63_CM_SETS[set];
+  const data = ` data-x63cm='${JSON.stringify(c)}'${opts.names ? ` data-x63names="${encodeURIComponent(JSON.stringify(opts.names))}"` : ''}${opts.title ? ` data-x63title="${encodeURIComponent(opts.title)}"` : ''} data-x63set="${set || ''}" data-x63dark="${document.body.classList.contains('dark') ? 1 : 0}" data-x63opt="${opts.bare ? 'b' : ''}${opts.metrics === false ? 'n' : ''}"`;
+  if (opts.title) return `<div class="x63-cmscreen x63-frame x63-cmframe"${data}><div class="x63-ftitle">${x63H(opts.title)}</div>${opts.sub ? `<div class="x63-fsub">${opts.sub}</div>` : ''}${x63CmMatrix(c, opts.names)}${opts.metrics === false ? '' : x63CmMetricsHTML(c, !!opts.names)}</div>`;
+  if (opts.bare || !def) return `<div class="x63-cmscreen"${data}>${x63CmMatrix(c)}<div class="x63-cmlegend">Percentages are of the actual row: each row adds up to 100%.</div></div>`;
+  return `<div class="x63-cmscreen x63-frame x63-cmframe"${data}><div class="x63-ftitle">${def[0]}</div><div class="x63-fsub">${def[1](n)}</div>${x63CmMatrix(c)}${opts.metrics === false ? '' : x63CmMetricsHTML(c)}</div>`;
+}
+/* ---- reports and Copy: journal tables ---- */
+function x63CmJournal(cm, set, which, names, title) {
+  const c = x63CmNorm(cm), N = names || x63ClsNames(), S = x63CmStats(c), def = X63_CM_SETS[set] || ['Confusion matrix', () => ''];
+  const thr = x63CmThrText();
+  const st = 'border-collapse:collapse; border-top:2px solid #222; border-bottom:2px solid #222; margin:6px 0 2px;';
+  const hd = 'border-bottom:1px solid #222; padding:4px 12px; text-align:center;', td = 'padding:4px 12px; text-align:center;', tl = 'padding:4px 12px; text-align:left;';
+  const name = title || (set === 'cv' ? 'training set (CV predictions)' : set === 'ins' ? 'training set (in-sample)' : set === 'test' ? 'Test Set' : 'uploaded data');
+  let h = '';
+  if (which !== 'b') {
+    h += `<table class="x63-cmj" style="${st}"><caption class="x63-cap" style="display:none">Confusion matrix, ${name} (n = ${S.n}): counts</caption><thead><tr><th style="${hd} text-align:left;">Actual \\ Predicted</th><th style="${hd}">${x63H(N[0].head)}</th><th style="${hd}">${x63H(N[1].head)}</th><th style="${hd}">Total</th></tr></thead><tbody>
+      <tr><td style="${tl}">${x63H(N[0].head)}</td><td style="${td}">${c.tn}</td><td style="${td}">${c.fp}</td><td style="${td}">${S.a0}</td></tr>
+      <tr><td style="${tl}">${x63H(N[1].head)}</td><td style="${td}">${c.fn}</td><td style="${td}">${c.tp}</td><td style="${td}">${S.a1}</td></tr>
+      <tr><td style="${tl}">Total</td><td style="${td}">${S.p0}</td><td style="${td}">${S.p1}</td><td style="${td}">${S.n}</td></tr></tbody></table>
+      <p class="x63-tnote" style="font-size:0.92em; margin:2px 0 10px;">Rows: actual class; columns: predicted class${thr ? ` at threshold ${thr}` : ''}.</p>`;
+  }
+  if (which !== 'a') {
+    const pc = (a, b) => b ? (100 * a / b).toFixed(1) + '%' : 'N/A';
+    const cl = (v, lab) => `<td style="${td}">${v}<br><i style="font-size:0.85em;">${lab}</i></td>`;
+    h += `<table class="x63-cmj" style="${st}"><caption class="x63-cap" style="display:none">Confusion matrix, ${name}: percentages of the actual class</caption><thead><tr><th style="${hd} text-align:left;">Actual \\ Predicted</th><th style="${hd}">${x63H(N[0].head)}</th><th style="${hd}">${x63H(N[1].head)}</th><th style="${hd}">Total</th></tr></thead><tbody>
+      <tr><td style="${tl}">${x63H(N[0].head)}</td>${cl(pc(c.tn, S.a0), 'specificity')}${cl(pc(c.fp, S.a0), 'false positive rate')}<td style="${td}">100%</td></tr>
+      <tr><td style="${tl}">${x63H(N[1].head)}</td>${cl(pc(c.fn, S.a1), 'false negative rate')}${cl(pc(c.tp, S.a1), 'sensitivity')}<td style="${td}">100%</td></tr></tbody></table>
+      <p class="x63-tnote" style="font-size:0.92em; margin:2px 0 10px;">Each row adds up to 100%.</p>`;
+  }
+  return h;
+}
+/* every on-screen matrix in a report fragment becomes tables a and b */
+function x63CmReportFix(html) {
+  if (!html || html.indexOf('x63-cmscreen') < 0 && html.indexOf('x63-cmkscreen') < 0) return html;
+  try {
+    const d = document.createElement('div'); d.innerHTML = html;
+    d.querySelectorAll('.x63-cmscreen').forEach(el => {
+      let cm = null; try { cm = JSON.parse(el.getAttribute('data-x63cm')); } catch (e) {}
+      if (!cm) return;
+      const set = el.getAttribute('data-x63set') || '';
+      let names = null, ttl = null; try { const a = el.getAttribute('data-x63names'); if (a) names = JSON.parse(decodeURIComponent(a)); const b = el.getAttribute('data-x63title'); if (b) ttl = decodeURIComponent(b); } catch (e) {}
+      const w = document.createElement('div'); w.className = 'x63-cmrep';
+      const t = el.querySelector('.x63-ftitle');
+      w.innerHTML = (t && !el.closest('.v46-rocblock') ? `<p><b>${t.textContent}</b></p>` : '') + x63CmJournal(cm, set, null, names, ttl);
+      el.replaceWith(w);
+    });
+    d.querySelectorAll('.x63-cmkscreen').forEach(el => { const r = el.querySelector('.x63-cmkrep'); if (r) { r.removeAttribute('hidden'); r.style.display = ''; el.replaceWith(r); } });
+    d.querySelectorAll('.x63-cmlegend').forEach(e => e.remove());
+    return d.innerHTML;
+  } catch (e) { console.error('x63 cm report', e); return html; }
+}
+function x63CmThrText() {
+  try { const t = parseFloat(document.getElementById('probThreshold').value); return Number.isFinite(t) ? q50FmtThr(x63CmThr()) : ''; } catch (e) { return ''; }
+}
+function x63CmThr() {
+  const st = globalState, slider = parseFloat((document.getElementById('probThreshold') || {}).value);
+  try { const res = st && st.showingEnsemble ? v462FocusRes() : { v45: st && st.v45 }; return v45ThrFor(res, slider); } catch (e) { return slider; }
+}
+function x63CmRuleText() {
+  try {
+    const r = (document.getElementById('thrRule') || {}).value;
+    if (!r || r === 'manual') return 'set by hand';
+    return (typeof V45_RULE_LABELS !== 'undefined' && V45_RULE_LABELS[r]) ? V45_RULE_LABELS[r] : r;
+  } catch (e) { return ''; }
+}
+
+/* ---- the screen: every matrix drawn through v462CmPairHTML ---- */
+v462CmPairHTML = function (cm, set) {
+  const c = x63CmNorm(cm), s = set || X63CM.cur || '';
+  return `<div class="v462-cmpair v41-nosort" data-cm='${JSON.stringify(c)}'>${x63CmBlock(c, s, { bare: X63CM.bare, metrics: X63CM.metrics })}</div>`;
+};
+v462CmInner = function (cm) { return x63CmBlock(x63CmNorm(cm), '', { bare: true }); };
+/* the ROC card: the matrix of the block, its metrics are already right of the curve */
+(function () {
+  const o = v46RocUpdatePart;
+  v46RocUpdatePart = function (part) {
+    X63CM.cur = part; X63CM.bare = true;
+    try { return o.apply(this, arguments); } finally { X63CM.cur = null; X63CM.bare = false; }
+  };
+})();
+/* the Confusion Matrices card: Training set (CV predictions) and Test Set side by side; the in-sample fit folded */
+function x63CmCardLayout() {
+  const card = document.getElementById('cmCard'); if (!card) return null;
+  let wrap = card.querySelector('.x63-cmwrap');
+  if (!wrap) {
+    const tr = document.getElementById('cmTrain'), va = document.getElementById('cmVal'); if (!tr || !va) return null;
+    const row = card.querySelector(':scope > .row');
+    const box = document.createElement('div'); box.className = 'x63-cmcard';
+    box.innerHTML = `<div class="x63-cmsub2" id="x63CmSub"></div><div class="x63-rrow no-print x63-cmcopy"><span class="x63-rlbl" style="min-width:0;">Copy as tables</span><button type="button" class="x63-obtn" onclick="x63CmCopy('a', this)">Counts</button><button type="button" class="x63-obtn" onclick="x63CmCopy('b', this)">Percentages</button><button type="button" class="x63-obtn" onclick="x63CmCopy('ab', this)">Both</button></div><div class="x63-cmwrap"></div>
+      <details class="x63-frame x63-dframe" id="x63CmInsBox"><summary>Training set, in-sample fit</summary><div class="x63-warn">In-sample rates are optimistic: each training row was predicted by a model that was fitted on it. Use the CV predictions and the Test Set to judge the model.</div><div id="x63CmIns"></div></details>
+      <div class="x63-cmlegend"><span><span class="x63-sw" style="background:#1d4ed8"></span>correct (true negatives, true positives)</span><span><span class="x63-sw" style="background:#b45309"></span>errors (false positives, false negatives)</span><span>Darker: a larger share of the actual row.</span><span>Percentages are of the actual row: each row adds up to 100%.</span></div>`;
+    wrap = box.querySelector('.x63-cmwrap');
+    wrap.appendChild(tr); wrap.appendChild(va);
+    if (row) row.replaceWith(box); else card.appendChild(box);
+    card.querySelectorAll(':scope h4').forEach(h => { if (/^(Training|Test) Set/.test(h.textContent.trim())) h.remove(); });
+  }
+  return wrap;
+}
+function x63FocusCv() {
+  const st = globalState; if (!st) return null;
+  let cv = null;
+  try { cv = st.showingEnsemble ? (v462FocusRes() || {}).cv : st.cvSummary; } catch (e) {}
+  if (!cv || !cv.folds || !cv.folds.length || !cv.folds[0].p) return null;
+  const y = [], p = [];
+  cv.folds.forEach(f => { for (let i = 0; i < f.y.length; i++) if (Number.isFinite(f.p[i])) { y.push(f.y[i]); p.push(f.p[i]); } });
+  return y.length ? { y, p } : null;
+}
+(function () {
+  const o = renderCMWidget;
+  renderCMWidget = function (id, cm) {
+    const el = document.getElementById(id);
+    if (!el || !cm) return o.apply(this, arguments);
+    if (id === 'cmTrain' || id === 'cmVal') {
+      x63CmCardLayout();
+      if (id === 'cmVal') { el.innerHTML = v462CmPairHTML(cm, 'test'); X63CM.test = x63CmNorm(cm); }
+      else {
+        const thr = x63CmThr(), cv = x63FocusCv();
+        const ins = document.getElementById('x63CmIns'), insBox = document.getElementById('x63CmInsBox');
+        if (cv) {
+          const cvm = calculateConfusionMatrix(cv.y, thresholdPredictions(cv.p, thr));
+          el.innerHTML = v462CmPairHTML(cvm, 'cv'); X63CM.cv = x63CmNorm(cvm);
+          if (ins) ins.innerHTML = v462CmPairHTML(cm, 'ins'); if (insBox) insBox.style.display = '';
+        } else {
+          el.innerHTML = `<div class="x63-warn">No CV predictions are stored for this model, so the training set is shown in-sample: the rates are optimistic.</div>` + v462CmPairHTML(cm, 'ins'); X63CM.cv = null;
+          if (insBox) insBox.style.display = 'none';
+        }
+        X63CM.ins = x63CmNorm(cm);
+      }
+      const sub = document.getElementById('x63CmSub');
+      if (sub) { const N = x63ClsNames(); sub.innerHTML = `Threshold <b>${x63H(x63CmThrText())}</b> (${x63H(x63CmRuleText())}) · positive class ${x63H(N[1].head)} · costs C_FP = ${x63CmStats(X63CM.test || x63CmNorm(cm)).cFP}, C_FN = ${x63CmStats(X63CM.test || x63CmNorm(cm)).cFN}`; }
+      return;
+    }
+    if (id === 'oosCm') { el.innerHTML = v462CmPairHTML(cm, 'oos'); return; }
+    return o.apply(this, arguments);
+  };
+})();
+/* the interpretation of the card (A15), from the Test Set and the CV matrices */
+function x63CmInterpText() {
+  const T = X63CM.test, C = X63CM.cv; if (!T) return '';
+  const N = x63ClsNames(), s = x63CmStats(T), thr = x63CmThrText();
+  let h = `At threshold ${thr}, the model identified <b>${T.tp} of the ${s.a1}</b> actual ${x63H(N[1].plural)} in the Test Set (sensitivity <b>${x63Pct(s.sens)}</b>) and wrongly flagged <b>${T.fp} of the ${s.a0}</b> actual ${x63H(N[0].plural)} (specificity <b>${x63Pct(s.spec)}</b>); precision is ${x63Pct(s.prec)}, so ${Number.isFinite(s.prec) ? `${x63Pct(s.prec)} of the cases predicted as ${x63H(N[1].txt)} were ${x63H(N[1].txt)}` : 'no case was predicted positive'}.`;
+  if (C) {
+    const c = x63CmStats(C), dS = s.sens - c.sens, dP = s.spec - c.spec;
+    const close = Math.abs(dS) <= 0.1 && Math.abs(dP) <= 0.1;
+    h += ` On the CV predictions of the training set the same threshold gives sensitivity ${x63Pct(c.sens)} and specificity ${x63Pct(c.spec)}. ` +
+      (close ? 'The Test Set rates are within 10 percentage points of the CV rates, so the threshold carries over to new data without a sign of overfitting.'
+             : `The Test Set ${Math.abs(dS) > 0.1 ? `sensitivity is ${dS > 0 ? 'higher' : 'lower'} by ${Math.abs(100 * dS).toFixed(1)} percentage points` : ''}${Math.abs(dS) > 0.1 && Math.abs(dP) > 0.1 ? ' and its ' : ''}${Math.abs(dP) > 0.1 ? `specificity is ${dP > 0 ? 'higher' : 'lower'} by ${Math.abs(100 * dP).toFixed(1)} percentage points` : ''} than on the CV predictions; with a small Test Set such differences can be sampling variation.`);
+  }
+  if (s.a1 < 50) h += ` The sensitivity rests on only ${s.a1} actual ${x63H(N[1].plural)}, so it is imprecise; the bootstrap interval (experiment B) gives its uncertainty.`;
+  if (T.tp + T.fp === 0) h += ' No Test Set case is predicted positive at this threshold.';
+  return h;
+}
+function x63CmRedark() {
+  const d = document.body.classList.contains('dark') ? '1' : '0';
+  document.querySelectorAll('.x63-cmscreen[data-x63dark]').forEach(el => {
+    if (el.dataset.x63dark === d) return;
+    try { const o = el.dataset.x63opt || ''; const w = document.createElement('div'); w.innerHTML = x63CmBlock(JSON.parse(el.dataset.x63cm), el.dataset.x63set, { bare: o.indexOf('b') >= 0, metrics: o.indexOf('n') >= 0 ? false : true }); el.replaceWith(w.firstChild); } catch (e) {}
+  });
+}
+function x63CmPass() {
+  x63CmRedark();
+  const card = document.getElementById('cmCard');
+  if (!card || card.style.display === 'none' || !card.querySelector('.x63-cmwrap')) return false;
+  const leg = card.querySelector('.x63-cmlegend');
+  const see = 'One matrix per set: rows are the actual class, columns the predicted class at the current threshold. Each cell gives the count, the rate it defines and its share of the actual row; blue cells are correct, amber cells are errors.';
+  return !!x63PutBox(leg, 'cm', x63SeeMean(see, x63CmInterpText()));
+}
+/* reports: the cloned cards carry the screen matrices; turn them into tables a and b */
+(function () {
+  const o = v462ReportClone;
+  v462ReportClone = function () { return x63ReportFix(o.apply(this, arguments)); };
+  const g = v41Grab;
+  v41Grab = function () { return x63ReportFix(g.apply(this, arguments)); };
+  if (typeof x48Clone === 'function') { const x = x48Clone; x48Clone = function () { return x63ReportFix(x.apply(this, arguments)); }; }
+})();
+
+/* ---- multi-class: k x k on screen, two tables per set in reports ---- */
+function x63CmKBlock(y, P, k, title, sub) {
+  const M = x48Confusion(y, P.map(x48Argmax), k), dark = document.body.classList.contains('dark');
+  const sup = M.map(r => r.reduce((a, b) => a + b, 0)), col = Array.from({ length: k }, (_, c) => M.reduce((a, r) => a + r[c], 0)), n = y.length;
+  const L = c => x63H(x48Label(c));
+  let h = `<table class="x63-cmtbl v41-nosort"><thead><tr><th class="x63-cmrh">Actual \\ Predicted</th>${Array.from({ length: k }, (_, c) => `<th>${L(c)}</th>`).join('')}<th class="x63-cmtot">Total</th></tr></thead><tbody>`;
+  for (let r = 0; r < k; r++) {
+    h += `<tr><th class="x63-cmrh">${L(r)}</th>` + M[r].map((v, c) => {
+      const f = sup[r] ? v / sup[r] : NaN, s = x63Shade(f, r === c, dark);
+      return `<td class="x63-cmc" style="background:${s.bg} !important; color:${s.fg} !important;" title="${v} of the ${sup[r]} actual ${L(r)} predicted as ${L(c)}"><div class="x63-cmn">${v}</div><div class="x63-cmr">${x63Pct(f)}</div>${r === c ? '<div class="x63-cmof">recall</div>' : ''}</td>`;
+    }).join('') + `<td class="x63-cmtot">${sup[r]}</td></tr>`;
+  }
+  h += `<tr><th class="x63-cmrh">Total</th>${col.map(v => `<td class="x63-cmtot">${v}</td>`).join('')}<td class="x63-cmtot x63-cmall">${n}</td></tr></tbody></table>`;
+  // the report version
+  const st = 'border-collapse:collapse; border-top:2px solid #222; border-bottom:2px solid #222; margin:6px 0 2px;', hd = 'border-bottom:1px solid #222; padding:4px 10px; text-align:center;', td = 'padding:4px 10px; text-align:center;';
+  const head = `<thead><tr><th style="${hd} text-align:left;">Actual \\ Predicted</th>${Array.from({ length: k }, (_, c) => `<th style="${hd}">${L(c)}</th>`).join('')}<th style="${hd}">Total</th></tr></thead>`;
+  let a = `<table class="x63-cmj" style="${st}"><caption class="x63-cap" style="display:none">Confusion matrix, ${x63H(title)} (n = ${n}): counts</caption>${head}<tbody>`, b = `<table class="x63-cmj" style="${st}"><caption class="x63-cap" style="display:none">Confusion matrix, ${x63H(title)}: percentages of the actual class</caption>${head}<tbody>`;
+  for (let r = 0; r < k; r++) { a += `<tr><td style="${td} text-align:left;">${L(r)}</td>${M[r].map(v => `<td style="${td}">${v}</td>`).join('')}<td style="${td}">${sup[r]}</td></tr>`; b += `<tr><td style="${td} text-align:left;">${L(r)}</td>${M[r].map(v => `<td style="${td}">${sup[r] ? (100 * v / sup[r]).toFixed(1) + '%' : 'N/A'}</td>`).join('')}<td style="${td}">100%</td></tr>`; }
+  a += `<tr><td style="${td} text-align:left;">Total</td>${col.map(v => `<td style="${td}">${v}</td>`).join('')}<td style="${td}">${n}</td></tr></tbody></table><p class="x63-tnote" style="font-size:0.92em; margin:2px 0 10px;">Rows: actual class; columns: predicted class (the class with the highest probability).</p>`;
+  b += `</tbody></table><p class="x63-tnote" style="font-size:0.92em; margin:2px 0 10px;">Each row adds up to 100%; the diagonal is the recall of each class.</p>`;
+  const acc = n ? M.reduce((s, r, i) => s + r[i], 0) / n : NaN;
+  return { html: `<div class="x63-cmkscreen x63-frame x63-cmframe x63-cmk"><div class="x63-ftitle">${x63H(title)}</div><div class="x63-fsub">${x63H(sub)}</div>${h}<div class="x63-cmkrep" hidden><p><b>${x63H(title)}</b></p>${a}${b}</div></div>`, M, sup, acc, n };
+}
+if (typeof x48RenderCm === 'function') {
+  x48RenderCm = function (run) {
+    const el = document.getElementById('x48CmCardBody'); if (!el) return;
+    const R = x48Focus(run), S = run.S, k = S.k;
+    let cvY = null, cvP = null;
+    try { if (R.cv && R.cv.folds && R.cv.folds.length && R.cv.folds[0].P) { cvY = []; cvP = []; R.cv.folds.forEach(f => { f.y.forEach((v, i) => { cvY.push(v); cvP.push(f.P[i]); }); }); } } catch (e) { cvY = null; }
+    const te = x63CmKBlock(S.yva, R.PVa, k, 'Test Set', `${S.yva.length} rows, evaluated once, not used for choosing`);
+    const tr = cvY ? x63CmKBlock(cvY, cvP, k, 'Training set (CV predictions)', `${cvY.length} rows, each row predicted by a model fitted without it`)
+                   : x63CmKBlock(S.ytr, R.PTr, k, 'Training set, in-sample fit', `${S.ytr.length} rows, predicted by a model fitted on them, so the rates are optimistic`);
+    const ins = cvY ? x63CmKBlock(S.ytr, R.PTr, k, 'Training set, in-sample fit', `${S.ytr.length} rows, predicted by a model fitted on them, so the rates are optimistic`) : null;
+    const worst = (() => { let best = null; for (let r = 0; r < k; r++) for (let c = 0; c < k; c++) if (r !== c && te.sup[r] && (!best || te.M[r][c] / te.sup[r] > best.f)) best = { r, c, f: te.M[r][c] / te.sup[r] }; return best; })();
+    const rec = Array.from({ length: k }, (_, r) => te.sup[r] ? te.M[r][r] / te.sup[r] : NaN);
+    let mean = `On the Test Set the model classifies <b>${x63Pct(te.acc)}</b> of the ${te.n} rows correctly. Recall by class: ${rec.map((v, r) => `${x63H(x48Label(r))} ${x63Pct(v)}`).join(', ')}.`;
+    if (worst && worst.f > 0) mean += ` The most frequent confusion is actual ${x63H(x48Label(worst.r))} predicted as ${x63H(x48Label(worst.c))} (${x63Pct(worst.f)} of the actual ${x63H(x48Label(worst.r))}).`;
+    if (cvY) mean += ` On the CV predictions of the training set the accuracy is ${x63Pct(tr.acc)}${Math.abs(tr.acc - te.acc) <= 0.05 ? ', close to the Test Set, so there is no sign of overfitting' : te.acc < tr.acc - 0.05 ? ', higher than on the Test Set' : ', lower than on the Test Set'}.`;
+    el.innerHTML = `<div class="x48-sub">${x48E(x48ModelName(run))}. Predicted class = the class with the highest probability.</div>
+      <div class="x63-cmwrap">${tr.html}${te.html}</div>
+      ${ins ? `<details class="x63-frame x63-dframe"><summary>Training set, in-sample fit</summary><div class="x63-warn">In-sample rates are optimistic: each row was predicted by a model fitted on it.</div>${ins.html}</details>` : ''}
+      <div class="x63-cmlegend"><span><span class="x63-sw" style="background:#1d4ed8"></span>correct (diagonal)</span><span><span class="x63-sw" style="background:#b45309"></span>errors: the class it was mistaken for</span><span>Percentages are of the actual row: each row adds up to 100%.</span></div>` +
+      x63BoxHTML(x63SeeMean('One k × k matrix per set: rows are the actual class, columns the predicted class. Each cell gives the count and its share of the actual row; the diagonal (blue) is the recall of each class, the amber cells are confusions.', mean), 'cmk', 'x63-a19');
+  };
+}
+
+/* Copy of the card: counts, percentages or both, as journal tables (HTML for Word, tab-separated text otherwise) */
+window.x63CmCopy = function (which, btn) {
+  const sets = [['cv', X63CM.cv], ['test', X63CM.test]].filter(x => x[1]);
+  if (!X63CM.cv && X63CM.ins) sets.unshift(['ins', X63CM.ins]);
+  if (!sets.length) return;
+  const N = x63ClsNames();
+  const html = sets.map(([k, cm]) => `<p><b>${X63_CM_SETS[k][0]}</b></p>` + x63CmJournal(cm, k, which === 'ab' ? null : which)).join('');
+  const txt = sets.map(([k, cm]) => {
+    const S = x63CmStats(cm), pc = (a, b) => b ? (100 * a / b).toFixed(1) + '%' : 'N/A', out = [X63_CM_SETS[k][0]];
+    if (which !== 'b') out.push(['Actual \\ Predicted', N[0].head, N[1].head, 'Total'].join('\t'), [N[0].head, cm.tn, cm.fp, S.a0].join('\t'), [N[1].head, cm.fn, cm.tp, S.a1].join('\t'), ['Total', S.p0, S.p1, S.n].join('\t'));
+    if (which !== 'a') out.push('Percentages of the actual class', ['Actual \\ Predicted', N[0].head, N[1].head, 'Total'].join('\t'), [N[0].head, pc(cm.tn, S.a0) + ' (specificity)', pc(cm.fp, S.a0) + ' (false positive rate)', '100%'].join('\t'), [N[1].head, pc(cm.fn, S.a1) + ' (false negative rate)', pc(cm.tp, S.a1) + ' (sensitivity)', '100%'].join('\t'));
+    return out.join('\n');
+  }).join('\n\n');
+  const done = () => { try { const o = btn.textContent; btn.textContent = '✓ Copied'; setTimeout(() => { btn.textContent = o; }, 1400); } catch (e) {} };
+  try {
+    if (navigator.clipboard && window.ClipboardItem) navigator.clipboard.write([new ClipboardItem({ 'text/html': new Blob([html], { type: 'text/html' }), 'text/plain': new Blob([txt], { type: 'text/plain' }) })]).then(done).catch(() => v41CopyFallback(txt, done));
+    else v41CopyFallback(txt, done);
+  } catch (e) { try { v41CopyFallback(txt, done); } catch (e2) {} }
+};
+
+/* ---- AutoML summary (binary) and the multi-output ANN: the same combined matrix ---- */
+function x63NamesOf(neg, pos) {
+  return [{ code: 0, txt: String(neg), head: `“${neg}”`, of: `of the actual “${neg}”`, plural: `“${neg}” cases` }, { code: 1, txt: String(pos), head: `“${pos}”`, of: `of the actual “${pos}”`, plural: `“${pos}” cases` }];
+}
+if (typeof x50CmBody === 'function') {
+  const o50 = x50CmBody;
+  x50CmBody = function (R) {
+    if (!R || R.kind !== 'bin') return o50.apply(this, arguments);
+    try {
+      const C = x50BinNow(R), cm = { tn: C.tn, fp: C.fp, fn: C.fn, tp: C.tp }, n = C.tn + C.fp + C.fn + C.tp;
+      const blk = x63CmBlock(cm, 'test', { names: x63NamesOf(R.negLabel, R.posLabel), title: 'Test Set', sub: `${n.toLocaleString()} rows, evaluated once, at the cut-off of ${x50Pct(C.thr)}` });
+      const notes = o50.apply(this, arguments).replace(/^[\s\S]*?<\/table>/, '');
+      return blk + `<div class="x63-cmlegend">Percentages are of the actual row: each row adds up to 100%. Blue: correct; amber: errors.</div>` + notes;
+    } catch (e) { console.error('x63 x50 cm', e); return o50.apply(this, arguments); }
+  };
+}
+if (typeof x62RenderCm === 'function') {
+  const o62 = x62RenderCm;
+  x62RenderCm = function (run, C) {
+    const b = document.getElementById('x62CmCardBody'); if (!b) return;
+    try {
+      const S = run.S, T = run.T;
+      b.innerHTML = `<div class="x63-cmwrap">${T.map((t, j) => {
+        const y = [], d = []; S.Yte.forEach((r, i) => { const v = r[j]; if (v === 0 || v === 1) { y.push(v); d.push(S.PTe[i][j] >= C.cuts[j] ? 1 : 0); } });
+        const cm = calculateConfusionMatrix(y, d);
+        return x63CmBlock(cm, 'test', { names: x63NamesOf('0', '1'), title: String(t), sub: `Test Set, ${y.length} rows, cut-off ${C.cuts[j].toFixed(3)}` });
+      }).join('')}</div><div class="x63-cmlegend">Percentages are of the actual row: each row adds up to 100%. Blue: correct; amber: errors. Rows where the output is missing are not counted for that output.</div>`;
+    } catch (e) { console.error('x63 x62 cm', e); return o62.apply(this, arguments); }
+  };
+}
+
+/* =====================================================================
+   v6.3 stage 2, A28: Reports tab. "Report": a two-part switch (Full |
+   Methods) with a "Showing" line that turns amber when the run or the
+   settings change; "Save or share": four identical outlined buttons
+   that act on the report on screen, greyed out until one is shown.
+   ===================================================================== */
+const X63R = window.X63R = { which: null, at: null, sig: null };
+const X63_ICONS = {
+  print: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>',
+  doc: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>',
+  code: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6M8 6l-6 6 6 6"/></svg>',
+  copy: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  zip: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8v13H3V8M1 3h22v5H1zM10 12h4"/></svg>'
+};
+function x63RepSig() {
+  const v = id => { const e = document.getElementById(id); return e ? (e.type === 'checkbox' ? (e.checked ? 1 : 0) : e.value) : ''; };
+  let run = ''; try { run = V41.runSeq; } catch (e) {}
+  let mode = ''; try { mode = appMode; } catch (e) {}
+  return [run, mode, v('probThreshold'), v('thrRule'), v('costFP'), v('costFN'), v('calibMethod'), (globalState && globalState.targetName) || ''].join('|');
+}
+function x63RepInstall() {
+  const ra = document.getElementById('reportActions'); if (!ra) return false;
+  const card = ra.closest('.card'); if (!card || card.querySelector('.x63-rrows')) return false;
+  const first = card.querySelector('.btn-row.no-print:not(#reportActions)');
+  if (first) first.classList.add('x63-oldrow');
+  ra.classList.add('x63-oldrow');
+  const desc = card.querySelector(':scope > div[style*="font-size:12px"]');
+  if (desc) desc.innerHTML = '<div class="x63-rdesc"><b>Full Report</b>: the whole analysis, from the data to the appendix (every table and figure, diagnostics, uncertainty, run history, checklist).</div><div class="x63-rdesc"><b>Methods Report</b>: the Methods section of a paper or thesis.</div>';
+  const box = document.createElement('div'); box.className = 'x63-rrows no-print';
+  box.innerHTML = `<div class="x63-rrow"><span class="x63-rlbl">Report</span><div class="x63-seg" role="group" aria-label="Report"><button type="button" data-w="full" onclick="buildReport('full')">Full Report</button><button type="button" data-w="methods" onclick="buildReport('methods')">Methods Report</button></div></div>
+    <div class="x63-rshow" id="x63RepShow">No report on screen yet: choose Full Report or Methods Report.</div>
+    <div class="x63-rrow"><span class="x63-rlbl">Save or share</span>
+      <button type="button" class="x63-obtn x63-rsave" onclick="printCurrentReport()" disabled>${X63_ICONS.print}Print / Save as PDF</button>
+      <button type="button" class="x63-obtn x63-rsave" onclick="q54DownloadReportDocx()" disabled>${X63_ICONS.doc}Word (.docx)</button>
+      <button type="button" class="x63-obtn x63-rsave" onclick="downloadReportHTML()" disabled>${X63_ICONS.code}HTML</button>
+      <button type="button" class="x63-obtn x63-rsave" onclick="copyCurrentReport()" disabled>${X63_ICONS.copy}Copy text</button></div>`;
+  (first || ra).insertAdjacentElement('beforebegin', box);
+  const zb = document.getElementById('q54ZipBtn'); if (zb) { zb.className = 'x63-obtn'; zb.innerHTML = X63_ICONS.zip + 'Download replication package (.zip)'; }
+  return true;
+}
+function x63RepState() {
+  const card = document.querySelector('.x63-rrows'); if (!card) return false;
+  const viewer = document.getElementById('reportViewer');
+  const has = !!(viewer && !viewer.querySelector(':scope > .empty-hint') && viewer.textContent.trim().length > 40 && typeof currentReportHTML !== 'undefined' && currentReportHTML);
+  card.querySelectorAll('.x63-rsave').forEach(b => { if (b.disabled === has) b.disabled = !has; });
+  card.querySelectorAll('.x63-seg button').forEach(b => b.classList.toggle('on', has && b.dataset.w === X63R.which));
+  const sh = document.getElementById('x63RepShow'); if (!sh) return false;
+  let txt, old = false;
+  if (!has || !X63R.which) txt = 'No report on screen yet: choose Full Report or Methods Report.';
+  else {
+    const d = X63R.at, pad = n => String(n).padStart(2, '0');
+    const when = d ? `${pad(d.getDate())} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]} ${d.getFullYear()}, ${pad(d.getHours())}:${pad(d.getMinutes())}` : '';
+    const name = X63R.which === 'methods' ? 'Methods Report' : X63R.which === 'results' ? 'Results Report' : 'Full Report';
+    let ver = ''; try { ver = APP_VERSION; } catch (e) {}
+    old = X63R.sig !== null && X63R.sig !== x63RepSig();
+    txt = `Showing: ${name}, generated ${when}${ver ? ` (v${ver})` : ''}` + (old ? '. Out of date: the run or the settings changed after it was generated; generate it again.' : '');
+  }
+  if (sh.textContent !== txt) { sh.textContent = txt; sh.classList.toggle('x63-old', old); }
+  return false;
+}
+(function () {
+  const o = buildReport;
+  buildReport = function (which) {
+    X63R.which = which || 'full'; X63R.at = new Date(); X63R.sig = x63RepSig();
+    const r = o.apply(this, arguments);
+    [60, 400, 1500, 4000].forEach(ms => setTimeout(x63RepState, ms));
+    return r;
+  };
+  const go = () => { try { x63RepInstall(); x63RepState(); } catch (e) { console.error('x63 a28', e); } };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else setTimeout(go, 0);
+  X63_PASS.push({ name: 'a28', fn: () => { x63RepInstall(); return x63RepState(); } });
+  document.addEventListener('change', () => { try { x63RepState(); } catch (e) {} }, true);
+  document.addEventListener('input', e => { if (e.target && e.target.id === 'probThreshold') { try { x63RepState(); } catch (er) {} } }, true);
+})();
+
+/* =====================================================================
+   v6.3 stage 2, A19: under every chart and results table an
+   interpretation box with two parts, "What you see" (fixed) and "What
+   it means here" (from the numbers of the run). The numbers are read
+   from the tables and charts on screen, so they always match them.
+   ===================================================================== */
+const X63_A19 = [];
+function x63Card(id) { const c = document.getElementById(id); return c && c.style.display !== 'none' && !c.classList.contains('x63-off') ? c : null; }
+function x63Chart(id) { try { const cv = document.getElementById(id); return cv ? Chart.getChart(cv) : null; } catch (e) { return null; } }
+function x63Cells(tr) { return Array.from(tr.cells).map(c => { const k = c.cloneNode(true); k.querySelectorAll('.v41-help, .info-hint, button, .v41-sort, .x63-cmf, .x47-cvq').forEach(x => x.remove()); return k.textContent.replace(/\s+/g, ' ').trim(); }); }
+function x63Rows(tb) { return tb && tb.tBodies[0] ? Array.from(tb.tBodies[0].rows).map(x63Cells) : []; }
+function x63Head(tb) { const h = tb && tb.tHead ? Array.from(tb.tHead.rows) : []; return h.length ? x63Cells(h[h.length - 1]) : (tb && tb.rows[0] ? x63Cells(tb.rows[0]) : []); }
+function x63IsC() { return !!(globalState && globalState.isClassification); }
+function x63Sel() {
+  const st = globalState; if (!st) return null;
+  if (st.showingEnsemble && typeof ensembleResultsData !== 'undefined' && ensembleResultsData && ensembleResultsData.length) return ensembleResultsData.find(r => r.selectedByCv) || null;
+  return null;
+}
+function x63Lower(m) { return /rmse|mae|mse|mape|smape|mase|logloss|log_loss|brier|cost/i.test(String(m || '')); }
+function x63MetricName(m) { const M = { auc: 'AUC', acc: 'accuracy', accuracy: 'accuracy', f1: 'F1', bal: 'balanced accuracy', balancedAccuracy: 'balanced accuracy', prauc: 'PR-AUC', logloss: 'log loss', brier: 'Brier score', rmse: 'RMSE', mae: 'MAE', mape: 'MAPE', r2: 'R²', sens: 'sensitivity', mcc: 'MCC' }; return M[m] || String(m || 'score'); }
+function x63ListAnd(a) { return a.length <= 1 ? (a[0] || '') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+function x63Corr(xs, ys) { const n = Math.min(xs.length, ys.length); if (n < 3) return NaN; let mx = 0, my = 0; for (let i = 0; i < n; i++) { mx += xs[i]; my += ys[i]; } mx /= n; my /= n; let sxy = 0, sxx = 0, syy = 0; for (let i = 0; i < n; i++) { const a = xs[i] - mx, b = ys[i] - my; sxy += a * b; sxx += a * a; syy += b * b; } return sxx > 0 && syy > 0 ? sxy / Math.sqrt(sxx * syy) : NaN; }
+/* add "What you see" to a box the app already fills (its own text becomes "What it means here") */
+function x63SeeInto(el, see, extra) {
+  if (!el || !el.classList.contains('x63-interp')) return false;
+  const ib = el.querySelector(':scope > .x63-ib'); if (!ib || ib.querySelector(':scope > .x63-see')) return false;
+  ib.innerHTML = x63SeeMean(see, ib.innerHTML + (extra ? ' ' + extra : ''));
+  return true;
+}
+function A19(k, fn) { X63_A19.push({ k, fn }); }
+
+/* ======================= Data tab ======================= */
+A19('import', () => {
+  const c = x63Card('importReportCard'); const tb = c && c.querySelector('#importReportOutput table'); if (!tb) return null;
+  const H = x63Head(tb), R = x63Rows(tb), iM = H.findIndex(h => /^Missing/.test(h)), iN = H.findIndex(h => /^Note/.test(h));
+  if (iM < 0) return null;
+  const miss = R.map(r => ({ col: r[0], m: x63Num(r[iM]) || 0, meta: iN >= 0 && /Meta/.test(r[iN] || '') }));
+  const withM = miss.filter(x => x.m > 0).sort((a, b) => b.m - a.m), total = withM.reduce((s, x) => s + x.m, 0), meta = miss.filter(x => x.meta).map(x => x.col);
+  let imp = ''; try { const e = document.getElementById('imputeType'); imp = e && e.selectedIndex >= 0 ? e.options[e.selectedIndex].text : ''; } catch (e) {}
+  let mean = withM.length ? `${withM.length} of the ${miss.length} columns have missing entries, ${total} cells in all; the most affected is ${x63H(withM[0].col)} with ${withM[0].m}.${imp ? ` Missing values are handled by: ${x63H(imp.toLowerCase())}.` : ''}` : `No column has missing entries, so no row is lost to missing values.`;
+  if (meta.length) mean += ` ${x63ListAnd(meta.map(x63H))} ${meta.length > 1 ? 'are' : 'is'} treated as an identifier or date and left out of the model.`;
+  const map = document.getElementById('missingMapWrap'), anchor = map && map.style.display !== 'none' ? map : tb.closest('.table-container') || tb;
+  return { anchor, see: 'One row per column of the file: the type decided from all of its values, the number of missing entries and what the app does with the column. The map marks each missing cell, row by row.', mean };
+});
+A19('classes', () => {
+  const c = x63Card('x47ClassCard'), st = globalState; if (!c || !st || !st.isClassification || !st.y_train || !st.y_val) return null;
+  const tb = c.querySelector('table'); if (!tb) return null;
+  const pos = a => a.filter(v => v === 1).length, nTr = st.y_train.length, nVa = st.y_val.length, pTr = pos(st.y_train), pVa = pos(st.y_val);
+  const sTr = pTr / nTr, sVa = pVa / nVa, ratio = Math.max(sTr, 1 - sTr) / Math.max(1e-9, Math.min(sTr, 1 - sTr));
+  const N = x63ClsNames();
+  let mean = `The positive class ${x63H(N[1].head)} is ${x63Pct(sTr)} of the training set (${pTr} of ${nTr}) and ${x63Pct(sVa)} of the Test Set (${pVa} of ${nVa})${Math.abs(sTr - sVa) < 0.03 ? ', so the split kept the class shares almost equal' : ''}.`;
+  if (ratio >= 1.5) mean += ` With an imbalance of ${ratio.toFixed(1)} : 1, accuracy alone is misleading: always predicting the larger class scores ${x63Pct(Math.max(sVa, 1 - sVa))} on the Test Set, so judge the models by AUC, balanced accuracy, sensitivity and specificity.`;
+  if (pVa < 50) mean += ` The Test Set holds only ${pVa} positives, so its sensitivity and precision are imprecise.`;
+  return { anchor: tb.closest('.table-container') || tb, see: 'The number and share of rows of each class in all the data, in the training set and in the Test Set.', mean };
+});
+A19('desc', () => {
+  const c = x63Card('descStatsCard'); const tb = c && c.querySelector('table'); if (!tb) return null;
+  const H = x63Head(tb), R = x63Rows(tb); if (!R.length) return null;
+  const iS = H.findIndex(h => /^Skew/.test(h)), iJ = H.findIndex(h => /Jarque/.test(h)), iV = H.findIndex(h => /^VIF/.test(h));
+  const sk = iS >= 0 ? R.map(r => ({ v: r[0], s: x63Num(r[iS]) })).filter(x => Number.isFinite(x.s)) : [];
+  const big = sk.filter(x => Math.abs(x.s) > 1).sort((a, b) => Math.abs(b.s) - Math.abs(a.s));
+  const jb = iJ >= 0 ? R.filter(r => /\*/.test(r[iJ] || '') || x63Num(r[iJ]) < 0.05).length : 0;
+  const vif = iV >= 0 ? R.map(r => ({ v: r[0], x: /≥\s*99/.test(r[iV] || '') ? 99.9 : x63Num(r[iV]) })).filter(x => Number.isFinite(x.x)).sort((a, b) => b.x - a.x) : [];
+  let mean = big.length ? `${big.length} of the ${R.length} variables are clearly skewed (|skewness| above 1), most of all ${x63H(big[0].v)} (${x63F(big[0].s, 2)}); for such variables the median describes the typical value better than the mean.` : `No variable is strongly skewed (all |skewness| at most 1).`;
+  if (iJ >= 0) mean += ` The Jarque-Bera test rejects normality at 5% for ${jb} of the ${R.length} variables; tree models and most machine-learning models do not need normal predictors.`;
+  if (vif.length) mean += vif[0].x > 10 ? ` The largest VIF is ${x63F(vif[0].x, 2)} (${x63H(vif[0].v)}), above 10: this predictor is almost a linear combination of the others, so its coefficient and its permutation importance are unreliable.` : ` The largest VIF is ${x63F(vif[0].x, 2)} (${x63H(vif[0].v)}), below 5${vif[0].x > 5 ? ' is exceeded but not 10' : ''}: no serious multicollinearity.`;
+  return { anchor: tb.closest('.table-container') || tb, see: 'One row per variable: location (mean, median), spread (standard deviation, minimum, maximum), shape (skewness, excess kurtosis, the Jarque-Bera test of normality) and the variance inflation factor (VIF), which measures how well the other predictors explain this one.', mean };
+});
+A19('corr', () => {
+  const c = x63Card('corrCard'); const tb = c && c.querySelector('table'); if (!tb) return null;
+  const rows = Array.from(tb.rows).map(x63Cells); if (rows.length < 3) return null;
+  const names = rows[0].slice(1), M = rows.slice(1).map(r => r.slice(1).map(x63Num));
+  const tgt = globalState && globalState.targetName, ti = names.indexOf(tgt);
+  let best = null, bestT = null;
+  for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+    const v = M[i] && M[i][j]; if (!Number.isFinite(v)) continue;
+    if (i === ti || j === ti) { const o = i === ti ? j : i; if (!bestT || Math.abs(v) > Math.abs(bestT.v)) bestT = { a: names[o], v }; }
+    else if (!best || Math.abs(v) > Math.abs(best.v)) best = { a: names[i], b: names[j], v };
+  }
+  let mean = '';
+  if (bestT) mean += `The predictor most correlated with ${x63H(tgt)} is ${x63H(bestT.a)} (r = ${x63F(bestT.v, 2)}). `;
+  if (best) mean += `The strongest correlation between two predictors is ${x63H(best.a)} and ${x63H(best.b)} (r = ${x63F(best.v, 2)})` + (Math.abs(best.v) >= 0.8 ? ': above 0.8, so the two carry much the same information; their permutation importances will both look small, and a linear model cannot separate their effects.' : Math.abs(best.v) >= 0.5 ? ': moderate, worth keeping in mind when reading the feature importances.' : ': no pair of predictors is strongly correlated.');
+  return { anchor: tb.closest('.table-container, div[style*="overflow"]') || tb, see: 'Pearson correlations between every pair of variables, from −1 to 1; darker cells are stronger correlations. Correlation measures only a linear, one-to-one relation.', mean: mean.trim() };
+});
+A19('corrRank', () => {
+  const c = x63Card('corrRankCard'); const tb = c && c.querySelector('table'); if (!tb) return null;
+  const H = x63Head(tb), R = x63Rows(tb), iA = H.findIndex(h => /\|r\|/.test(h)), iP = H.findIndex(h => /^Predictor/.test(h)); if (iA < 0 || iP < 0 || !R.length) return null;
+  const P = R.map(r => ({ v: (r[iP] || '').replace(/\s+mean\s+[\d.].*$/, ''), a: x63Num(r[iA]) })).filter(x => Number.isFinite(x.a)).sort((a, b) => b.a - a.a);
+  const top = P.slice(0, 3), strong = P.filter(x => x.a >= 0.3).length;
+  const mean = `The strongest single predictors are ${x63ListAnd(top.map(x => `${x63H(x.v)} (${x63F(x.a, 3)})`))}; ${strong} of the ${P.length} predictors reach |r| or η of 0.3. These are one-variable associations: a predictor with a weak correlation can still matter inside a model through non-linear effects or interactions, and a strong one may add little when another predictor carries the same information.`;
+  return { anchor: tb.closest('.table-container') || tb, see: 'Each predictor ranked by the strength of its association with the target: the correlation r for numeric predictors, η (the correlation ratio) for categorical ones, with the number of rows used and whether it is ticked as a predictor.', mean };
+});
+A19('tsint', () => {
+  const c = x63Card('tsIntegrityCard'); const tb = c && c.querySelector('#tsIntegrityOutput table'); if (!tb) return null;
+  const R = x63Rows(tb), get = re => { const r = R.find(x => re.test(x[0] || '')); return r ? r[1] : ''; };
+  const ti = get(/^Time index/), inc = get(/^Strictly increasing/), dup = get(/^Duplicate/), gap = get(/^Gaps|^Irregular/);
+  const parts = [];
+  if (ti) parts.push(`The time index is ${x63H(ti)}`);
+  if (inc) parts.push(`strictly increasing: ${x63H(inc)}`);
+  if (dup) parts.push(`duplicates: ${x63H(dup)}`);
+  if (gap) parts.push(`gaps: ${x63H(gap)}`);
+  let split = ''; try { split = globalState && globalState.splitStrategy === 'time_series' ? ' The split is time-ordered, so the Test Set comes after the training rows.' : ' The split is random, so row order does not matter for the Test Set, but autocorrelation tests of the residuals have no meaning.'; } catch (e) {}
+  return { anchor: tb.closest('.table-container') || tb, see: 'Checks of the column used as time order: whether it can be read as dates, is strictly increasing, has duplicates or gaps.', mean: (parts.length ? parts.join('; ') + '.' : '') + split };
+});
+function x63ScatterMeans(ch) {
+  if (!ch || !ch.data || ch.data.datasets.length < 2) return '';
+  const ax = s => { try { return ch.options.scales[s].title.text || ''; } catch (e) { return ''; } };
+  const xs = ax('x'), ys = ax('y');
+  const m = d => { const p = (d.data || []).filter(q => q && Number.isFinite(q.x) && Number.isFinite(q.y)); return { n: p.length, x: p.reduce((s, q) => s + q.x, 0) / (p.length || 1), y: p.reduce((s, q) => s + q.y, 0) / (p.length || 1) }; };
+  const A = ch.data.datasets.map(d => Object.assign({ l: String(d.label || '').replace(/\s*\((Blue|Red)\)\s*$/, '') }, m(d))).filter(d => d.n);
+  if (A.length < 2) return '';
+  return `${x63ListAnd(A.map(d => `${x63H(d.l)} (${d.n} rows): mean ${x63H(xs || 'x')} ${x63F(d.x, 2)}, mean ${x63H(ys || 'y')} ${x63F(d.y, 2)}`))}. Where the two clouds overlap, these two predictors alone cannot separate the classes; the model uses all predictors together.`;
+}
+A19('viz', () => {
+  const c = x63Card('dataVizCard'), ch = x63Chart('importInspectionChart'); if (!c || !ch) return null;
+  const mean = x63ScatterMeans(ch); if (!mean) return null;
+  return { anchor: document.getElementById('importInspectionChart').closest('.chart-container-box'), see: 'Each point is one row, placed by the two chosen variables and coloured by its class.', mean };
+});
+A19('mainChart', () => {
+  const c = x63Card('mainChartCard'), ch = x63Chart('mainChart'); if (!c || !ch) return null;
+  const mean = x63ScatterMeans(ch); if (!mean) return null;
+  return { anchor: document.getElementById('mainChart').closest('.chart-container-box'), see: 'Each point is one row of the data, placed by two predictors and coloured by its actual class.', mean };
+});
+
+/* ======================= Model tab ======================= */
+function x63TestOf(r, key) {
+  const v = r && r.val; if (!v) return NaN;
+  const alias = { bal: 'balancedAccuracy', balanced: 'balancedAccuracy', accuracy: 'acc', ll: 'logloss' };
+  return Number.isFinite(v[key]) ? v[key] : Number.isFinite(v[alias[key]]) ? v[alias[key]] : NaN;
+}
+A19('perf', () => {
+  const mo = document.getElementById('metricsOutput'); if (!mo || !x63Card('metricsCard')) return null;
+  const box = Array.from(mo.querySelectorAll('.x63-interp')).find(b => !b.dataset.x63k); if (!box) return null;
+  const r = x63Sel();
+  let extra = '';
+  if (r && r.cv && Number.isFinite(r.cv.mean)) {
+    const key = r.cv.metric, test = x63TestOf(r, key), se = r.cv.se, n = globalState.y_val ? globalState.y_val.length : NaN;
+    if (Number.isFinite(test) && Number.isFinite(se)) {
+      const lo = r.cv.mean - 2 * se, hi = r.cv.mean + 2 * se, nm = x63MetricName(key), lower = x63Lower(key);
+      const pos = test < lo ? 'below' : test > hi ? 'above' : 'inside';
+      const good = pos === 'inside' ? 'no sign of overfitting' : (pos === 'above') !== lower ? 'better than CV led to expect; with a Test Set of ' + n + ' rows this is most likely sampling variation, not a sign that the model will do as well on new data' : 'worse than CV led to expect, a possible sign of overfitting or of a Test Set that differs from the training rows';
+      extra = `The Test Set ${nm} of ${x63H(r.label)} (${x63F(test, 3)}) is ${pos} its CV range (mean ± 2 SE: ${x63F(lo, 3)} to ${x63F(hi, 3)}): ${good}.`;
+    }
+  }
+  x63SeeInto(box, 'One row per model: the mean score over the CV validation folds of the training set (the columns that choose the model), the in-sample training score (folded) and the Test Set score of each model, evaluated once.', extra);
+  return null;
+});
+A19('folds', () => {
+  const fp = document.getElementById('v46FoldPanel'); if (!fp || !fp.open && !fp.querySelector('table')) return null;
+  const sel = fp.querySelector('select'); const lab = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].text.replace(/\s*\(selected by CV\)\s*$/, '').trim() : '';
+  const r = (typeof ensembleResultsData !== 'undefined' && ensembleResultsData || []).find(x => x.label === lab) || x63Sel(); if (!r || !r.cv || !r.cv.foldScores) return null;
+  const f = r.cv.foldScores.filter(Number.isFinite); if (f.length < 2) return null;
+  const mn = Math.min(...f), mx = Math.max(...f), m = f.reduce((a, b) => a + b, 0) / f.length, sd = Math.sqrt(f.reduce((a, b) => a + (b - m) ** 2, 0) / (f.length - 1));
+  const out = f.map((v, i) => ({ v, i })).filter(x => sd > 0 && Math.abs(x.v - m) > 2 * sd);
+  const mean = `The ${f.length} fold scores of ${x63H(r.label)} range from ${x63F(mn, 3)} to ${x63F(mx, 3)} (mean ${x63F(m, 3)}, standard deviation ${x63F(sd, 3)}). ${out.length ? `Fold ${out.map(x => x.i + 1).join(', ')} lies more than two standard deviations from the mean: the score depends on which rows are held out.` : 'No fold lies far from the others, so the CV mean is a stable summary.'}`;
+  const tc = fp.querySelector('.table-container'); if (!tc) return null;
+  const note = tc.nextElementSibling && tc.nextElementSibling.matches('.v46-note') ? tc.nextElementSibling : tc;
+  return { anchor: note, see: 'One row per CV validation fold of the model chosen above the table: the rows used to fit, the rows scored and the score on that fold.', mean };
+});
+A19('thr', () => {
+  const c = x63Card('v452ThrCard'); const tb = c && c.querySelector('table'); if (!tb) return null;
+  const H = x63Head(tb), R = x63Rows(tb); if (!R.length) return null;
+  const col = re => H.findIndex(h => re.test(h));
+  const iT = col(/^Threshold/), iR = col(/^Rule/), iTr = col(/^Train cost/), iTe = col(/^Test Set cost/), iB = col(/Brier/);
+  const mk = (i, low) => i < 0 ? null : R.map(r => ({ m: r[0], v: x63Num(r[i]), t: iT >= 0 ? r[iT] : '', rule: iR >= 0 ? r[iR] : '' })).filter(x => Number.isFinite(x.v)).sort((a, b) => low ? a.v - b.v : b.v - a.v)[0];
+  const tr = mk(iTr, true), te = mk(iTe, true), br = mk(iB, true);
+  let mean = '';
+  if (tr) mean += `On the training set the lowest cost per case is ${x63F(tr.v, 4)} (${x63H(tr.m)}, threshold ${x63H(tr.t)}, rule: ${x63H(tr.rule)}). `;
+  if (te) mean += `On the Test Set the lowest is ${x63F(te.v, 4)} (${x63H(te.m)}). `;
+  if (br) mean += `The Test Set Brier score is lowest for ${x63H(br.m)} (${x63F(br.v, 4)}): its probabilities are the most accurate. `;
+  mean += 'The threshold and the costs are chosen on the training set; the Test Set columns only check how they carry over.';
+  return { anchor: tb.closest('.table-container') || tb, see: 'One row per model: the decision threshold, the rule that set it, the expected cost per case on the training set and on the Test Set, and two threshold-free measures of the probabilities (Brier score, PR-AUC).', mean };
+});
+A19('eval', () => {
+  const box = document.querySelector('#v46EvalOutput > .v46-evalsum.x63-interp'); if (!box) return null;
+  const tb = document.querySelector('#v46EvalOutput > .x49-test table.v46-evaltbl');
+  let extra = '';
+  if (tb) {
+    const H = x63Head(tb), R = x63Rows(tb), iI = H.findIndex(h => /^Interval/.test(h));
+    if (iI >= 0) { const zero = R.filter(r => { const m = (r[iI] || '').match(/\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\]/); return m && parseFloat(m[1]) <= 0 && parseFloat(m[2]) >= 0; }).length; extra = `For ${zero} of the ${R.length} comparisons the interval of the difference contains zero, so the order of the two models is not established; the verdicts use the Holm-adjusted p-values, which allow for all ${R.length} comparisons.`; }
+  }
+  x63SeeInto(box, 'Each row compares the model selected by CV with one other model, or the benchmark, on the same Test Set rows: its score, the advantage, the interval of the difference and the p-value of the test, alone and adjusted for all comparisons.', extra);
+  return null;
+});
+A19('mcs', () => {
+  const t = Array.from(document.querySelectorAll('#x49SnoopTest table.x49-snooptbl')).find(x => /MCS p-value/.test(x63Head(x).join('|'))); if (!t) return null;
+  const R = x63Rows(t), iIn = x63Head(t).findIndex(h => /^In the/.test(h)); if (iIn < 0) return null;
+  const inn = R.filter(r => /^in$/i.test(r[iIn])), sel = R.find(r => /selected by CV/.test(r[0]));
+  const nm = r => x63H(r[0].replace(/\s*selected by CV\s*/, ''));
+  const mean = `${inn.length} of the ${R.length} models are in the Model Confidence Set: ${x63ListAnd(inn.map(nm))}. ` + (sel ? (/^in$/i.test(sel[iIn]) ? `The model selected by CV is in the set, so the data cannot show that any other model has a lower expected loss.` : `The model selected by CV is not in the set: on this loss, at least one other model is better.`) : '') + ' Models outside the set are worse than the best with the stated confidence; models inside cannot be told apart.';
+  const fr = t.closest('.x49-test'); if (!fr) return null;
+  return { anchor: fr, where: 'inside', see: 'The models that contain the best one with the chosen confidence, by the Model Confidence Set procedure: each model with its mean loss on the Test Set and its MCS p-value.', mean };
+});
+A19('pred', () => {
+  const c = x63Card('predTablesCard'), st = globalState; if (!c || !st || !st.y_val || !st.rawValOutputs) return null;
+  const n = st.y_val.length;
+  let mean;
+  if (st.isClassification) {
+    const t = x63CmThr(), p = thresholdPredictions(st.rawValOutputs, t); let e = 0; for (let i = 0; i < n; i++) if (p[i] !== st.y_val[i]) e++;
+    mean = `Of the ${n} Test Set rows, ${e} (${x63Pct(e / n)}) are classified wrongly at threshold ${x63CmThrText()}. Rows of class 1 with a low predicted probability, and rows of class 0 with a high one, are the cases the model gets most wrong.`;
+  } else {
+    let s = 0, k = 0; for (let i = 0; i < n; i++) { const d = st.y_val[i] - st.rawValOutputs[i]; if (Number.isFinite(d)) { s += Math.abs(d); k++; } }
+    const tb = c.querySelector('#predTableVal table'), H = tb ? x63Head(tb) : [], iIn = H.findIndex(h => /^Inside/.test(h));
+    let ins = ''; if (tb && iIn >= 0) { const R = x63Rows(tb), y = R.filter(r => /yes|✓/i.test(r[iIn] || '')).length; if (R.length) ins = ` ${y} of the ${R.length} rows (${x63Pct(y / R.length)}) fall inside their 90% prediction interval; for well-calibrated intervals about 90% should.`; }
+    mean = `On the ${k} Test Set rows the mean absolute error is ${x63F(s / k, 4)}.${ins}`;
+  }
+  const a = document.getElementById('predTableValChartWrap') || document.getElementById('predTableVal'); if (!a) return null;
+  return { anchor: a, see: 'One row per Test Set row: the actual value, the prediction and the error; the chart shows the same rows in order.', mean };
+});
+A19('hist', () => {
+  const c = x63Card('v41RunHistoryCard'); const tb = c && c.querySelector('table.v41-hist-table'); if (!tb) return null;
+  const R = x63Rows(tb).filter(r => r.length > 8); if (!R.length) return null;
+  const hr = tb.tHead ? Array.from(tb.tHead.rows).map(x63Cells) : []; const top = hr[0] || [];
+  const iCv = top.findIndex(h => /^CV/.test(h)), iAl = top.findIndex(h => /^Algorithm/.test(h)), iRun = top.findIndex(h => /^Run$/.test(h));
+  if (iCv < 0) return null;
+  const v = R.map(r => ({ r, x: x63Num(r[iCv]), u: (r[iCv] || '').replace(/^[-\d.,\s]+/, '') })).filter(x => Number.isFinite(x.x));
+  if (!v.length) return null;
+  const low = x63Lower(v[0].u), best = v.slice().sort((a, b) => low ? a.x - b.x : b.x - a.x)[0];
+  const mean = `${R.length} model fits are stored. The best CV score is ${x63F(best.x, 3)} ${x63H(best.u)} (${x63H((best.r[iAl] || '').replace(/\s*selected by CV\s*/, ''))}, run ${x63H(best.r[iRun] || '')}). Compare runs by their CV scores; the Test Set columns are for the final check of the chosen model, and choosing among runs by them would make the Test Set part of the selection.`;
+  return { anchor: tb.closest('.table-container, div') || tb, see: 'One row per model fit of this session: its settings, its CV score (the selection metric) and its Test Set scores.', mean };
+});
+A19('bench', () => {
+  const bo = document.getElementById('benchmarkOutput'); if (!bo || !bo.querySelector('table')) return null;
+  const tests = bo.querySelector('table.x49-benchtests'), stat = bo.querySelector('table.v45-bench');
+  let mean = '';
+  if (stat) { const R = x63Rows(stat), rm = R.find(r => /^RMSE/.test(r[0])); if (rm && rm.length >= 7) mean += `On the Test Set the model's RMSE is ${x63F(x63Num(rm[6]), 3)} times that of the benchmark${x63Num(rm[6]) < 1 ? ', smaller' : ', not smaller'}. `; }
+  if (tests) { const R = x63Rows(tests), H = x63Head(tests), iV = H.findIndex(h => /^Verdict/.test(h)), iP = H.findIndex(h => /^p-value/.test(h)); if (iV >= 0) mean += R.map(r => `${x63H(r[0].replace(/^TEST/, '').split(/ (?=[a-z(])/)[0])}: ${x63H(r[iV])}${iP >= 0 ? ` (p ${x63H(r[iP])})` : ''}`).join('; ') + '.'; }
+  if (!mean) return null;
+  const fr = (tests || stat).closest('.x63-frame') || (tests || stat);
+  return { anchor: fr, where: fr.classList.contains('x63-frame') ? 'inside' : null, see: 'The model against a naive benchmark on the same rows: error measures side by side and their ratio, then tests of equal predictive accuracy.', mean };
+});
+
+/* ======================= Diagnostics ======================= */
+A19('of', () => {
+  const o = document.getElementById('x491OfOut'); const tb = o && o.querySelector('table.x491-of'); if (!tb || !x63Card('x491OfCard')) return null;
+  const trs = tb.tBodies[0] ? Array.from(tb.tBodies[0].rows).filter(r => r.cells.length >= 4) : [];
+  const nameOf = td => { const b = td.querySelector('b, strong'); if (b) return b.textContent.trim(); const t = td.firstChild; return (t && t.textContent || td.textContent).trim().split(/(?<=[a-z\)])(?=[A-Z])/)[0]; };
+  const R = trs.map(tr => [x63Cells(tr)[0], nameOf(tr.cells[1]), '', (tr.cells[3].textContent || '').replace(/\s+/g, ' ').trim()]);
+  const vEl = o.querySelector('.x491-of-verdict'), vTxt = vEl ? vEl.textContent.replace(/\s+/g, ' ').trim().match(/^(No sign|Mild|Strong)/i) : null;
+  const flagged = R.filter(r => /Mild|Strong/.test(r[3])).map(r => `${x63H(r[1])} (${x63H(r[3].match(/Mild|Strong/)[0])})`);
+  const mean = `${vTxt ? `Overall verdict: ${x63H(vTxt[1])}. ` : ''}${flagged.length ? `Checks with a warning: ${flagged.join('; ')}.` : 'No check shows a sign of overfitting.'} A mild gap between training and CV scores is normal for flexible models; what matters is that the Test Set score stays inside the CV range.`;
+  const fr = tb.closest('.x63-frame');
+  return { anchor: fr || tb, where: fr ? 'inside' : null, see: 'Up to eight checks of the selected model, each comparing a score the model could have memorised with one it could not, with a verdict: no sign, mild or strong.', mean };
+});
+function x63KV(tb) { const o = {}; x63Rows(tb).forEach(r => { if (r.length >= 2) o[r[0]] = x63Num(r[1]); }); return o; }
+A19('roc', () => {
+  const c = x63Card('v45RocCard'); if (!c) return null;
+  const tv = document.querySelector('#v46RocTestLive table'), cv = document.querySelector('#v46RocCvLive table'); if (!tv) return null;
+  const T = x63KV(tv), C = cv ? x63KV(cv) : null, t = (document.getElementById('v45RocTval') || {}).textContent || '';
+  const lab = (document.querySelector('#v46RocTestLive .v45-roc-title') || {}).textContent || '';
+  const model = lab.split(' at threshold')[0];
+  let mean = `${x63H(model)} reaches a Test Set AUC of <b>${x63F(T['AUC (ROC)'], 3)}</b>${C ? ` against ${x63F(C['AUC (ROC)'], 3)} on the CV predictions of the training set` : ''}: a randomly chosen positive gets a higher score than a randomly chosen negative in about ${x63Pct(T['AUC (ROC)'], 0)} of pairs. At threshold ${x63H(t)} the Test Set sensitivity is ${x63F(T['Sensitivity (recall)'], 3)} and the specificity ${x63F(T['Specificity'], 3)}, with an expected cost of ${x63F(T['Expected cost per case'], 4)} per case.`;
+  mean += ' The AUC and the PR-AUC do not depend on the threshold; sensitivity, specificity, precision, F1 and the cost change as the threshold moves along the curve.';
+  const tb = document.querySelector('#v45RocOut .v46-rocblock[data-part="test"]'); if (!tb) return null;
+  return { anchor: tb, see: 'For each set, the ROC curve (true positive rate against false positive rate) or the Precision-Recall curve of every model; the dot is the current threshold, the diamonds the thresholds of the rules, and the matrix and the metrics belong to the chosen model at that threshold.', mean };
+});
+A19('cost', () => {
+  const ch = x63Chart('v45CostChart'); if (!ch || !x63Card('v45RocCard')) return null;
+  const ds = ch.data.datasets.filter(d => !d._vline && d.data && d.data.length > 3);
+  const cv = ds.find(d => /CV|training/i.test(d.label || '')) || ds[0], te = ds.find(d => /Test/i.test(d.label || ''));
+  if (!cv) return null;
+  const mn = d => d.data.filter(p => Number.isFinite(p.y)).reduce((a, p) => !a || p.y < a.y ? p : a, null);
+  const a = mn(cv), b = te ? mn(te) : null, t = parseFloat((document.getElementById('v45RocTval') || {}).textContent);
+  const at = d => { if (!d || !Number.isFinite(t)) return NaN; let best = null; d.data.forEach(p => { if (!best || Math.abs(p.x - t) < Math.abs(best.x - t)) best = p; }); return best ? best.y : NaN; };
+  let mean = `On the CV predictions the expected cost per case is lowest, ${x63F(a.y, 4)}, near threshold ${x63F(a.x, 2)}; at the current threshold it is ${x63F(at(cv), 4)}.`;
+  if (b) mean += ` The Test Set curve has its minimum ${x63F(b.y, 4)} near ${x63F(b.x, 2)}; choose the threshold on the training curve, since choosing it on the Test Set curve would make the Test Set part of the selection.`;
+  const box = document.getElementById('v45CostChart').closest('.chart-container-box'); if (!box) return null;
+  return { anchor: box, see: 'The expected cost per case, (C_FP · false positives + C_FN · false negatives) / n, as the threshold goes from 0 to 1, on the CV predictions and on the Test Set; the vertical line is the current threshold.', mean };
+});
+A19('cal', () => {
+  const c = x63Card('calibrationCard'); if (!c) return null;
+  const blocks = Array.from(c.querySelectorAll('.v46-rocblock')); if (!blocks.length) return null;
+  const get = b => { const t = b.querySelector('table.v462-rocmet'); return t ? x63KV(t) : null; };
+  const name = b => ((b.querySelector('.v46-roctitle') || {}).textContent || '').replace(/\?/g, '').trim();
+  const D = blocks.map(b => ({ n: name(b), m: get(b) })).filter(x => x.m);
+  const te = D.find(x => /^Test/.test(x.n)) || D[D.length - 1], cv = D.find(x => /CV/.test(x.n));
+  if (!te) return null;
+  const B = k => Object.keys(te.m).find(x => x.indexOf(k) === 0);
+  const sl = te.m[B('Calibration slope')], br = te.m[B('Brier')];
+  let mean = `On the Test Set the Brier score is ${x63F(br, 4)}${cv ? ` (CV predictions: ${x63F(cv.m[Object.keys(cv.m).find(x => x.indexOf('Brier') === 0)], 4)})` : ''}. The calibration slope is ${x63F(sl, 3)}: ` + (!Number.isFinite(sl) ? '' : Math.abs(sl - 1) <= 0.2 ? 'close to 1, so the predicted probabilities can be read as probabilities.' : sl < 1 ? 'below 1, so the predictions are too extreme (too close to 0 and 1); calibration on the training set would help.' : 'above 1, so the predictions are too cautious (too close to the average).');
+  const n = globalState && globalState.y_val ? globalState.y_val.length : NaN;
+  if (Number.isFinite(n) && n < 300) mean += ` With ${n} Test Set rows the slope is imprecise, so read the CV predictions as the main evidence.`;
+  return { anchor: blocks[blocks.length - 1], see: 'The rows grouped by their predicted probability: in each bin the mean prediction (horizontal) against the share of actual 1s (vertical); a well-calibrated model lies on the diagonal.', mean };
+});
+A19('rocReg', () => {
+  const c = x63Card('regRocCard'), st = globalState; if (!c || !st || !st.y_val || !st.rawValOutputs) return null;
+  const cv = document.getElementById('rocRegChart'); if (!cv) return null;
+  if (st.isClassification) {
+    const m = (c.querySelector('h3') || {}).textContent.match(/AUC\s*=\s*([\d.]+)/); if (!m) return null;
+    return { anchor: cv.closest('.chart-container-box') || cv, see: 'The ROC curve of the Test Set predictions of the model used in the other tabs: true positive rate against false positive rate as the threshold goes from 1 to 0; the diagonal is chance.', mean: `The area under the curve is ${x63H(m[1])}: the model ranks a random positive above a random negative in about ${x63Pct(parseFloat(m[1]), 0)} of pairs (0.5 is chance, 1 is perfect).` };
+  }
+  const y = st.y_val, p = st.rawValOutputs; let ss = 0, st2 = 0, my = 0, k = 0;
+  for (let i = 0; i < y.length; i++) if (Number.isFinite(p[i])) { my += y[i]; k++; } my /= k;
+  for (let i = 0; i < y.length; i++) if (Number.isFinite(p[i])) { ss += (y[i] - p[i]) ** 2; st2 += (y[i] - my) ** 2; }
+  const r2 = 1 - ss / st2;
+  return { anchor: cv.closest('.chart-container-box') || cv, see: 'Each point is one Test Set row: the prediction against the actual value; points on the 45-degree line are predicted exactly.', mean: `The Test Set R² is ${x63F(r2, 3)}: the model explains ${x63Pct(Math.max(0, r2))} of the variation of the target on rows it has not seen, and the RMSE is ${x63F(Math.sqrt(ss / k), 4)}. Points far from the line are the rows with the largest errors.` };
+});
+A19('lc', () => {
+  const ch = x63Chart('learningCurveChart'); if (!ch || !x63Card('learningCurveCard')) return null;
+  const tr = ch.data.datasets.find(d => /^Training/.test(d.label || '')), cv = ch.data.datasets.find(d => /^CV \(/.test(d.label || '')); if (!tr || !cv) return null;
+  const T = tr.data.filter(Number.isFinite), C = cv.data.filter(Number.isFinite); if (C.length < 2) return null;
+  const labs = ch.data.labels || [], lastL = String(labs[Math.min(labs.length, C.length) - 1] || ''), lm = lastL.match(/^([\d.]+%)\s*\((\d+)\)/);
+  const last = lm ? `${lm[1]} of the training folds (${lm[2]} rows)` : 'the largest size';
+  const a = T[T.length - 1], b = C[C.length - 1], d = C[C.length - 1] - C[C.length - 2], rel = Math.abs(d) / Math.max(1e-9, Math.abs(b));
+  const mean = `At the largest size, ${x63H(last)}, the in-sample score is ${x63F(a, 3)} and the CV score ${x63F(b, 3)}, a gap of ${x63F(Math.abs(a - b), 3)}. ` + (rel > 0.01 ? 'The CV score still changes between the last two sizes, so more training data would probably improve the model.' : 'The CV score has levelled off between the last two sizes, so more data of the same kind is unlikely to help much.') + (Math.abs(a - b) / Math.max(1e-9, Math.abs(b)) > 0.05 ? ' A gap that stays wide points to variance (the model fits the training rows more closely than new rows).' : ' The small gap shows little variance; if both scores are poor, the model is too simple (bias).');
+  return { anchor: document.getElementById('learningCurveChart').closest('.chart-container-box'), see: 'The model refitted on growing shares of the training set: its in-sample score and its CV score (with ±1 standard deviation over the folds) at each size.', mean };
+});
+A19('resid', () => {
+  const ch = x63Chart('residualChart'); if (!ch || !x63Card('residualCard')) return null;
+  const d = ch.data.datasets.find(x => x.data && x.data.length > 5 && typeof x.data[0] === 'object'); if (!d) return null;
+  const P = d.data.filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)); if (P.length < 5) return null;
+  const m = P.reduce((s, p) => s + p.y, 0) / P.length, r = x63Corr(P.map(p => p.x), P.map(p => Math.abs(p.y)));
+  const mean = `The ${P.length} residuals have a mean of ${x63F(m, 4)}. The size of the residuals ${Math.abs(r) < 0.2 ? 'does not grow with the fitted value' : r > 0 ? 'grows with the fitted value (correlation ' + x63F(r, 2) + '), a sign of heteroskedasticity: the errors are larger for larger predictions' : 'shrinks as the fitted value grows (correlation ' + x63F(r, 2) + ')'}. A curved pattern would mean a non-linear effect the model misses; the tests in Residual Diagnostics check this formally.`;
+  return { anchor: document.getElementById('residualChart').closest('.chart-container-box'), see: 'Each point is one row: the residual (actual minus predicted) against the fitted value; a good model leaves a band around zero with no pattern.', mean };
+});
+A19('diag', () => {
+  const o = document.getElementById('diagOutput'); if (!o || !x63Card('diagCard')) return null;
+  o.querySelectorAll(':scope > .x63-frame').forEach((fr, i) => {
+    const tb = fr.querySelector('table.x49-testtbl'); if (!tb) return;
+    const H = x63Head(tb), R = x63Rows(tb), iV = H.findIndex(h => /^Verdict/.test(h)), iP = H.findIndex(h => /^p-value/.test(h)); if (iV < 0) return;
+    const rej = R.filter(r => /non-|rejected(?! )|autocorrelat|heterosk|ARCH effects/i.test(r[iV]) && !/not rejected/i.test(r[iV]));
+    const nm = r => x63H(r[0].replace(/^TEST/, '').trim());
+    const set = ((fr.querySelector('.x63-ftitle') || {}).textContent || '').replace(/\?/g, '').trim();
+    const mean = `${x63H(set)}: ${rej.length ? `${x63ListAnd(rej.map(r => `${nm(r)} (p ${x63H(r[iP])}, ${x63H(r[iV])})`))} reject${rej.length > 1 ? '' : 's'} at 5%; the other tests do not.` : `no test rejects its null hypothesis at 5% (${x63ListAnd(R.map(nm))}).`} Non-normal residuals do not bias the predictions, but they make normal-theory intervals unreliable; heteroskedastic errors invalidate classical standard errors.`;
+    x63PutBox(fr, 'diag' + i, x63SeeMean(i === 0 ? 'Each row is one test on the residuals, with its null hypothesis, statistic, p-value and verdict at 5%.' : '', mean), 'inside');
+  });
+  return null;
+});
+A19('acf', () => {
+  const ch = x63Chart('acfChart'); if (!ch || !x63Card('acfCard')) return null;
+  const bars = ch.data.datasets.find(d => /ACF/i.test(d.label || '') && !/PACF/i.test(d.label || '')) || ch.data.datasets[0]; if (!bars) return null;
+  const band = ch.data.datasets.find(d => /95|bound|band|±/i.test(d.label || ''));
+  const n = globalState && globalState.y_val ? globalState.y_val.length : 0;
+  const b = band && band.data && Number.isFinite(band.data[0]) ? Math.abs(band.data[0]) : (n ? 1.96 / Math.sqrt(n) : NaN);
+  const v = bars.data.map(Number).filter(Number.isFinite); if (!v.length || !Number.isFinite(b)) return null;
+  const out = v.map((x, i) => ({ x, i: i + 1 })).filter(q => Math.abs(q.x) > b);
+  const mean = out.length ? `${out.length} of the ${v.length} autocorrelations lie outside the 95% band (±${x63F(b, 3)}), at lag ${out.slice(0, 6).map(q => q.i).join(', ')}: the errors are not independent, so a model that uses past values could do better.` : `All ${v.length} autocorrelations lie inside the 95% band (±${x63F(b, 3)}): no sign that the errors depend on earlier errors.`;
+  return { anchor: document.getElementById('acfChart').closest('.chart-container-box'), see: 'The autocorrelation of the residuals at each lag, with the 95% band of a series without autocorrelation; with about 20 lags, one bar outside the band can happen by chance.', mean };
+});
+A19('qq', () => {
+  const ch = x63Chart('qqChart'); if (!ch || !x63Card('qqCard')) return null;
+  const d = ch.data.datasets.find(x => x.data && x.data.length > 5 && typeof x.data[0] === 'object'); if (!d) return null;
+  const P = d.data.filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.y)); if (P.length < 5) return null;
+  const r = x63Corr(P.map(p => p.x), P.map(p => p.y));
+  const mean = `The correlation between the sample and the normal quantiles is ${x63F(r, 3)}; ${r > 0.98 ? 'the points follow the line closely, so the residuals are close to normal.' : 'the points bend away from the line, most of all in the tails: the residuals are not normal, so intervals that assume normality should be read with care.'} The Jarque-Bera test in Residual Diagnostics gives the formal verdict.`;
+  return { anchor: document.getElementById('qqChart').closest('.chart-container-box'), see: 'The quantiles of the residuals against those of a normal distribution; normal residuals lie on the straight line.', mean };
+});
+A19('errt', () => {
+  const ch = x63Chart('errorTimeChart'); if (!ch || !x63Card('errorTimeCard')) return null;
+  const d = ch.data.datasets[0]; const v = d ? d.data.map(Number).filter(Number.isFinite) : []; if (v.length < 4) return null;
+  const m = v.reduce((a, b) => a + b, 0) / v.length, h = Math.floor(v.length / 2), mae = a => a.reduce((s, x) => s + Math.abs(x), 0) / a.length;
+  const a = mae(v.slice(0, h)), b = mae(v.slice(h)), pos = v.filter(x => x > 0).length;
+  const mean = `The mean error is ${x63F(m, 4)}, with ${pos} of the ${v.length} errors positive (the actual value above the forecast). The mean absolute error is ${x63F(a, 4)} in the first half of the Test Set and ${x63F(b, 4)} in the second${b > 1.25 * a ? ': the errors grow over time, so the model may need refitting on recent data' : ''}.`;
+  return { anchor: document.getElementById('errorTimeChart').closest('.chart-container-box'), see: 'The forecast error (actual minus predicted) of each Test Set row, in row order.', mean };
+});
+
+/* ======================= XAI ======================= */
+A19('rank', () => {
+  const fro = document.getElementById('featureRankingOutput'); const D = globalRankingData; if (!fro || !D || !D.length || !fro.querySelector('table')) return null;
+  const lead = (k, abs) => D.filter(r => Number.isFinite(r[k])).slice().sort((a, b) => (abs ? Math.abs(b[k]) - Math.abs(a[k]) : b[k] - a[k]))[0];
+  const L = [['|correlation|', lead('corr', true)], ['permutation importance', lead('perm')], ['mean |SHAP|', lead('shap')], ['MDI', lead('mdi')], ['mutual information', lead('mi')]].filter(x => x[1]);
+  const names = Array.from(new Set(L.map(x => x[1].feature)));
+  const mean = names.length === 1 ? `All five criteria put ${x63H(names[0])} first.` : `The criteria do not agree on the most important feature: ${L.map(x => `${x[0]} puts ${x63H(x[1].feature)} first`).join('; ')}. Correlation and mutual information look at one feature at a time and ignore the model; permutation importance and SHAP describe the trained model; MDI comes from an auxiliary tree. The ranking by criterion below summarises how far they agree.`;
+  return { anchor: fro, see: 'One row per feature with five measures of importance: the correlation with the target, the permutation importance on the Test Set with its 95% interval, the mean absolute SHAP value, the impurity decrease (MDI) of an auxiliary tree and the mutual information.', mean };
+});
+A19('ranks', () => {
+  const kw = document.querySelector('#v45RankBox > .v45-note.x63-interp'); if (!kw) return null;
+  x63SeeInto(kw, 'The rank of each feature under each criterion (1 = most important; ties share the average rank) and the average rank; the deeper the blue, the better the rank.');
+  return null;
+});
+A19('perm', () => {
+  const ch = x63Chart('permCiChart'), D = globalRankingData; if (!ch || !D || !x63Card('permCiCard')) return null;
+  const labs = ch.data.labels || [], ds = ch.data.datasets[0]; if (!ds || labs.length < 2) return null;
+  const unit = (ds.label || '').match(/\(([^)]+)\)\s*$/); const u = unit ? (unit[1] === '%' ? '%' : ' ' + unit[1]) : '';
+  const rows = labs.map((f, i) => { const r = D.find(x => x.feature === f); const v = Number(ds.data[i]); const sc = r && r.perm ? v / r.perm : NaN; return r && Number.isFinite(sc) ? { f, v, lo: r.permLo * sc, hi: r.permHi * sc } : null; }).filter(Boolean).sort((a, b) => b.v - a.v);
+  if (rows.length < 2) return null;
+  const a = rows[0], b = rows[1], ov = a.lo <= b.hi && b.lo <= a.hi, zero = rows.filter(r => r.lo <= 0).length;
+  const iv = r => `${x63F(r.v, 2)}${u}, 95% interval ${x63F(r.lo, 2)}${u} to ${x63F(r.hi, 2)}${u}`;
+  let mean = `Shuffling ${x63H(a.f)} hurts the score most (${iv(a)}), followed by ${x63H(b.f)} (${iv(b)}). ` + (ov ? 'The two intervals overlap, so the order of these two features is not established.' : 'The two intervals do not overlap, so the first feature is clearly the more important.');
+  mean += ` ${zero ? `For ${zero} of the ${rows.length} features the interval includes zero: shuffling them does not change the score distinguishably.` : 'Every interval lies above zero: each feature contributes.'} Overlap of intervals is a rough guide, not a formal test; with correlated predictors, permutation importance understates both of a correlated pair.`;
+  const box = document.getElementById('permCiBox') || document.getElementById('permCiChart').parentElement;
+  return { anchor: box, see: 'For each feature, how much the Test Set score drops when its values are shuffled (the mean over repeated shuffles), with a 95% interval; a longer bar is a more important feature.', mean };
+});
+function x63Lines(ch) { return ch && ch.data ? ch.data.datasets.filter(d => d.data && d.data.length > 2 && typeof d.data[0] === 'object').map(d => ({ l: d.label, p: d.data.filter(q => q && Number.isFinite(q.x) && Number.isFinite(q.y)) })) : []; }
+A19('pdp', () => {
+  const ch = x63Chart('pdpChart'); if (!ch || !x63Card('pdpCard')) return null;
+  const L = x63Lines(ch).find(x => /^PDP/.test(x.l || '')) || x63Lines(ch)[0]; if (!L || L.p.length < 3) return null;
+  const f = (L.l || '').replace(/^PDP for\s*/, ''), P = L.p, ys = P.map(q => q.y), lo = Math.min(...ys), hi = Math.max(...ys);
+  const first = P[0], last = P[P.length - 1];
+  let up = 0, dn = 0; for (let i = 1; i < P.length; i++) { if (P[i].y > P[i - 1].y + 1e-12) up++; else if (P[i].y < P[i - 1].y - 1e-12) dn++; }
+  const shape = dn === 0 && up > 0 ? 'rises steadily' : up === 0 && dn > 0 ? 'falls steadily' : up > 2 * dn ? 'mostly rises' : dn > 2 * up ? 'mostly falls' : 'rises and falls';
+  const mean = `As ${x63H(f)} goes from ${x63F(first.x, 2)} to ${x63F(last.x, 2)}, the average prediction ${shape}, from ${x63F(first.y, 3)} to ${x63F(last.y, 3)} (range ${x63F(lo, 3)} to ${x63F(hi, 3)}). This is the average effect with the other features kept as they are; it can hide opposite effects in different rows, which the ICE curves show.`;
+  return { anchor: document.getElementById('pdpChart').closest('.chart-container-box'), see: 'The average prediction of the model as one feature is moved across its range, with every other feature left at its observed values.', mean };
+});
+A19('ice', () => {
+  const ch = x63Chart('iceChart'); if (!ch || !x63Card('iceCard')) return null;
+  const L = x63Lines(ch).filter(x => /^observation/.test(x.l || '')); if (L.length < 3) return null;
+  const ch2 = L.map(x => x.p[x.p.length - 1].y - x.p[0].y), up = ch2.filter(v => v > 1e-9).length, dn = ch2.filter(v => v < -1e-9).length;
+  const sp = ch2.map(Math.abs), mx = Math.max(...sp), mn = Math.min(...sp);
+  const minor = Math.min(up, dn), mj = up >= dn ? 'rise' : 'fall', mn2 = up >= dn ? 'fall' : 'rise';
+  if (minor > 0 && minor / L.length < 0.15) {
+    return { anchor: document.getElementById('iceChart').closest('.chart-container-box'), see: 'One curve per sampled row: its prediction as the feature is moved across its range, everything else kept as in that row.',
+      mean: `Nearly all curves ${mj} across the range (${Math.max(up, dn)} of ${L.length}); ${minor} ${mn2}, so for a small group of rows the effect depends on the other features. For most rows the average curve of the PDP describes the effect well${mx > 3 * Math.max(mn, 1e-9) ? ', though its size differs a lot from row to row' : ''}.` };
+  }
+  const mean = `Of the ${L.length} curves, ${up} rise and ${dn} fall across the range. ` + (up && dn ? 'The feature pushes the prediction up for some rows and down for others: its effect depends on the other features (an interaction), so the average curve of the PDP hides it.' : 'All curves move in the same direction, so the average effect of the PDP describes the rows well' + (mx > 3 * Math.max(mn, 1e-9) ? ', though its size differs a lot from row to row.' : '.'));
+  return { anchor: document.getElementById('iceChart').closest('.chart-container-box'), see: 'One curve per sampled row: its prediction as the feature is moved across its range, everything else kept as in that row.', mean };
+});
+A19('pdp2d', () => {
+  const c = x63Card('pdp2dCard'); const tb = c && c.querySelector('table.heatmap-table'); if (!tb) return null;
+  const rows = Array.from(tb.rows).map(x63Cells); if (rows.length < 3) return null;
+  const head = rows[0], ax = head[0].split(/\s*[↓→\/]+\s*/).filter(Boolean);
+  let best = null, worst = null;
+  rows.slice(1).forEach(r => r.slice(1).forEach((v, j) => { const x = x63Num(v); if (!Number.isFinite(x)) return; const o = { x, r: r[0], c: head[j + 1] }; if (!best || x > best.x) best = o; if (!worst || x < worst.x) worst = o; }));
+  if (!best) return null;
+  const mean = `The average prediction is highest, ${x63F(best.x, 3)}, where ${x63H(ax[0] || 'the row feature')} is ${x63H(best.r)} and ${x63H(ax[1] || 'the column feature')} is ${x63H(best.c)}, and lowest, ${x63F(worst.x, 3)}, at ${x63H(worst.r)} and ${x63H(worst.c)}. If the change along one feature depends on the level of the other, the two interact.`;
+  return { anchor: tb.closest('div[style*="overflow"], .table-container') || tb, see: 'The average prediction for every combination of two features on a grid, the other features left at their observed values; darker cells are higher predictions.', mean };
+});
+A19('shap', () => {
+  const ch = x63Chart('shapChart'); if (!ch || !x63Card('shapCard')) return null;
+  const labs = ch.data.labels || [], v = (ch.data.datasets[0] || {}).data || []; if (labs.length < 2) return null;
+  const R = labs.map((l, i) => ({ l, v: Number(v[i]) })).filter(x => Number.isFinite(x.v)).sort((a, b) => b.v - a.v), tot = R.reduce((s, x) => s + x.v, 0);
+  const top = R.slice(0, 3), share = top.reduce((s, x) => s + x.v, 0) / (tot || 1);
+  const mean = `The largest mean absolute contributions come from ${x63ListAnd(top.map(x => `${x63H(x.l)} (${x63F(x.v, 3)})`))}; together they account for ${x63Pct(share)} of the total. SHAP values are on the scale of the prediction${x63IsC() ? ' (here the probability of class 1)' : ''} and are Monte-Carlo approximations (Štrumbelj and Kononenko 2010).`;
+  return { anchor: document.getElementById('shapChart').closest('.chart-container-box'), see: 'The mean absolute SHAP value of each feature: how much, on average, the feature moves a prediction away from the average prediction, in either direction.', mean };
+});
+A19('bee', () => {
+  const ch = x63Chart('beeswarmChart'); if (!ch || !x63Card('beeswarmCard')) return null;
+  const F = ch.data.datasets.map(d => { const P = (d.data || []).filter(p => p && Number.isFinite(p.x) && Number.isFinite(p.t)); return { l: d.label, n: P.length, imp: P.reduce((s, p) => s + Math.abs(p.x), 0) / (P.length || 1), r: x63Corr(P.map(p => p.t), P.map(p => p.x)) }; }).filter(x => x.n > 4).sort((a, b) => b.imp - a.imp);
+  if (!F.length) return null;
+  const dir = x => !Number.isFinite(x.r) || Math.abs(x.r) < 0.3 ? `the direction of the effect of ${x63H(x.l)} is mixed` : `high values of ${x63H(x.l)} push the prediction ${x.r > 0 ? 'up' : 'down'} (correlation of value and SHAP ${x63F(x.r, 2)})`;
+  const mean = `${dir(F[0]).replace(/^./, c => c.toUpperCase())}${F[1] ? `; ${dir(F[1])}` : ''}. A wide spread of points for one feature means its contribution differs a lot between rows.`;
+  return { anchor: document.getElementById('beeswarmChart').closest('.chart-container-box'), see: 'One point per row and feature: its SHAP value (left lowers the prediction, right raises it), coloured by the value of the feature (blue low, red high).', mean };
+});
+
+/* ---- the pass ---- */
+function x63A19Pass() {
+  let ch = false;
+  X63_A19.forEach(e => {
+    let r = null;
+    try { r = e.fn(); } catch (err) { console.error('x63 a19 ' + e.k, err); r = null; }
+    if (r && r.anchor) { const before = (document.querySelector(`.x63-interp[data-x63k="${e.k}"]`) || {}).dataset; const b = x63PutBox(r.anchor, e.k, x63SeeMean(r.see, r.mean), r.where); if (!before || (b && before.x63b !== b.dataset.x63b)) ch = true; }
+  });
+  return ch;
+}
+X63_PASS.push({ name: 'a19', fn: x63A19Pass });
+
+/* ---- reports: the "What it means here" sentences as paragraphs under their tables and figures ---- */
+const X63_A19_REPORT = [['desc', /Descriptive statistics/i], ['corr', /^(\d+(\.\d+)?\s*)?Correlation matrix/i], ['viz', /Data visualization/i], ['thr', /^Thresholds, costs/i], ['hist', /Run history/i], ['of', /^Overfitting check$/i]];
+function x63A19Report(html) {
+  if (!html) return html;
+  try {
+    const d = document.createElement('div'); d.innerHTML = html;
+    X63_A19_REPORT.forEach(([k, re]) => {
+      const box = document.querySelector(`#v452Right .x63-interp[data-x63k="${k}"]`); if (!box) return;
+      const h = Array.from(d.querySelectorAll('h2, h3, h4')).find(x => re.test(x.textContent.replace(/^\s*\d+(\.\d+)*\.?\s*/, '').trim())); if (!h) return;
+      let n = h.nextElementSibling, target = null;
+      while (n && !/^H[234]$/.test(n.tagName)) { if (n.querySelector && (n.matches('table, figure, img') || n.querySelector('table, img'))) target = n; if (n.matches && (n.matches('.x63-interp, .x63-a19p') || n.querySelector('.x63-interp, .x63-a19p'))) { target = null; break; } n = n.nextElementSibling; if (target) break; }
+      if (!target) return;
+      const p = document.createElement('p'); p.className = 'x63-a19p'; p.textContent = x63InterpText(box, true);
+      target.insertAdjacentElement('afterend', p);
+    });
+    // boxes cloned with their cards: plain paragraphs
+    d.querySelectorAll('.x63-interp').forEach(b => { const p = document.createElement('p'); p.className = 'x63-a19p'; p.textContent = x63InterpText(b, true); if (p.textContent) b.replaceWith(p); else b.remove(); });
+    return d.innerHTML;
+  } catch (e) { console.error('x63 a19 report', e); return html; }
+}
+
+function x63ReportFix(html) {
+  html = x63CmReportFix(html);
+  if (!html || html.indexOf('x63-interp') < 0) return html;
+  try {
+    const d = document.createElement('div'); d.innerHTML = html;
+    d.querySelectorAll('.x63-interp').forEach(b => { const t = x63InterpText(b, true); if (!t) { b.remove(); return; } const p = document.createElement('p'); p.className = 'x63-a19p'; p.textContent = t; b.replaceWith(p); });
+    return d.innerHTML;
+  } catch (e) { return html; }
+}
+(function () {
+  try {
+    const oF = v41FullReportForecast;
+    v41FullReportForecast = function () { const h = oF.apply(this, arguments); try { return typeof h === 'string' ? x63A19Report(h) : h; } catch (e) { console.error('x63 a19 rep', e); return h; } };
+  } catch (e) {}
+})();
+
+/* ======================= Bootstrap ======================= */
+function x63BootRows(tb) {
+  const H = x63Head(tb), R = x63Rows(tb), i95 = H.findIndex(h => /^95%/.test(h)), iE = H.findIndex(h => /^Estimate/.test(h)), iSD = H.findIndex(h => /^SD/.test(h));
+  return R.map(r => { const m = (r[i95] || '').match(/\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\]/); return { name: r[0], est: x63Num(r[iE]), sd: x63Num(r[iSD]), lo: m ? parseFloat(m[1]) : NaN, hi: m ? parseFloat(m[2]) : NaN }; }).filter(x => Number.isFinite(x.est));
+}
+function x63BootEdge(R) {
+  const deg = R.filter(x => Number.isFinite(x.lo) && x.lo === x.hi), edge = R.filter(x => x.lo !== x.hi && (x.hi === 1 || x.lo === 0) && x63IsC());
+  let s = '';
+  if (deg.length) s += ` The interval of ${x63ListAnd(deg.map(x => x63H(x.name.toLowerCase())))} is a single value (${x63F(deg[0].lo, 4)} to ${x63F(deg[0].hi, 4)}): every resample gave the same value. This is a small-sample or separation effect (for example no errors among few cases), not certainty; the true value can still differ.`;
+  if (edge.length) s += ` For ${x63ListAnd(edge.map(x => x63H(x.name.toLowerCase())))} the interval reaches the bound of the metric (0 or 1): there are few errors of that kind, so the interval is asymmetric.`;
+  const out = R.filter(x => Number.isFinite(x.lo) && (x.est < x.lo || x.est > x.hi));
+  if (out.length) s += ` The estimate of ${x63ListAnd(out.map(x => x63H(x.name.toLowerCase())))} lies outside its percentile interval because of the bootstrap bias (see the Bias column).`;
+  return s;
+}
+const X63_BOOT = [['train', 'bootTrainTable', 'bootTrainCharts', 'bootTrainCard'], ['val', 'bootValTable', 'bootValCharts', 'bootValCard'], ['refit', 'bootRefitTable', 'bootRefitCharts', 'bootRefitCard']];
+A19('boot', () => {
+  X63_BOOT.forEach(([k, tid, cid, card]) => {
+    const c = x63Card(card), tb = c && document.querySelector('#' + tid + ' table');
+    if (!tb) { const o = document.querySelector(`.x63-interp[data-x63k="boot_${k}"]`); if (o) o.remove(); return; }
+    const R = x63BootRows(tb); if (!R.length) return;
+    const pick = R.find(x => /^Sensitivity/.test(x.name)) || R[0], first = R[0];
+    const iv = x => `${x63F(x.est, 4)} (95% interval ${x63F(x.lo, 4)} to ${x63F(x.hi, 4)})`;
+    let mean;
+    if (k === 'train') mean = `In-sample, ${x63H(first.name.toLowerCase())} is ${iv(first)}${pick !== first ? ` and ${x63H(pick.name.toLowerCase())} ${iv(pick)}` : ''}. These intervals describe the apparent fit on the rows the model learned from: optimistic by construction, they are the reference point for experiments B and C, not figures to report.`;
+    else if (k === 'val') mean = `On the Test Set, ${x63H(first.name.toLowerCase())} is ${iv(first)}${pick !== first ? ` and ${x63H(pick.name.toLowerCase())} ${iv(pick)}` : ''}. These are the intervals to report next to the Test Set metrics: they show how precisely the metrics are known from ${globalState && globalState.y_val ? globalState.y_val.length : 'the'} Test Set rows.${pick.hi - pick.lo > 0.2 ? ` The interval of ${x63H(pick.name.toLowerCase())} is ${x63F(pick.hi - pick.lo, 3)} wide: with so few cases the metric is imprecise.` : ''}`;
+    else {
+      const bt = document.querySelector('#bootValTable table'), B = bt ? x63BootRows(bt).find(x => x.name === pick.name) : null;
+      mean = `Refitted on training resamples and scored on the same Test Set, ${x63H(pick.name.toLowerCase())} ranges over ${x63F(pick.lo, 4)} to ${x63F(pick.hi, 4)} (95%), with a standard deviation of ${x63F(pick.sd, 4)}.` + (B && Number.isFinite(B.sd) ? (pick.sd > B.sd ? ' This is wider than in experiment B: the result depends noticeably on the particular training sample, so the model is somewhat fragile.' : ' This is narrower than in experiment B: the model is stable across training samples, and the main uncertainty comes from the small Test Set.') : '');
+    }
+    mean += x63BootEdge(R);
+    x63PutBox(tb.closest('.table-container') || tb, 'boot_' + k, x63SeeMean('For each metric: the estimate on the original rows, the mean, bias and standard deviation of the bootstrap replications, and percentile intervals at 90, 95 and 99%.', mean));
+    const grid = document.querySelector('#' + cid + ' .boot-fig-grid');
+    if (grid) {
+      const wide = R.filter(x => Number.isFinite(x.hi)).sort((a, b) => (b.hi - b.lo) - (a.hi - a.lo))[0];
+      x63PutBox(grid, 'bootf_' + k, x63SeeMean('One histogram per metric: the distribution of the bootstrap replications, with their mean and percentile limits.', wide ? `The widest distribution is that of ${x63H(wide.name.toLowerCase())} (95% from ${x63F(wide.lo, 4)} to ${x63F(wide.hi, 4)}). A histogram piled against 0 or 1 belongs to a metric at the edge of its range, where the percentile interval is asymmetric.` : ''));
+    }
+  });
+  return null;
+});
+
+/* ======================= Estimation mode ======================= */
+function x63EstCard(re) { return Array.from(document.querySelectorAll('#tabEst .card, #tabTests .card')).find(c => { const h = c.querySelector('h3'); return h && re.test(h.textContent.replace(/\?/g, '').trim()) && c.style.display !== 'none'; }) || null; }
+A19('estCoef', () => {
+  const c = x63EstCard(/^Coefficients$/); const tb = c && c.querySelector('table'); if (!tb) return null;
+  const H = x63Head(tb), R = x63Rows(tb), iC = H.findIndex(h => /^Coefficient/.test(h)), iT = H.findIndex(h => /^t$|^z$/.test(h)), iP = H.findIndex(h => /^p-value/.test(h));
+  if (iC < 0 || iP < 0) return null;
+  const V = R.map(r => ({ v: r[0], b: x63Num(r[iC]), t: iT >= 0 ? x63Num(r[iT]) : NaN, p: /<\s*0\.0*1/.test(r[iP]) ? 0 : x63Num(r[iP]) })).filter(x => !/^const/i.test(x.v));
+  const sig = V.filter(x => x.p < 0.05), ns = V.filter(x => x.p >= 0.05), top = V.filter(x => Number.isFinite(x.t)).sort((a, b) => Math.abs(b.t) - Math.abs(a.t))[0];
+  let mean = `${sig.length} of the ${V.length} regressors are significant at 5%${sig.length ? `: ${x63ListAnd(sig.map(x => `${x63H(x.v)} (${x63F(x.b, 4)})`))}` : ''}.`;
+  if (top) mean += ` The strongest evidence is for ${x63H(top.v)} (t = ${x63F(top.t, 2)}): holding the other regressors fixed, a one-unit increase is associated with a change of ${x63F(top.b, 4)} in the dependent variable.`;
+  if (ns.length) mean += ` For ${x63ListAnd(ns.map(x => x63H(x.v)))} the 95% interval includes zero, so the data cannot distinguish their effect from zero.`;
+  mean += ' These are associations in the estimation sample; a causal reading needs the assumptions of the design.';
+  return { anchor: tb.closest('.table-container') || tb, see: 'One row per regressor: the estimated coefficient with its significance stars, standard error, t statistic, p-value and 95% confidence interval; a dummy is read against the reference category.', mean };
+});
+A19('estFit', () => {
+  const c = x63EstCard(/^Fit$/); const tb = c && c.querySelector('table'); if (!tb) return null;
+  const K = {}; x63Rows(tb).forEach(r => { K[r[0]] = r[1]; });
+  const r2 = x63Num(K['R²']), ar2 = x63Num(K['Adjusted R²']), fk = Object.keys(K).find(k => /^F \(/.test(k)), dw = x63Num(K['Durbin-Watson']);
+  let mean = Number.isFinite(r2) ? `The regressors explain ${x63Pct(r2)} of the variation of the dependent variable in the estimation sample (R² ${x63F(r2, 4)}, adjusted R² ${x63F(ar2, 4)}).` : '';
+  if (fk) { const pv = /p\s*<\s*0\.0*1/.test(K[fk]) ? 0 : x63Num((K[fk].match(/p\s*[=<]?\s*([\d.]+)/) || [])[1]); const fv = (K[fk].match(/^\s*(-?[\d.]+)/) || [])[1], pp = (K[fk].match(/p\s*([<=]?)\s*([\d.]+)/) || []); mean += ` The F test ${pv < 0.05 ? 'rejects that all slopes are zero' : 'does not reject that all slopes are zero'} (F${x63H(fk.replace(/^F\s*/, ''))} = ${x63H(fv || '')}, p ${pp[1] === '<' ? '< ' : '= '}${x63H(pp[2] || '')}).`; }
+  if (Number.isFinite(dw)) mean += ` The Durbin-Watson statistic is ${x63F(dw, 3)}${Math.abs(dw - 2) < 0.3 ? ', close to 2: no sign of first-order autocorrelation of the residuals' : dw < 2 ? ': positive autocorrelation of the residuals, so the classical standard errors are too small' : ': negative autocorrelation of the residuals'}.`;
+  return mean ? { anchor: tb.closest('.table-container') || tb, see: 'Goodness of fit and summary statistics of the estimated model: R², adjusted R², the F test of all slopes, the standard error of the regression, the log-likelihood, information criteria and the Durbin-Watson statistic.', mean } : null;
+});
+A19('estAF', () => {
+  const c = x63EstCard(/^Actual and fitted$/); if (!c) return null;
+  const cvs = Array.from(c.querySelectorAll('canvas')).map(cv => { try { return Chart.getChart(cv); } catch (e) { return null; } }).filter(Boolean);
+  const res = cvs.map(ch => ch.data.datasets.find(d => /^Residual/.test(d.label || ''))).find(Boolean); if (!res) return null;
+  const v = res.data.map(x => typeof x === 'object' && x ? x.y : x).map(Number).filter(Number.isFinite); if (v.length < 5) return null;
+  const m = v.reduce((a, b) => a + b, 0) / v.length, sd = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / (v.length - 1)), big = v.filter(x => Math.abs(x - m) > 3 * sd).length;
+  const mean = `The residuals have a standard deviation of ${x63F(sd, 4)}; ${big} of the ${v.length} observations (${x63Pct(big / v.length)}) lie more than three standard deviations from zero${big > 0.01 * v.length ? ', more than a normal distribution would give: the model misses some large values' : ''}. Clusters of residuals with the same sign would point to an omitted variable or a non-linear effect.`;
+  const last = c.querySelectorAll('.chart-container-box'); const a = last.length ? last[last.length - 1] : c.lastElementChild;
+  return { anchor: a, see: 'The actual and fitted values of the dependent variable for each observation, and below them the residuals (actual minus fitted).', mean };
+});
+
+/* ---------- What's new in 6.3 (stage 2) ---------- */
+(function () {
+  try {
+    const e = Q51_NEWS.find(x => x[0] === '6.3'); if (!e) return;
+    e[2].unshift(
+      ['<b>An interpretation under every chart and table:</b> a blue box with "What you see" and "What it means here", built from the numbers of the run, with a Copy button that gives clean sentences for a paper. The same sentences appear as paragraphs in the Full Report.', null, 1],
+      ['<b>Confusion matrices in one piece:</b> one matrix per set (training set with CV predictions, Test Set), each cell with its count, its rate and its share of the actual row, and the metrics under it. Reports and Copy give two journal tables per set: counts and percentages.', null, 1],
+      ['<b>Each table in its own frame</b> with its title and its note; notes are larger and easier to read; Ranks by criterion in a blue heat map.', null, 1],
+      ['<b>Clean view is clean:</b> it hides the interpretation boxes and the notes (readable under ¶), keeps tables, charts, frames and every warning.', null, 1],
+      ['<b>Reports tab:</b> a Full Report | Methods Report switch with a "Showing" line that turns amber when the report is out of date, and one row of identical Save or share buttons.', null, 1]
+    );
+  } catch (e) { console.error('x63 s2 news', e); }
+})();
+
+</script>
 
 </body>
 </html>
