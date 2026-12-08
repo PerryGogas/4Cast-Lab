@@ -67470,6 +67470,33 @@ window.x63Schedule = x63Schedule;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 
+/* ---------- Copy of a table into Word: one alignment, no bold in the body, full width ---------- */
+(function () {
+  if (typeof window.x622JournalHTML !== 'function') return;
+  const o = window.x622JournalHTML;
+  window.x622JournalHTML = function (clone) {
+    const html = o.apply(this, arguments);
+    try {
+      const d = document.createElement('div'); d.innerHTML = html;
+      const t = d.querySelector('table'); if (!t) return html;
+      t.style.width = '100%'; t.setAttribute('width', '100%'); t.style.fontSize = '10pt';
+      const rows = Array.from(t.rows);
+      const first = rows.map(r => r.cells[0]).filter(Boolean);
+      const longest = Math.max(0, ...first.map(c => c.textContent.trim().length));
+      rows.forEach(r => Array.from(r.cells).forEach((c, j) => {
+        const head = c.tagName === 'TH';
+        c.style.removeProperty('font-weight');
+        if (!head) c.querySelectorAll('b, strong').forEach(b => b.replaceWith(...b.childNodes));
+        c.style.textAlign = j === 0 ? 'left' : 'center';
+        c.style.verticalAlign = head ? 'bottom' : 'top';
+        if (head) { c.style.fontWeight = 'bold'; if (c.textContent.trim().length <= 14) { c.style.whiteSpace = 'nowrap'; c.setAttribute('nowrap', ''); } }
+        if (j === 0 && longest <= 40) { c.style.whiteSpace = 'nowrap'; c.setAttribute('nowrap', ''); }
+      }));
+      return d.innerHTML;
+    } catch (e) { return html; }
+  };
+})();
+
 /* =====================================================================
    v6.3 stage 2, A30: confusion matrices. On screen one combined matrix
    per set (count, rate and % of the actual row in each cell), its
