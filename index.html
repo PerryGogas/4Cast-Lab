@@ -67489,9 +67489,24 @@ window.x63Schedule = x63Schedule;
         if (!head) c.querySelectorAll('b, strong').forEach(b => b.replaceWith(...b.childNodes));
         c.style.textAlign = j === 0 ? 'left' : 'center';
         c.style.verticalAlign = head ? 'bottom' : 'top';
-        if (head) { c.style.fontWeight = 'bold'; if (c.textContent.trim().length <= 14) { c.style.whiteSpace = 'nowrap'; c.setAttribute('nowrap', ''); } }
-        if (j === 0 && longest <= 40) { c.style.whiteSpace = 'nowrap'; c.setAttribute('nowrap', ''); }
+        if (head) c.style.fontWeight = 'bold';
       }));
+      // Word ignores most CSS on pasted tables: column widths in % (colgroup and first row) and align attributes
+      const ncol = Math.max(...rows.map(r => r.cells.length));
+      if (ncol > 1 && rows.every(r => Array.from(r.cells).every(c => (c.colSpan || 1) === 1))) {
+        const w = Array.from({ length: ncol }, (_, j) => {
+          let m = 4;
+          rows.forEach(r => { const c = r.cells[j]; if (!c) return; const t = c.textContent.replace(/\s+/g, ' ').trim(); const L = j === 0 && longest <= 40 ? t.length : Math.max(0, ...t.split(' ').map(x => x.length)); if (L > m) m = L; });
+          return m + 1;
+        });
+        const sum = w.reduce((a, b) => a + b, 0), pct = w.map(x => Math.round(1000 * x / sum) / 10);
+        const pt = pct.map(p => Math.round(4.5 * p));                  // a 450 pt text width (A4 or Letter with normal margins)
+        const cg = document.createElement('colgroup'); pt.forEach(x => { const col = document.createElement('col'); col.setAttribute('width', String(Math.round(x * 4 / 3))); col.style.width = x + 'pt'; cg.appendChild(col); });
+        t.insertBefore(cg, t.firstChild);
+        t.setAttribute('width', String(600)); t.style.width = '450pt';
+        rows.forEach(r => Array.from(r.cells).forEach((c, j) => { c.setAttribute('width', String(Math.round(pt[j] * 4 / 3))); c.style.width = pt[j] + 'pt'; c.setAttribute('align', j === 0 ? 'left' : 'center'); c.setAttribute('valign', c.tagName === 'TH' ? 'bottom' : 'top'); }));
+        
+      }
       return d.innerHTML;
     } catch (e) { return html; }
   };
