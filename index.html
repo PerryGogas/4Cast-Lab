@@ -69582,6 +69582,9 @@ body.dark #x63Guide .x63g-btns button.x63g-lit { background: #60a5fa; color: #0f
 #a58Welcome .x63g-tryrow { margin: 10px 0 4px; }
 #a58Welcome .x63g-orh { margin-top: 14px; }
 @media (max-width: 720px) { #a58Welcome .x63g-welgo { display: none; } #a58Welcome .x63g-weltx b { font-size: 19px; } }
+/* Model Orbits: a wider chart, so the larger letters stay readable */
+#a58OrbitCard svg { flex: 1 1 560px; max-width: 860px; }
+#a58OrbitCard .a58-orb-side { flex: 1 1 240px; max-width: 420px; font-size: 14px; }
 
 </style>
 <script id="v63s4-layer">
@@ -70374,6 +70377,32 @@ window.x63GuideSelfTest = async function () {
   if (!was) x63GStop();
   return out;
 };
+
+/* v6.3 stage 4 (Perry, 9 Dec 2026): larger letters on the Model Orbits chart.
+   The chart is drawn at 620 units and shrinks to fit, so its letters were small.
+   Larger text, a viewBox widened to hold the longer labels, and a wider chart. */
+function x63OrbBig() {
+  const svg = document.querySelector('#a58OrbSvg svg'); if (!svg || svg.dataset.x63big) return;
+  svg.dataset.x63big = '1';
+  svg.setAttribute('font-size', '17');
+  svg.querySelectorAll('text, g').forEach(t => {
+    const f = parseFloat(t.getAttribute('font-size'));
+    if (f === 11) t.setAttribute('font-size', '14.5');
+    else if (f === 10) t.setAttribute('font-size', '13.5');
+  });
+  const fit = () => {
+    let b = null; try { b = svg.getBBox(); } catch (e) {}
+    if (!b || !b.width) { svg.setAttribute('viewBox', '-130 -6 880 632'); return false; }
+    const x0 = Math.min(0, b.x) - 10, y0 = Math.min(0, b.y) - 6, x1 = Math.max(620, b.x + b.width) + 10, y1 = Math.max(620, b.y + b.height) + 6;
+    svg.setAttribute('viewBox', `${x0.toFixed(0)} ${y0.toFixed(0)} ${(x1 - x0).toFixed(0)} ${(y1 - y0).toFixed(0)}`);
+    return true;
+  };
+  if (!fit()) setTimeout(fit, 400);
+}
+(function () {
+  const o = a58OrbitRender;
+  a58OrbitRender = function () { const r = o.apply(this, arguments); try { x63OrbBig(); } catch (e) { console.error('x63 orbits', e); } return r; };
+})();
 
 </script>
 
