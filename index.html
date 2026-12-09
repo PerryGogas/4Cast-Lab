@@ -70404,6 +70404,17 @@ function x63OrbBig() {
   a58OrbitRender = function () { const r = o.apply(this, arguments); try { x63OrbBig(); } catch (e) { console.error('x63 orbits', e); } return r; };
 })();
 
+/* ---------- What's new in 6.3 (stage 4) ---------- */
+(function () {
+  try {
+    const e = Q51_NEWS.find(x => x[0] === '6.3'); if (!e) return;
+    e[2].unshift(
+      ['<b>Guided analysis:</b> step-by-step captions take you through a classification analysis in 18 steps, from loading the data to the report, with checks computed on your own data (leakage, class balance, Test Set size, threshold and costs, overfitting, bootstrap, XAI) and a "What to report in your paper" list. In English or Greek. Start it from the welcome screen, from Help, Guided analysis, or with <b>Guide me</b>.', null, 1],
+      ['<b>Welcome screen and views:</b> Guided analysis comes first for new users; the view buttons are now in the order AutoML, Core, Expert. Larger letters on the Model Orbits chart.', null, 1]
+    );
+  } catch (e) { console.error('x63 s4 news', e); }
+})();
+
 </script>
 
 </body>
