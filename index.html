@@ -69550,6 +69550,38 @@ body.x63g-on #v452Right { padding-bottom: 260px; }
 .x63g-me:hover { background: var(--accent, #2563eb) !important; color: #fff !important; }
 @media print { #x63Guide, .x63g-pill, .x63g-me { display: none !important; } .x63g-hl { outline: none !important; animation: none !important; } }
 body.dark #x63Guide .x63g-btns button.x63g-lit { color: #0f172a; }
+/* the bar stands out from the cards: navy title strip, tinted body */
+#x63Guide.x63g { background: #eef5ff; border: 2px solid #1e3a5f; box-shadow: 0 14px 38px rgba(15, 23, 42, .38), 0 0 0 4px rgba(37, 99, 235, .15); color: #0f172a; }
+#x63Guide .x63g-top { background: #1e3a5f; color: #fff; border-bottom: 0; border-radius: 9px 9px 0 0; padding: 7px 12px 6px; }
+#x63Guide .x63g-top .x63g-grip, #x63Guide .x63g-top .x63g-ib { color: #cbd5e1; }
+#x63Guide .x63g-top .x63g-no { color: #cbd5e1; }
+#x63Guide .x63g-top .x63g-ttl { color: #fff; font-size: 14px; }
+#x63Guide .x63g-top .x63g-lang { border-color: rgba(255, 255, 255, .45); }
+#x63Guide .x63g-top .x63g-lang button { color: #e2e8f0; }
+#x63Guide .x63g-top .x63g-lang button.on { background: #fff; color: #1e3a5f; }
+#x63Guide .x63g-why { color: #475569; }
+#x63Guide .x63g-btns { border-top: 1px solid #c7d7ee; }
+#x63Guide .x63g-btns button { background: #fff; color: #0f172a; border-color: #b6c6de; }
+#x63Guide .x63g-btns button.x63g-lit { background: #2563eb; color: #fff; border-color: #2563eb; }
+body.dark #x63Guide.x63g { background: #13243d; border-color: #60a5fa; color: #e2e8f0; box-shadow: 0 14px 38px rgba(0, 0, 0, .6), 0 0 0 4px rgba(96, 165, 250, .18); }
+body.dark #x63Guide .x63g-top { background: #1d4ed8; }
+body.dark #x63Guide .x63g-top .x63g-lang button.on { color: #1d4ed8; }
+body.dark #x63Guide .x63g-why { color: #a8b8cf; }
+body.dark #x63Guide .x63g-btns { border-top-color: #2b4366; }
+body.dark #x63Guide .x63g-btns button { background: #1b3050; color: #e2e8f0; border-color: #36527a; }
+body.dark #x63Guide .x63g-btns button.x63g-lit { background: #60a5fa; color: #0f172a; border-color: #60a5fa; }
+/* welcome screen: Guided analysis first and large */
+#a58Welcome .x63g-welbig { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 16px; width: 100%; margin: 4px 0 4px; padding: 18px 20px; border-radius: 14px; cursor: pointer; background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%); color: #fff; box-shadow: 0 8px 22px rgba(37, 99, 235, .35); transition: transform .15s, box-shadow .15s; }
+#a58Welcome .x63g-welbig:hover, #a58Welcome .x63g-welbig:focus-visible { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(37, 99, 235, .45); outline: 3px solid #93c5fd; outline-offset: 2px; }
+#a58Welcome .x63g-welic { font-size: 38px; line-height: 1; flex: 0 0 auto; }
+#a58Welcome .x63g-weltx { display: flex; flex-direction: column; gap: 3px; flex: 1 1 auto; min-width: 0; }
+#a58Welcome .x63g-weltag { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #bfdbfe; }
+#a58Welcome .x63g-weltx b { font-size: 22px; color: #fff; }
+#a58Welcome .x63g-weltx small { font-size: 14px; line-height: 1.45; color: #e0ecff; }
+#a58Welcome .x63g-welgo { flex: 0 0 auto; padding: 9px 18px; border-radius: 999px; background: #fff; color: #1e3a5f; font-weight: 800; font-size: 15px; white-space: nowrap; }
+#a58Welcome .x63g-tryrow { margin: 10px 0 4px; }
+#a58Welcome .x63g-orh { margin-top: 14px; }
+@media (max-width: 720px) { #a58Welcome .x63g-welgo { display: none; } #a58Welcome .x63g-weltx b { font-size: 19px; } }
 
 </style>
 <script id="v63s4-layer">
@@ -70257,19 +70289,41 @@ v462TourStart = function () { x63GuideStart(0); };   // the Help menu's old "New
   a58WelcomeOpen = function () {
     const r = oW.apply(this, arguments);
     try {
-      if (!document.getElementById('a58GuideBtn')) {
-        const host = document.querySelector('#a58Welcome .a58-try') || document.querySelector('#a58Welcome .a58-choices');
-        if (host) {
-          const d = document.createElement('div'); d.className = 'a58-try x63g-wel';
-          d.innerHTML = '<button type="button" id="a58GuideBtn">🧭 Guided analysis</button><span>Step-by-step captions with checks on your data, from loading it to the report (English or Greek).</span>';
-          host.insertAdjacentElement('afterend', d);
-          d.querySelector('button').onclick = () => { try { a58WelcomeClose(); } catch (e) {} try { if (typeof appMode !== 'undefined' && appMode !== 'forecast') setAppMode('forecast'); w44SetView('core'); } catch (e) {} x63GuideStart(0); };
-        }
+      const w = document.getElementById('a58Welcome'), ch = w && w.querySelector('.a58-choices');
+      if (ch && !document.getElementById('a58GuideBtn')) {
+        const g = document.createElement('button'); g.type = 'button'; g.id = 'a58GuideBtn'; g.className = 'x63g-welbig';
+        g.innerHTML = '<span class="x63g-welic" aria-hidden="true">🧭</span><span class="x63g-weltx"><span class="x63g-weltag">New to 4Cast Lab? Start here</span><b>Guided analysis</b><small>Step-by-step captions take you from the data to the report, with checks on your own data. In English or Greek.</small></span><span class="x63g-welgo" aria-hidden="true">Start ▸</span>';
+        ch.insertAdjacentElement('beforebegin', g);
+        const tr = document.getElementById('a58TryBtn'), row = tr && tr.closest('.a58-try');
+        if (row) { row.classList.add('x63g-tryrow'); g.insertAdjacentElement('afterend', row); }
+        const sub = w.querySelector('.a58-wels');
+        if (sub) sub.textContent = 'New here? Start with Guided analysis. Or choose how you want to work; you can change this at any time with AutoML / Core / Expert at the top.';
+        const gh = document.createElement('div'); gh.className = 'a58-gh x63g-orh'; gh.textContent = 'Or choose your view';
+        ch.insertAdjacentElement('beforebegin', gh);
+        g.onclick = x63GWelcomeStart;
+        setTimeout(() => { try { g.focus(); } catch (e) {} }, 60);
       }
     } catch (e) { console.error('x63 guide welcome', e); }
     return r;
   };
 })();
+async function x63GWelcomeStart() {
+  try { a58WelcomeClose(); } catch (e) {}
+  try { if (typeof appMode !== 'undefined' && appMode !== 'forecast') setAppMode('forecast'); w44SetView('core'); } catch (e) {}
+  try {
+    const ds = document.getElementById('datasetSelect');
+    if (ds && ds.value === 'synthetic_2d' && Array.from(ds.options).some(o => o.value === 'preset_fraud')) {   // the default sample: show a real example instead
+      ds.value = 'preset_fraud'; await Promise.resolve(handleDatasetChange());
+      for (let k = 0; k < 40; k++) { if (rawData && rawData.length && 'Fraud' in rawData[0] && x63GTgt() === 'Fraud') break; await new Promise(r => setTimeout(r, 150)); }
+    }
+  } catch (e) { console.error('x63 guide example', e); }
+  x63GuideStart(0);
+}
+/* the view buttons in order of depth: AutoML, Core, Expert */
+function x63GSegOrder() {
+  const seg = document.getElementById('w44ViewSeg'), a = document.getElementById('x50ViewAuto');
+  if (seg && a && seg.firstElementChild !== a) seg.insertBefore(a, seg.firstElementChild);
+}
 function x63GMeBtn() {
   const bar = document.getElementById('tabBar'); if (!bar) return;
   let b = document.getElementById('x63GuideMe');
@@ -70281,10 +70335,10 @@ function x63GInstall() {
     const tb = document.getElementById('v462TourBtn');
     if (tb) { tb.onclick = () => x63GuideStart(0); tb.title = 'Guided analysis: step-by-step captions with checks on your data, in English or Greek'; tb.setAttribute('aria-label', 'Guided analysis'); }
     const hb = document.getElementById('x47HelpBtn'); if (hb) hb.title = 'Help: Glossary, About 4Cast Lab, Guided analysis';
-    x63GMeBtn();
+    x63GMeBtn(); x63GSegOrder();
   } catch (e) { console.error('x63 guide install', e); }
 }
-window.addEventListener('load', () => { setTimeout(x63GInstall, 600); setTimeout(x63GInstall, 3000); });
+window.addEventListener('load', () => { setTimeout(x63GInstall, 0); setTimeout(x63GInstall, 600); setTimeout(x63GInstall, 3000); });
 window.addEventListener('resize', () => { if (X63G.on) x63GPlace(); });
 setInterval(() => { try { if (!X63G.on) x63GMeBtn(); } catch (e) {} }, 2000);
 
