@@ -9539,7 +9539,7 @@ function withLightCharts(fn) {
    Either can be printed alone or the two combined into one document.
    =================================================================== */
 
-const APP_VERSION = '6.3';
+const APP_VERSION = '6.3.1';
 let currentReportHTML = '';
 let currentReportTitle = '';
 
@@ -70413,6 +70413,616 @@ function x63OrbBig() {
       ['<b>Welcome screen and views:</b> Guided analysis comes first for new users; the view buttons are now in the order AutoML, Core, Expert. Larger letters on the Model Orbits chart.', null, 1]
     );
   } catch (e) { console.error('x63 s4 news', e); }
+})();
+
+</script>
+
+<script id="v631-layer">
+/* =====================================================================
+   v6.3.1 (spec items B2 to B4, 9 Dec 2026)
+   B2  a saved session opens fast: the cutoff rule in one sorted pass, the horizon shift of the targets
+       once, the fold predictions of a multi-output run kept in the session, the leakage check once,
+       and the right message ("Session opened", not "Train finished")
+   B3  full and detailed reports for the ANN with several outputs (Methods, Results and Full differ)
+   B4  theme and style changes redraw only the charts on screen; the style preview never sticks
+   ===================================================================== */
+const X631 = { hz: null, x62Restored: null, rerunT0: 0, openT0: 0, stale: new Set(), io: null, pass: null, leak: new Map() };
+
+/* ---------- B2.1 the cutoff of each output in one sorted pass ----------
+   Same candidate cutoffs (every distinct out-of-fold probability, ascending), same counts, same
+   formulas and the same tie rule as v6.2 (a later cutoff wins only when better by more than 1e-12),
+   so the same cutoff to the last digit; the cost falls from n x (distinct values) to n log n. */
+function x631SweepCut(y, p, rule, cFP, cFN) {
+  const n = y.length;
+  const ord = new Array(n); for (let i = 0; i < n; i++) ord[i] = i;
+  ord.sort((a, b) => p[a] - p[b]);
+  let P1 = 0; for (let i = 0; i < n; i++) if (y[i]) P1++;
+  const N0 = n - P1;
+  let tp = P1, fp = N0, best = 0.5, bestV = -Infinity, k = 0;
+  while (k < n) {
+    const th = p[ord[k]], fn = P1 - tp, tn = N0 - fp;
+    let v;
+    if (rule === 'youden') v = tp / Math.max(1, tp + fn) + tn / Math.max(1, tn + fp) - 1;
+    else if (rule === 'f1') v = tp ? 2 * tp / (2 * tp + fp + fn) : 0;
+    else v = -(cFP * fp + cFN * fn) / n;
+    if (v > bestV + 1e-12) { bestV = v; best = th; }
+    while (k < n && p[ord[k]] === th) { if (y[ord[k]]) tp--; else fp--; k++; }
+  }
+  return best;
+}
+x62ApplyRule = function (run) {
+  const rule = X62.rule;
+  run.ruleNote = '';
+  if (rule === 'manual') return;
+  run.T.forEach((t, j) => {
+    const cc = x62CostOf(t), cFP = cc.fp, cFN = cc.fn;
+    if (rule === 'half') { X62.cut[t] = 0.5; return; }
+    const y = [], p = [];
+    run.oof.forEach((P, i) => { const v = run.YtrAll[i][j]; if (P && (v === 0 || v === 1)) { y.push(v); p.push(P[j]); } });
+    if (y.length < 2 || new Set(y).size < 2) { X62.cut[t] = 0.5; return; }
+    X62.cut[t] = x631SweepCut(y, p, rule, cFP, cFN);
+  });
+  run.ruleNote = `Cutoffs chosen by the rule "${X62_RULES[rule]}" on the out-of-fold predictions of the training partition.`;
+};
+
+/* ---------- B2.2 (continued) the rows of a multi-output run built without deleting columns ---------- */
+x62Prepare = function (S) {
+  const T = S.T;
+  // the target columns are coded 0/1 (missing stays missing) and kept out of the encoding of the predictors
+  // v6.3.1: the rows are built without the target columns (deleting properties made every row a slow
+  // dictionary object for all the later steps); same columns in the same order
+  const tset = new Set(T), keys0 = rawData.length ? Object.keys(rawData[0]) : [];
+  const rows0 = rawData.map((r, i) => {
+    const o = {};
+    const ks = (Object.keys(r).length === keys0.length) ? keys0 : Object.keys(r);
+    for (let q = 0; q < ks.length; q++) { const k = ks[q]; if (!tset.has(k) && k in r) o[k] = r[k]; }
+    for (const k in r) { if (!(k in o) && !tset.has(k) && Object.prototype.hasOwnProperty.call(r, k)) o[k] = r[k]; }
+    o.__ri = i; return o;
+  });
+  let enc = encodeCategoricalsAndTarget(rows0, '__x62none__');
+  if (enc.length !== rawData.length) throw new Error('the rows changed while the predictors were encoded');
+  enc.forEach((o, i) => { const r = rawData[i]; T.forEach(t => { o[t] = x62Code(t, r[t], S.pos[t]); }); });
+  // the forecast horizon: every target column is shifted in the same way
+  const hz = horizonSettings(); S.h = hz.h;
+  if (hz.h > 0) {
+    const cols = T.map(t => applyHorizon(enc, t, { h: hz.h, includeYt: false, preShifted: hz.preShifted }).rows.map(r => r[t]));
+    enc = enc.map((r, i) => { const o = Object.assign({}, r); T.forEach((t, j) => { o[t] = cols[j][i] === null || cols[j][i] === undefined ? null : cols[j][i]; }); return o; });
+  }
+  const n0 = enc.length;
+  S.dropAll = 0; S.dropInc = 0;
+  S.liveRows = hz.h > 0 ? enc.filter(r => T.every(t => r[t] !== 0 && r[t] !== 1)) : [];
+  enc = enc.filter(r => { if (T.every(t => r[t] !== 0 && r[t] !== 1)) { S.dropAll++; return false; } return true; });
+  S.features = S.features.filter(f => enc.length && f in enc[0]);
+  if (!S.features.length) throw new Error('none of the ticked predictors is in the data');
+  if (S.imputeType === 'drop') enc = enc.filter(r => { const ok = S.features.every(f => !x62Miss(r[f]) && Number.isFinite(Number(r[f]))); if (!ok) S.dropInc++; return ok; });
+  S.n0 = n0; S.n = enc.length;
+  if (S.n < 10) throw new Error(`only ${S.n} usable rows`);
+  const nFlags = r => T.reduce((s, t) => s + (r[t] === 1 ? 1 : 0), 0);
+  const ystrat = enc.map(r => Math.min(2, nFlags(r)));
+  S.randFunc = getRandomFunc(S.det);
+  const sp = computeSplitIndices(enc.length, ystrat, S.trainRatio, S.splitStrategy, S.strat, S.randFunc, true, S.embargoRows, enc);
+  S.trainIdx = sp.trainIdx; S.valIdx = sp.valIdx;
+  S.trRows = sp.trainIdx.map(i => enc[i]); S.teRows = sp.valIdx.map(i => enc[i]);
+  const perr = checkPartitionSizes(S.trRows.length, S.teRows.length, S.embargoRows, S.splitStrategy, enc.length);
+  if (perr) { X62.busy = false; hideProgress(); showValidationBanner(perr); return; }
+  S.YtrAll = S.trRows.map(r => T.map(t => r[t])); S.Yte = S.teRows.map(r => T.map(t => r[t]));
+  S.ystratTr = S.trRows.map(r => Math.min(2, nFlags(r)));
+  const one = T.filter((t, j) => new Set(S.YtrAll.map(y => y[j]).filter(v => v === 0 || v === 1)).size < 2);
+  if (one.length) { X62.busy = false; hideProgress(); showValidationBanner(`In the training set ${one.map(x62E).join(', ')} ${one.length > 1 ? 'have' : 'has'} only one value: nothing to learn for ${one.length > 1 ? 'these outputs' : 'this output'}. Untick ${one.length > 1 ? 'them' : 'it'}, or use more data.`); return; }
+  // panel data: the periods of the training rows, for the time-series folds
+  try { if (typeof v48PanelActive === 'function' && v48PanelActive()) { const per0 = v48PeriodOfRaw(); V48.periodsByN.set(S.trRows.length, S.trRows.map(r => per0[r.__ri])); } } catch (e) {}
+  x62Tune(S);
+};
+
+/* ---------- B2.2 the horizon shift of every target column found once ----------
+   x62Prepare shifted each target column with applyHorizon, which copies every row each time. The row
+   that each value comes from (h steps ahead, same unit, calendar gaps, pre-shifted files) depends only
+   on the row order, so it is found once with a column of row numbers and used for all the targets. */
+(function () {
+  const oP = x62Prepare, oH = applyHorizon;
+  x62Prepare = function () { X631.hz = { enc: null, map: null }; try { return oP.apply(this, arguments); } finally { X631.hz = null; } };
+  applyHorizon = function (encRows, target, hz) {
+    const C = X631.hz;
+    if (C && hz && hz.h > 0 && !hz.includeYt && Array.isArray(encRows) && rawData && encRows.length === rawData.length && X62.targets.indexOf(target) >= 0) {
+      if (C.enc !== encRows) {
+        const probe = encRows.map((r, i) => ({ __x631p: i }));
+        const pr = oH.call(this, probe, '__x631p', hz);
+        C.map = pr.rows.map(r => { const j = r.__x631p; return (j === null || j === undefined || j === '') ? -1 : Number(j); });
+        C.enc = encRows; C.liveIdx = pr.liveIdx || [];
+      }
+      const rows = new Array(encRows.length);
+      for (let i = 0; i < encRows.length; i++) {
+        const j = C.map[i], v = j >= 0 ? encRows[j][target] : null;
+        rows[i] = { [target]: (v === null || v === undefined || v === '') ? null : Number(v) };
+      }
+      return { rows, h: hz.h, liveIdx: C.liveIdx };
+    }
+    return oH.apply(this, arguments);
+  };
+})();
+
+/* ---------- B2.3 the fold predictions of a multi-output run kept in the session ----------
+   The session already keeps every fitted network; opening it fitted no network but still preprocessed
+   every validation fold (imputation and scaling on up to 85,000 rows) only to feed them. Now the
+   out-of-fold probabilities of the shared network and of the separate networks are kept too, to full
+   precision, and opening uses them directly. Sessions saved before v6.3.1 open as before. */
+function x631Flat(P, m) { const a = new Float64Array(P.length * m); P.forEach((r, i) => { for (let j = 0; j < m; j++) a[i * m + j] = r[j]; }); return a; }
+(function () {
+  const oS = x62FullState;
+  x62FullState = function (run) {
+    const F = oS.apply(this, arguments);
+    try {
+      if (F && !F.oof && run && run.S && run.S.best && Array.isArray(run.S.best.outs) && run.S.best.outs.every(o => o && o.P)) {
+        const S = run.S, m = S.T.length;
+        const oof = { v: 1, m, P: S.best.outs.map(o => ({ n: o.P.length, d: x62Enc(x631Flat(o.P, m)) })) };
+        if (S.compare && Array.isArray(S.cmpOuts) && S.cmpOuts.every(o => o && Array.isArray(o.Psep))) oof.sep = S.cmpOuts.map(o => o.Psep.map(x62Enc));
+        F.oof = oof;
+      }
+    } catch (e) { console.error('v631 fold predictions', e); }
+    return F;
+  };
+  const oF = x62Fold;
+  x62Fold = function (S, params, st, models) {
+    const RS = S.restore, O = RS && RS.oof, f = st.folds[st.i];
+    if (!O || O.v !== 1 || O.m !== S.T.length || !f || !f.valIdx.length || f.trainIdx.length < 2) return oF.apply(this, arguments);
+    const kf = st.out.length, nv = f.valIdx.length, m = O.m, out = { idx: f.valIdx.slice() };
+    if (models.shared) {
+      const e = O.P && O.P[kf];
+      if (!e || e.n !== nv || !RS.folds[kf]) return oF.apply(this, arguments);
+      const flat = x62Dec(e.d); if (flat.length !== nv * m) return oF.apply(this, arguments);
+      out.mW = RS.folds[kf]; out.P = new Array(nv);
+      for (let r = 0; r < nv; r++) out.P[r] = Float64Array.from(flat.slice(r * m, (r + 1) * m));
+    }
+    if (models.sep) {
+      const e = O.sep && O.sep[kf];
+      if (!e || !RS.sepFolds || !RS.sepFolds[kf] || !RS.logFolds || !RS.logFolds[kf]) return oF.apply(this, arguments);
+      const Ps = e.map(x62Dec), Pl = RS.logFolds[kf].map(x62Dec);
+      if (Ps.length !== m || Ps.some(v => v.length !== nv) || Pl.some(v => v.length !== nv)) return oF.apply(this, arguments);
+      out.mSep = RS.sepFolds[kf]; out.Psep = Ps; out.Plog = Pl;
+    }
+    st.i++; st.out.push(out);
+  };
+})();
+
+/* ---------- B2.4 the leakage check of the feature list: each predictor checked once per data and target ----------
+   The check ran 3 times while a large file or session opened (each time a correlation, a rank
+   correlation and a cut-off agreement over every row of every predictor). Each predictor's verdict is
+   kept with a fingerprint of the exact values it was computed from, and reused while they are the same. */
+(function () {
+  const oL = v45LeakFlags;
+  v45LeakFlags = function () {
+    try {
+      const tgt = (document.getElementById('targetSelect') || {}).value;
+      if (!rawData || !rawData.length || !tgt) return [];
+      const feats = Array.from(document.querySelectorAll('.feature-checkbox:checked')).map(c => c.value).filter(f => !isMetaVariable(f, []));
+      const rows = (typeof processedData !== 'undefined' && processedData && processedData.length && processedData[0] && tgt in processedData[0]) ? processedData : rawData;
+      if (rows.length * Math.max(1, feats.length) < 400000) return oL.apply(this, arguments);
+      const keyOf = {}, todo = [];
+      feats.forEach(f => {
+        let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, h = 0;
+        for (let i = 0; i < rows.length; i++) {
+          const r = rows[i], a = Number(r[f]), b = Number(r[tgt]);
+          if (r[f] !== '' && r[f] != null && r[tgt] !== '' && r[tgt] != null && Number.isFinite(a) && Number.isFinite(b)) { n++; sx += a; sy += b; sxx += a * a; sxy += a * b; h = (h * 31 + i) % 2147483647; }
+        }
+        keyOf[f] = [tgt, f, rows.length, n, sx, sy, sxx, sxy, h].join('|');
+        if (!X631.leak.has(keyOf[f])) todo.push(f);
+      });
+      if (todo.length) {
+        // the original check, on exactly the predictors not checked yet (the boxes are restored at once)
+        const all = Array.from(document.querySelectorAll('#featureChecklist .feature-checkbox'));
+        const was = all.map(c => c.checked), want = new Set(todo);
+        let got;
+        try { all.forEach(c => { c.checked = want.has(c.value); }); got = oL.apply(this, arguments); }
+        finally { all.forEach((c, i) => { c.checked = was[i]; }); }
+        const by = new Map(got.map(g => [g.f, g]));
+        if (X631.leak.size > 5000) X631.leak.clear();
+        todo.forEach(f => X631.leak.set(keyOf[f], by.get(f) || null));
+      }
+      return feats.map(f => X631.leak.get(keyOf[f])).filter(Boolean);
+    } catch (e) { console.error('v631 leakage', e); return oL.apply(this, arguments); }
+  };
+})();
+
+/* ---------- B2.4 large data: the heavy panels of the Data tab are drawn when they come on screen ----------
+   With more than 2 million cells, the correlation matrix, the predictor ranking, the descriptive
+   statistics and VIF, the data visualization, the main chart and the time-series charts are drawn the
+   first time their panel is on screen (or when a report or an image export needs them), and only once
+   for the latest settings, not at every step of loading a file or opening a session. Small files: as before. */
+X631.defer = new Map(); X631.suspend = false; X631.flushing = false; X631.io2 = null;
+function x631Big() { try { return !!(rawData && rawData.length && rawData[0] && rawData.length * Object.keys(rawData[0]).length > 2e6); } catch (e) { return false; } }
+function x631RunDeferred(name) {
+  const d = X631.defer.get(name); if (!d) return;
+  X631.defer.delete(name);
+  try { if (X631.io2 && ![...X631.defer.values()].some(x => x.host === d.host)) X631.io2.unobserve(d.host); } catch (e) {}
+  X631.flushing = true;
+  try { d.o.apply(d.self, d.args); } catch (e) { console.error('v631 deferred ' + name, e); } finally { X631.flushing = false; }
+}
+function x631FlushDeferred() { Array.from(X631.defer.keys()).forEach(x631RunDeferred); }
+function x631Release() {
+  X631.suspend = false;
+  Array.from(X631.defer.entries()).forEach(([name, d]) => { if (x631OnScreen(d.host)) x631RunDeferred(name); });
+}
+function x631DeferWrap(name, hostId) {
+  const o = window[name]; if (typeof o !== 'function') return;
+  window[name] = function () {
+    const host = document.getElementById(hostId);
+    if (X631.flushing || !host || !x631Big() || (!X631.suspend && x631OnScreen(host))) { X631.defer.delete(name); return o.apply(this, arguments); }
+    X631.defer.set(name, { o, self: this, args: Array.from(arguments), host });
+    try {
+      if (!X631.io2) X631.io2 = new IntersectionObserver(es => es.forEach(e => {
+        if (!e.isIntersecting || X631.suspend) return;
+        Array.from(X631.defer.entries()).forEach(([n, d]) => { if (d.host === e.target) x631RunDeferred(n); });
+      }), { rootMargin: '300px' });
+      X631.io2.observe(host);
+    } catch (e) { X631.defer.delete(name); return o.apply(this, arguments); }
+  };
+}
+[['renderCorrelationPanel', 'corrCard'], ['v452RenderRank', 'corrRankCard'], ['renderDescriptiveStats', 'descStatsCard'],
+ ['renderImportInspectionChart', 'dataVizCard'], ['renderChart', 'mainChartCard'], ['drawClassScatter', 'mainChartCard'],
+ ['renderTsSeriesCharts', 'tsSeriesCard'], ['renderTsCcf', 'tsCcfCard'], ['renderImportReport', 'importReportCard'], ['renderTimeIntegrity', 'tsIntegrityCard']].forEach(([n, h]) => { try { x631DeferWrap(n, h); } catch (e) { console.error('v631 defer ' + n, e); } });
+// opening a session: the panels wait until the run is restored, then each is drawn once (when on screen)
+(function () {
+  const oLS2 = loadSession;
+  loadSession = function () {
+    X631.suspend = true;
+    const t0 = Date.now(), before = (typeof rawData !== 'undefined') ? rawData : null; let quiet = 0;
+    const w = setInterval(() => {   // safety: a session without a run, or a restore that never ends
+      if (!X631.suspend) { clearInterval(w); return; }
+      let ready = true; try { ready = typeof x621RestoreReady !== 'function' || x621RestoreReady(); } catch (e) {}
+      const busy = (typeof V41 !== 'undefined' && V41.job) || (typeof X62 !== 'undefined' && X62.busy) || !(rawData && rawData.length) || rawData === before || !ready;
+      quiet = busy ? 0 : quiet + 1;
+      if (quiet >= 20 || Date.now() - t0 > 3 * 3600e3) { clearInterval(w); x631Release(); }
+    }, 1000);
+    return oLS2.apply(this, arguments);
+  };
+  const oQ2 = q50Finished;
+  q50Finished = function () { const r = oQ2.apply(this, arguments); try { if (X631.suspend) setTimeout(x631Release, 50); } catch (e) {} return r; };
+  // the image export of one chart and Present mode draw every chart: first draw the waiting panels
+  // Estimation mode reads the time index (its frequency): the waiting panels are drawn first
+  ['downloadChartImage', 'v41ApplyPresentation', 'setAppMode'].forEach(n => { try { const o = window[n]; if (typeof o === 'function') window[n] = function () { try { x631FlushDeferred(); } catch (e) {} return o.apply(this, arguments); }; } catch (e) {} });
+})();
+
+/* ---------- B2.4 (continued) the type of a column found once per data ----------
+   The type of each column (date, text, binary, constant, number) was worked out again over every row
+   each time the import report, the feature list or a check needed it (546 times while the BEACON
+   session opened). It is kept with a fingerprint of the column's values and reused while they are the same. */
+X631.typeCache = new WeakMap();
+function x631ColFp(rows, c) {
+  let miss = 0, s1 = 0, s2 = 0, ns = 0, sl = 0, h = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i]; if (!r) continue;
+    const v = r[c];
+    if (v === null || v === undefined || v === '') { miss++; continue; }
+    if (typeof v === 'number') { if (Number.isFinite(v)) { s1 += v; s2 += v * v; } else h = (h * 31 + 7 + i) % 2147483647; }
+    else if (v instanceof Date) { const t = v.getTime(); s1 += Number.isFinite(t) ? t : 0; ns++; }
+    else { const t = String(v); ns++; sl += t.length; h = (h * 31 + (t.charCodeAt(0) || 0) + 3 * t.length + i) % 2147483647; }
+  }
+  return rows.length + ',' + miss + ',' + s1 + ',' + s2 + ',' + ns + ',' + sl + ',' + h;
+}
+function x631Cached(tag, rows, c, extra, fn) {
+  if (!rows || !rows.length || rows.length * 1 < 20000) return fn();
+  let m = X631.typeCache.get(rows); if (!m) { m = new Map(); X631.typeCache.set(rows, m); }
+  const key = tag + '|' + c + '|' + (extra || '') + '|' + x631ColFp(rows, c);
+  if (m.has(key)) { const v = m.get(key); return (v && typeof v === 'object') ? Object.assign({}, v) : v; }
+  const v = fn();
+  if (m.size > 20000) m.clear();
+  m.set(key, (v && typeof v === 'object') ? Object.assign({}, v) : v);
+  return v;
+}
+(function () {
+  const oCT = v45ColumnType;
+  v45ColumnType = function (name) {
+    const rows = (typeof baseData !== 'undefined' && baseData && baseData.length) ? baseData : rawData;
+    if (!rows || !rows.length || !(name in rows[0])) return oCT.apply(this, arguments);
+    const it = (typeof importColumnTypes !== 'undefined' && importColumnTypes) ? (importColumnTypes[name] || '') : '';
+    const self = this, a = arguments;
+    return x631Cached('ct', rows, name, it, () => oCT.apply(self, a));
+  };
+  const oTL = v47TypeLabel;
+  v47TypeLabel = function (c, rows) { const self = this, a = arguments; return x631Cached('tl', rows, c, (rows === rawData ? 'raw' : ''), () => oTL.apply(self, a)); };
+  const oDK = v47DateKind;
+  v47DateKind = function (col, rows) { const self = this, a = arguments; return x631Cached('dk', rows, col, (rows === rawData ? 'raw' : ''), () => oDK.apply(self, a)); };
+})();
+
+/* ---------- B2.5 the right message when a session opens ---------- */
+(function () {
+  const oLS = loadSession;
+  loadSession = function () { X631.openT0 = Date.now(); X631.x62Restored = null; X631.rerunT0 = 0; return oLS.apply(this, arguments); };
+  const oFin = x62Finish;
+  x62Finish = function (S) {
+    // a session's run is already in the run history: opening it adds no second line
+    const nRuns = (typeof V41 !== 'undefined' && Array.isArray(V41.runs)) ? V41.runs.length : -1, seq = typeof V41 !== 'undefined' ? V41.runSeq : 0;
+    const r = oFin.apply(this, arguments);
+    if (X631.openT0 && (S.restore || S.replayUsed || S.replayFailed)) X631.x62Restored = { t: Date.now(), restore: !!S.restore, replay: !!S.replayUsed, failed: !!S.replayFailed };
+    try {
+      if ((S.restore || S.replayUsed) && nRuns >= 0 && V41.runs.length === nRuns + 1) {
+        const added = V41.runs[V41.runs.length - 1], prev = V41.runs.slice(0, -1).filter(x => x.x62 && x.target === added.target && x.params === added.params);
+        if (prev.length) { const keep = prev[prev.length - 1]; Object.assign(keep, { m: added.m, cvScore: added.cvScore }); V41.runs.pop(); V41.runSeq = seq; v41RenderRunHistory(); }
+      }
+    } catch (e) { console.error('v631 history', e); }
+    return r;
+  };
+  const oMsg = x47RerunMsg;
+  x47RerunMsg = function (stage) { if (stage === 'start' && X631.openT0) X631.rerunT0 = X631.openT0; return oMsg.apply(this, arguments); };
+  const oQ = q50Finished;
+  q50Finished = function (kind, t0, stopped, err, J) {
+    try {
+      const R = X631.x62Restored;
+      const fromX62 = kind === 'grid' && R && Date.now() - R.t < 60000;
+      const fromSingle = (kind === 'grid' || kind === 'all') && X631.rerunT0 && !fromX62;
+      if ((fromX62 || fromSingle) && !stopped && !err) {
+        const t = X631.openT0 || t0, dur = q50Dur(Date.now() - t);
+        let trained;
+        if (fromX62) trained = !R.restore;
+        else { const X = (typeof X621 !== 'undefined') ? X621.run : null; trained = !!(X && X.real > 0); }
+        X631.x62Restored = null; X631.rerunT0 = 0; X631.openT0 = 0;
+        const text = !trained ? 'Results restored from the session file, no training.'
+          : (fromX62 && R.replay ? 'Stored tuning used; the final models were fitted again.' : 'The stored results did not match the data or the settings, so the last training was run again.');
+        q50ShowDone('ok', `Session opened in ${dur}`, q50Esc(text), (J && J.tab) || 'tabModel');
+        try { if (X631.suspend) setTimeout(x631Release, 50); } catch (e) {}
+        return;
+      }
+    } catch (e) { console.error('v631 message', e); }
+    return oQ.apply(this, arguments);
+  };
+})();
+
+/* ---------- B4 theme and style: only the charts on screen are redrawn ----------
+   A theme or style change updated every chart of every tab, 2 or 3 times (each layer of the style
+   added its own pass), and redrew the missing-values map. Now, during the change, a chart that is
+   not on screen is only marked; it is redrawn once when it comes into view. A chart on screen is
+   redrawn once per change. */
+function x631OnScreen(cv) {
+  if (!cv || cv.offsetParent === null) return false;
+  const r = cv.getBoundingClientRect(), H = window.innerHeight || 800;
+  return r.width > 0 && r.height > 0 && r.bottom > -200 && r.top < H + 200;
+}
+function x631Observe(el) {
+  try {
+    if (!X631.io) X631.io = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      const t = e.target; X631.io.unobserve(t);
+      if (t.__x631map) { t.__x631map = false; try { renderMissingMap(); } catch (er) {} return; }
+      if (!X631.stale.has(t)) return;
+      X631.stale.delete(t);
+      try { const c = Chart.getChart(t); if (c) { if (t.__x631dark !== undefined) { remapChartColors(c.options, t.__x631dark); if (c.config && c.config.data) remapChartColors(c.config.data, t.__x631dark); } c.stop(); x631Upd0.call(c, 'none'); } } catch (er) {}
+    }), { rootMargin: '200px' });
+    X631.io.observe(el);
+  } catch (e) {}
+}
+let x631Upd0 = null;
+function x631Pass(fn) {
+  if (X631.pass || typeof Chart === 'undefined' || !Chart.prototype || !Chart.prototype.update) return fn();
+  x631Upd0 = x631Upd0 || Chart.prototype.update;
+  const done = new Set(), P = X631.pass = { done };
+  const up = x631Upd0;
+  Chart.prototype.update = function (mode) {
+    const cv = this.canvas;
+    if (!x631OnScreen(cv)) { X631.stale.add(cv); x631Observe(cv); return; }
+    if (done.has(this)) return;
+    done.add(this);
+    return up.apply(this, arguments);
+  };
+  try { return fn(); }
+  finally { Chart.prototype.update = up; X631.pass = null; }
+}
+(function () {
+  // the theme: remap the colours of every chart (cheap) but redraw only those on screen
+  applyChartTheme = function () {
+    const dark = document.body.classList.contains('dark');
+    try { if (typeof Chart !== 'undefined' && Chart.defaults) { Chart.defaults.color = dark ? '#cbd5e1' : '#666666'; Chart.defaults.borderColor = dark ? '#334155' : 'rgba(0,0,0,0.1)'; } } catch (e) {}
+    try {
+      const host = document.getElementById('missingMapCanvas');
+      if (typeof renderMissingMap === 'function') {
+        if (!host || x631OnScreen(host)) renderMissingMap(); else { host.__x631map = true; x631Observe(host); }
+      }
+    } catch (e) {}
+    document.querySelectorAll('canvas').forEach(cv => {
+      let c = null; try { c = (typeof Chart !== 'undefined' && Chart.getChart) ? Chart.getChart(cv) : null; } catch (e) {}
+      if (!c) return;
+      try {
+        if (x631OnScreen(cv)) { remapChartColors(c.options, dark); if (c.config && c.config.data) remapChartColors(c.config.data, dark); c.stop(); (x631Upd0 || Chart.prototype.update).call(c, 'none'); c.draw(); }
+        else { cv.__x631dark = dark; X631.stale.add(cv); x631Observe(cv); }
+      } catch (e) {}
+    });
+  };
+  const oT = toggleTheme;
+  toggleTheme = function () { const a = arguments, self = this; return x631Pass(() => oT.apply(self, a)); };
+  const oA = v462ApplyStyle;
+  v462ApplyStyle = function () { const a = arguments, self = this; return x631Pass(() => oA.apply(self, a)); };
+  // a report or a PNG export needs every chart up to date first
+  const oW = withAllPanelsRendered;
+  withAllPanelsRendered = function (fn) {
+    return oW.call(this, () => {
+      try { if (typeof x631FlushDeferred === 'function') x631FlushDeferred(); } catch (e) {}
+      X631.stale.forEach(cv => { try { const c = Chart.getChart(cv); if (c) { if (cv.__x631dark !== undefined) { remapChartColors(c.options, cv.__x631dark); if (c.config && c.config.data) remapChartColors(c.config.data, cv.__x631dark); } (x631Upd0 || Chart.prototype.update).call(c, 'none'); } } catch (e) {} });
+      X631.stale.clear();
+      return fn();
+    });
+  };
+})();
+
+/* ---------- B4 the style preview never sticks ----------
+   Hovering the style list previews each style; the saved style comes back however the list closes:
+   a choice, Escape, a click outside the list, or closing Settings. */
+document.addEventListener('pointerdown', ev => {
+  try {
+    const l = document.getElementById('s62List'); if (!l || l.hidden) return;
+    const b = document.getElementById('s62PickBtn');
+    if (l.contains(ev.target) || (b && b.contains(ev.target))) return;
+    s62ListClose(true);
+  } catch (e) {}
+}, true);
+document.addEventListener('visibilitychange', () => { try { const l = document.getElementById('s62List'); if (l && !l.hidden && document.hidden) s62ListClose(true); } catch (e) {} });
+/* ---------- B3 full and detailed reports for the ANN with several outputs ----------
+   Methods: how the data were built and how the model was chosen. Results: every number of the run.
+   Full: both, plus the data section of the single-target Full report, the run history, the methodology
+   checklist and the Test Set predictions. Panels are drawn before the report is compiled (also right
+   after a session is opened), every output's detailed metrics and calibration are included, and closed
+   panels (the CV score of every setting) are opened for the report. */
+function x631Esc(s) { return (typeof x62E === 'function') ? x62E(s) : String(s); }
+function x631Clone(id) {
+  const b = document.getElementById(id + 'Body'); if (!b || !b.innerHTML.trim()) return '';
+  const ds = Array.from(b.querySelectorAll('details')), was = ds.map(d => d.open);
+  ds.forEach(d => { d.open = true; });
+  try { return v462ReportClone(b); } catch (e) { return ''; } finally { ds.forEach((d, i) => { d.open = was[i]; }); }
+}
+function x631Avg(a) { const v = a.filter(Number.isFinite); return v.length ? v.reduce((x, y) => x + y, 0) / v.length : NaN; }
+function x631Overview(run) {
+  const S = run.S, C = run.C, T = run.T, m = T.length;
+  const te = C.out.map(o => o.te ? o.te.auc : NaN), cv = C.out.map(o => o.cv.auc ? o.cv.auc.mean : NaN);
+  const ord = T.map((t, j) => j).filter(j => Number.isFinite(te[j])).sort((a, b) => te[b] - te[a]);
+  const name = (typeof currentDatasetFileName !== 'undefined' && currentDatasetFileName) || 'the dataset';
+  const split = S.splitStrategy === 'time_series' ? 'a time-series split' : 'a random split';
+  return `<p>One feed-forward neural network with ${m} sigmoid output nodes predicts ${m} binary target columns jointly (${T.map(x631Esc).join(', ')})` +
+    `${S.h ? `, each ${S.h} step${S.h > 1 ? 's' : ''} ahead` : ''}, from ${S.features.length} predictors. Data: <b>${x631Esc(name)}</b>, ${S.n0} rows, of which ${S.n} were used ` +
+    `(${S.trRows.length} training, ${S.teRows.length} Test Set, ${split}). The setting chosen by ${S.kFolds}-fold cross-validation on the training set: ${x631Esc(x62ParamText(S.best.params))}.</p>` +
+    `<p>Average AUC over the outputs: <b>${x62F(x631Avg(cv), 3)}</b> in cross-validation and <b>${x62F(x631Avg(te), 3)}</b> on the Test Set (0.5 = chance for every output, however many outputs). ` +
+    (ord.length ? `Best predicted on the Test Set: ${ord.slice(0, 2).map(j => `${x631Esc(T[j])} (${x62F(te[j], 3)})`).join(', ')}; weakest: ${ord.slice(-2).reverse().map(j => `${x631Esc(T[j])} (${x62F(te[j], 3)})`).join(', ')}.` : '') + `</p>`;
+}
+function x631Construction(run) {
+  const S = run.S, T = run.T;
+  const unit = (() => { try { return (typeof V48 !== 'undefined' && V48.panel && V48.panel.unit) || ''; } catch (e) { return ''; } })();
+  const time = (() => { try { const o = timeOrderInfo(); return o && o.ok ? o.col : ''; } catch (e) { return ''; } })();
+  const meta = (typeof userMetaVars !== 'undefined' && userMetaVars) ? Array.from(userMetaVars) : [];
+  const cnt = (Y, j) => { let n1 = 0, n0 = 0, miss = 0; Y.forEach(y => { if (y[j] === 1) n1++; else if (y[j] === 0) n0++; else miss++; }); return { n1, n0, miss }; };
+  let h = `<p>${unit ? `Panel data: unit <b>${x631Esc(unit)}</b>${time ? `, period <b>${x631Esc(time)}</b>` : ''}. ` : (time ? `Time column <b>${x631Esc(time)}</b>. ` : '')}` +
+    `${S.h ? `Forecast horizon h = ${S.h}: the predictors of a row are matched with the target values ${S.h} period${S.h > 1 ? 's' : ''} later${unit ? ' of the same unit' : ''}; rows whose future value is not in the data are kept aside as forecasts. ` : ''}` +
+    `Each target column has two values; the value that counts as 1 is shown below. A row with a missing value in one target still counts for the other targets (that output is left out for the row).</p>`;
+  h += `<table class="x62-tab"><thead><tr><th>Target column</th><th>1 =</th><th>Training: 1s</th><th>share of 1s</th><th>missing</th><th>Test Set: 1s</th><th>share of 1s</th><th>missing</th></tr></thead><tbody>` +
+    T.map((t, j) => { const a = cnt(S.YtrAll, j), e = cnt(S.Yte, j); return `<tr><td>${x631Esc(t)}</td><td>${x631Esc(run.pos[t])}</td><td>${a.n1}</td><td>${x62F(a.n1 / Math.max(1, a.n1 + a.n0), 'pct')}</td><td>${a.miss}</td><td>${e.n1}</td><td>${x62F(e.n1 / Math.max(1, e.n1 + e.n0), 'pct')}</td><td>${e.miss}</td></tr>`; }).join('') + `</tbody></table>`;
+  h += `<p><b>Predictors (${S.features.length}):</b> ${S.features.map(x631Esc).join(', ')}.</p>`;
+  if (meta.length) h += `<p><b>Not used as predictors (identifiers, dates, meta):</b> ${meta.map(x631Esc).join(', ')}.</p>`;
+  return h;
+}
+function x631Design(run) {
+  const S = run.S;
+  return `<p>Every preprocessing step (missing values: ${x631Esc(S.imputeType)}; outliers: ${x631Esc(S.outlierType)}; scaling: ${x631Esc(S.scalingType)}; the encoding of categories) was fitted on the fitting rows only: ` +
+    `on the training rows of each cross-validation fold for that fold, and on the whole training set for the final model, then applied unchanged to the held-out rows. ` +
+    `${S.splitStrategy === 'time_series' ? `The Test Set is the last ${Math.round(100 - S.trainRatio * 100)}% of the periods${S.embargoRows ? `, after a purge of ${S.embargoRows} rows` : ''}; the folds are ${x631Esc(S.cvScheme)} in time order, so no fold is validated on periods before its training rows. ` : 'Rows were assigned to the training set and the Test Set at random. '}` +
+    `The setting of the network and the cutoffs were chosen on the training set only; the Test Set was used once, for the final evaluation.</p>`;
+}
+function x631DetTable(run, k) {
+  const C = run.C, isAvg = k === 'avg';
+  const row = ([key, lab, d]) => {
+    if (isAvg) { const a = C.avg[key]; if (!a) return ''; return `<tr><td>${lab}</td><td>${x62FSe(a.cv, d)}</td><td>${x62F(a.tr, d)}</td><td>${x62F(a.te, d)}</td><td>${x62F(a.bShare, d)}</td><td>${x62F(a.bMaj, d)}</td></tr>`; }
+    const o = C.out[k];
+    return `<tr><td>${lab}</td><td>${x62FSe(o.cv[key], d)}</td><td>${x62F(o.tr && o.tr[key], d)}</td><td>${x62F(o.te && o.te[key], d)}</td><td>${x62F(o.bShare && o.bShare[key], d)}</td><td>${x62F(o.bMaj && o.bMaj[key], d)}</td></tr>`;
+  };
+  return `<table class="x62-tab"><thead><tr><th>${isAvg ? 'Average over the outputs' : x631Esc(run.T[k])}</th><th>CV (validation folds), mean ± SE</th><th>Training</th><th>Test Set</th><th>Benchmark: share of 1s (Test Set)</th><th>Benchmark: majority class (Test Set)</th></tr></thead><tbody>${X62_MROWS.map(row).join('')}</tbody></table>`;
+}
+function x631FoldTable(run) {
+  const C = run.C, T = run.T, nf = run.folds.length;
+  if (!nf) return '';
+  let h = `<table class="x62-tab"><thead><tr><th>Fold</th><th>Validation rows</th>${T.map(t => `<th>${x631Esc(t)}</th>`).join('')}<th>Average</th></tr></thead><tbody>`;
+  for (let f = 0; f < nf; f++) {
+    const v = C.out.map(o => o.foldM && o.foldM[f] ? o.foldM[f].auc : NaN);
+    h += `<tr><td>${f + 1}</td><td>${run.folds[f].idx.length}</td>${v.map(x => `<td>${x62F(x, 3)}</td>`).join('')}<td>${x62F(x631Avg(v), 3)}</td></tr>`;
+  }
+  return h + `</tbody></table><div class="x62-note">AUC of each output in each validation fold (out-of-fold predictions of the chosen setting).</div>`;
+}
+function x631CutTable(run) {
+  const T = run.T;
+  return `<p>Rule: <b>${x631Esc(X62_RULES[X62.rule])}</b>. ${x631Esc(run.ruleNote || '')}</p><table class="x62-tab"><thead><tr><th>Output</th><th>Cutoff</th><th>Cost of a false positive</th><th>Cost of a false negative</th><th>Training share of 1s</th></tr></thead><tbody>` +
+    T.map((t, j) => { const c = x62CostOf(t); return `<tr><td>${x631Esc(t)}</td><td>${x62Cut(t).toFixed(3)}</td><td>${c.fp}</td><td>${c.fn}</td><td>${x62F(run.share[j], 'pct')}</td></tr>`; }).join('') + `</tbody></table>`;
+}
+function x631CalFigs(run, num) {
+  const C = run.C, j0 = X62.calOut;
+  let h = '';
+  run.T.forEach((t, j) => {
+    try {
+      X62.calOut = j; x62RenderCal(run, C);
+      const cv = document.getElementById('x62CalChart'), c = cv && Chart.getChart(cv);
+      if (c) { try { (x631Upd0 || Chart.prototype.update).call(c, 'none'); } catch (e) {} }
+      h += v41Fig('x62CalChart', `Calibration of ${x631Esc(t)} (Test Set, 10 bins of predicted probability; size = rows).`, num);
+    } catch (e) {}
+  });
+  X62.calOut = j0; try { x62RenderCal(run, C); } catch (e) {}
+  return h;
+}
+function x631HowToRead(run) {
+  return `<p><b>AUC</b> of an output is the probability that a row with a 1 gets a higher predicted probability than a row with a 0: 0.5 is chance and 1 is perfect, for every output, ` +
+    `whatever the number of outputs predicted together. <b>Log loss</b> and the <b>Brier score</b> judge the probabilities themselves (lower is better); compare them with the benchmark that predicts ` +
+    `the training share of 1s for every row: a model with a good AUC but a worse Brier score ranks the rows well but its probability levels are off (calibration). <b>Sensitivity</b>, ` +
+    `<b>specificity</b>, <b>F1</b> and <b>balanced accuracy</b> depend on the cutoff of each output. <b>The whole set of answers</b> treats the outputs of a row together (exact match, Hamming loss, ` +
+    `at least one 1). <b>Shared against separate</b> shows whether one network for all the outputs predicts as well as one model per output.</p>`;
+}
+function x631Limits(run) {
+  const S = run.S;
+  return `<ul><li>The Test Set is one ${S.splitStrategy === 'time_series' ? 'period' : 'random split'} (${S.teRows.length} rows): its metrics carry sampling error (see the bootstrap intervals when they were computed) and may not hold in other periods.</li>` +
+    `<li>The cutoffs were chosen on the out-of-fold predictions of the training set; when the share of 1s changes after the training period, a cutoff can give very high sensitivity and low specificity (or the reverse) even when the AUC is good.</li>` +
+    `${S.useW ? '<li>Class weights change the level of the predicted probabilities: rank-based metrics (AUC) are fine, but probabilities should be calibrated before they are read as frequencies.</li>' : ''}` +
+    `<li>An output with few 1s in the training set or the Test Set has unstable metrics.</li>` +
+    `<li>The interpretation (permutation importance, partial dependence, SHAP) describes the fitted model, not causal effects.</li></ul>`;
+}
+function x631Report(which) {
+  const run = X62.run; if (!run) return '';
+  if (!run.C) run.C = x62Compute(run);
+  const S = run.S, num = { n: 1 };
+  const fig = (id, cap) => { try { return v41Fig(id, cap, num); } catch (e) { return ''; } };
+  const M = which === 'methods', R = which === 'results', F = !M && !R;
+  let h = x62ReportHeader(M ? 'Methods Report' : R ? 'Results Report' : 'Full Analysis Report');
+  h += `<h2>Overview</h2>` + x631Overview(run);
+  if (F) {
+    try { h += v41DataSection('forecast', num, 0); } catch (e) { console.error('v631 data section', e); }
+    try { const ts = v41TsSection(num, 0); if (ts) h += ts; } catch (e) {}
+  }
+  if (!R) {
+    h += `<h2>Data construction for this model</h2>` + x631Construction(run);
+    h += `<h2>Preprocessing and evaluation design</h2>` + x631Design(run);
+    h += `<h2>Settings of this run</h2>` + x631Clone('x62SetCard');
+    h += `<h2>Methods</h2>` + x62MethodsText(run);
+    h += `<h3>The network</h3>` + x62NetSvg(run) + fig('x62CurveChart', 'Learning curve of the final fit: mean training log loss per row of each output, by epoch.');
+    h += `<h2>Cutoffs of the outputs</h2>` + x631CutTable(run);
+  }
+  if (!M) {
+    if (R) h += `<h2>Target columns</h2>` + x631Construction(run).replace(/<p><b>Predictors[\s\S]*$/, '');
+    let perf = x631Clone('x62MetricsCard');
+    try {   // the panel shows one output at a time: the report gets every output and the average
+      const d = document.createElement('div'); d.innerHTML = perf;
+      const det = d.querySelector('.x62-det-tab'); const box = det ? (det.closest('.x62-scroll') || det) : null;
+      if (box) { const w = document.createElement('div'); w.innerHTML = ['avg'].concat(run.T.map((t, j) => j)).map(k => x631DetTable(run, k)).join(''); box.replaceWith(w); }
+      d.querySelectorAll('.x62-viewbar').forEach(x => x.remove());
+      perf = d.innerHTML.replace(/<h4[^>]*>Target columns[\s\S]*?<\/h4>/, '');
+    } catch (e) {}
+    h += `<h2>Predictive performance</h2>` + perf;
+    h += `<h2>Cross-validation by fold</h2>` + x631FoldTable(run);
+    if (S.compare) h += `<h2>Shared network against separate models</h2>` + x631Clone('x62CmpCard');
+    if (R) h += `<h2>Cutoffs of the outputs</h2>` + x631CutTable(run);
+    h += `<h2>Diagnostics</h2><h3>Confusion matrices (Test Set)</h3>` + x631Clone('x62CmCard');
+    h += fig('x62RocChart', 'ROC curves of each output (Test Set).');
+    h += `<h3>Calibration</h3>` + x631CalFigs(run, num) + x631Clone('x62CalCard').replace(/<img[\s\S]*?>/g, '');
+    if (run.boot) h += `<h2>Bootstrap confidence intervals</h2>` + (document.getElementById('x62BootOut') ? v462ReportClone(document.getElementById('x62BootOut')) : '');
+    let it = '';
+    if (run.imp) it += `<h3>Permutation importance</h3>` + v462ReportClone(document.getElementById('x62ImpOut'));
+    it += fig('x62PdpChart', `Partial dependence${X62.pdpOut === 'all' ? ' of every output' : ` and ICE of ${x631Esc(run.T[X62.pdpOut])}`} on ${x631Esc(S.features[X62.pdpFeat] || '')}.`);
+    if (run.shap) it += `<h3>SHAP values of ${x631Esc(run.T[run.shap.c])}</h3>` + fig('x62ShapChart', `Mean absolute SHAP values of ${x631Esc(run.T[run.shap.c])}.`) + v462ReportClone(document.getElementById('x62ShapOut')).replace(/<canvas[\s\S]*?<\/canvas>/g, '');
+    if (it.replace(/<[^>]+>/g, '').trim() || /<img/.test(it)) h += `<h2>Interpretation: what drives the predictions</h2>` + it;
+    if (run.liveRows && run.liveRows.length) h += `<h2>Forecasts of the latest rows (${S.h} step${S.h > 1 ? 's' : ''} ahead)</h2>` + x62FcTable(run.liveRows, 100);
+    try { if (V41.runs.length) h += `<h2>Run history and comparison</h2>` + v41Strip(v41RunHistoryTable(true)); } catch (e) {}
+    h += `<h2>How to read these results</h2>` + x631HowToRead(run);
+  }
+  if (F) { try { h += `<h2>Methodology checklist</h2>` + v41ChecklistHTML('forecast', true); } catch (e) {} }
+  if (!R) h += `<h2>Limitations of this analysis</h2>` + x631Limits(run);
+  h += X62_REFS.replace('<h3>References</h3>', '<h2>References</h2>');
+  if (F) { try { const pv = x631Clone('x62PredCard'); if (pv && /<table/.test(pv)) h += `<h2>Appendix. Test Set predictions</h2>` + pv; } catch (e) {} }
+  return q63Num(h);
+}
+x62Report = function (which) {
+  if (!X62.run) return '';
+  try { return withAllPanelsRendered(() => withLightCharts(() => x631Report(which))); }
+  catch (e) { console.error('v631 report', e); try { return x631Report(which); } catch (er) { return ''; } }
+};
+
+/* ---------- What's new in 6.3.1 ---------- */
+(function () {
+  try {
+    Q51_NEWS.unshift(['6.3.1', 'December 2026', [
+      ['<b>Sessions open much faster</b> on large data: a session of a multi-output ANN on 135,753 rows opened in about 6.5 min, now in about a minute on the same computer; the results are the same to the last digit. The cutoff rule is computed in one pass, the forecast horizon once for all the target columns, the fold predictions are kept in the session file, and the leakage check runs once. The message says "Session opened in ...", not "Train finished".', null, 1],
+      ['<b>Full reports for the ANN with several outputs:</b> Methods, Results and Full Analysis now differ; the Full report has the data section, every output\'s metrics and calibration, the confusion matrices, cross-validation by fold, the cutoffs, the run history, the methodology checklist and the Test Set predictions, also right after a session is opened.', null, 1],
+      ['<b>Theme and style change at once:</b> only the charts on screen are redrawn; the rest when they come into view. The style preview of the list always returns to the saved style when the list closes.', null, 1]
+    ]]);
+  } catch (e) { console.error('v631 news', e); }
 })();
 
 </script>
