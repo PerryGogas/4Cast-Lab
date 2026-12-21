@@ -71028,6 +71028,116 @@ const S632_DARKPAL = { ink: ['#E6E1D6', '#E0503C', '#8FA0B8', '#8A8272', '#B9C2C
 #s632BootCard .chart-container-box { height: 300px !important; }
 #s632TuneCard .chart-container-box { height: 380px !important; }
 #s632DbCard .chart-container-box { height: 460px !important; max-width: 760px; margin: 0 auto; }
+/* v6.3.2 styles fix 1 (Perry, 21 Dec 2026): in every style the logo is the word "4CastLab" in that style's heading font,
+   as in the mockups ("Lab" in the light blue of the old logo); the picture logo is no longer shown anywhere */
+.app-header .app-logo { display: none !important; }
+.s632-logo { display: inline-flex; align-items: baseline; font-family: 'IBM Plex Sans', 'Segoe UI', sans-serif; font-weight: 700; font-size: 28px; line-height: 1; letter-spacing: .5px; color: var(--heading, var(--text)); white-space: nowrap; user-select: none; }
+.s632-logo b { font-weight: inherit; color: #4AA8E8; }
+body.dark .s632-logo b { color: #6CC4FF; }
+html[data-v462style="academic"] .s632-logo { font-family: Georgia, 'Times New Roman', serif; }
+html[data-v462style="mc"] .s632-logo { font-family: Rajdhani, Bahnschrift, 'Segoe UI', sans-serif; font-size: 31px; }
+html[data-v462style="neb"] .s632-logo { font-family: 'Space Grotesk', 'Segoe UI', sans-serif; }
+html[data-v462style="spec"] .s632-logo { font-family: 'Press Start 2P', 'IBM Plex Mono', monospace; font-weight: 400; font-size: 18px; letter-spacing: 0; }
+html[data-v462style="dos"] .s632-logo { font-family: VT323, 'IBM Plex Mono', monospace; font-weight: 400; font-size: 36px; letter-spacing: 0; }
+html[data-v462style="deep"] .s632-logo, html[data-v462style="cryo"] .s632-logo { font-family: 'Sora', 'Inter', sans-serif; font-weight: 600; }
+html[data-v462style="quant"] .s632-logo { font-family: 'Exo 2', 'Inter', sans-serif; font-weight: 700; }
+html[data-v462style="circ"] .s632-logo { font-family: 'Electrolize', 'Inter', sans-serif; font-weight: 400; }
+html[data-v462style="carbon"] .s632-logo { font-family: 'Michroma', 'Inter', sans-serif; font-weight: 400; font-size: 24px; }
+html[data-v462style="ink"] .s632-logo { font-family: 'Source Serif 4', Georgia, serif; font-weight: 600; }
+html[data-v462style="contrast"] body:not(.dark) .s632-logo b { color: #005A9E; }
+html[data-v462style="contrast"] body.dark .s632-logo b { color: #7FD3FF; }
+html[data-v462style="print"] .s632-logo b { color: #6b7280; }
+html[data-v462style="dos"] .s632-logo b { color: #FFFF55; }
+@media (max-width: 520px) { .s632-logo { font-size: 21px; } }
+@media print { .s632-logo b { color: #4b5563 !important; } }
+/* v6.3.2 fix: the Algorithm column of the models table stays on top when the table is scrolled sideways
+   (its header cell was under the other header cells since v6.3.1), and its cells are never see-through:
+   a tinted row (the selected model) is painted over a solid background */
+.v46-perf thead tr:first-child > th:first-child { z-index: 12 !important; }
+.v46-perf tbody td:first-child { z-index: 3 !important; }
+/* a see-through cell (glass styles, tinted rows) gets a solid layer under its own colour: ::before is the solid card,
+   ::after repeats the cell's own background on top of it, so the cell looks as before but nothing shows through */
+.v46-perf tbody td:first-child::before, .v46-perf thead tr:first-child > th:first-child::before,
+.v46-perf tbody td:first-child::after, .v46-perf thead tr:first-child > th:first-child::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.v46-perf tbody td:first-child::before, .v46-perf thead tr:first-child > th:first-child::before {
+  background: linear-gradient(var(--card, #fff), var(--card, #fff)), var(--bg, #fff); }
+.v46-perf tbody td:first-child::after, .v46-perf thead tr:first-child > th:first-child::after { background: inherit; box-shadow: inherit; }
+/* v6.3.2 (Perry, 21 Dec 2026, proposal 2): the models table header in every style: the two group titles in solid colour
+   (CV = the style's main colour, Test Set = its second colour, white text), the column names in a light tint of the same colour */
+html body :is(#metricsOutput, div) table.v46-perf.v46-perf { --s6cv: var(--accent); --s6ts: var(--second, var(--accent)); }
+html body :is(#metricsOutput, div) table.v46-perf.v46-perf thead th.v46-g-cv { background: var(--s6cv) !important; color: var(--on-accent, #fff) !important; font-weight: 700 !important; }
+html body :is(#metricsOutput, div) table.v46-perf.v46-perf thead th.v46-g-test { background: var(--s6ts) !important; color: #fff !important; font-weight: 700 !important; }
+html body :is(#metricsOutput, div) table.v46-perf.v46-perf thead th.v46-g-cv .v41-help, html body :is(#metricsOutput, div) table.v46-perf.v46-perf thead th.v46-g-test .v41-help { color: inherit !important; border-color: currentColor !important; background: transparent !important; }
+html body :is(#metricsOutput, div) table.v46-perf.v46-perf thead tr + tr th.v46-cv { background: color-mix(in srgb, var(--s6cv) 24%, var(--card, #fff)) !important; color: var(--heading, var(--text)) !important; }
+html body :is(#metricsOutput, div) table.v46-perf.v46-perf thead tr + tr th.v46-test { background: color-mix(in srgb, var(--s6ts) 24%, var(--card, #fff)) !important; color: var(--heading, var(--text)) !important; }
+html body :is(#metricsOutput, div) table.v46-perf.v46-perf thead tr + tr th.v46-selcol { background: color-mix(in srgb, var(--s6cv) 42%, var(--card, #fff)) !important; }
+html body :is(#metricsOutput, div) table.v46-perf.v46-perf thead tr + tr th .v46-sorth { color: inherit !important; background: transparent !important; }
+html body :is(#metricsOutput, div) table.v46-perf.v46-perf tbody td.v46-cv { background: color-mix(in srgb, var(--s6cv) 6%, transparent) !important; }
+html body :is(#metricsOutput, div) table.v46-perf.v46-perf tbody td.v46-test { background: color-mix(in srgb, var(--s6ts) 6%, transparent) !important; }
+html body :is(#metricsOutput, div) table.v46-perf.v46-perf tbody td.v46-selcol { background: color-mix(in srgb, var(--s6cv) 16%, transparent) !important; }
+html body :is(#metricsOutput, div) table.v46-perf.v46-perf tbody tr.v46-selrow td.v46-cv, html body :is(#metricsOutput, div) table.v46-perf.v46-perf tbody tr.v46-selrow td.v46-test { background: transparent !important; }
+
+/* v6.3.2 Ink (Perry, 21 Dec 2026): the paper near-white; the mountain and the ensō at the bottom right, where the page shows them;
+   every button white with a thin black line; Train Selected Model and Train All Models & Compare filled in dark grey */
+html[data-v462style="ink"] { --bg:#FBFAF6; --card:#FFFFFF; --surface:#F8F6F1; --surface-2:#F1EEE7; --border:#DDD7CB; --border-soft:#ECE8DF; --tint:#F6F4EE; --tint-border:#D6D0C4; --v462-hl-bg:#F6F4EE; --x47-tray-bg:#F1EEE7; --x47-tray-bd:#DDD7CB; --x47-sel-bg:#FFFFFF; }
+html[data-v462style="ink"] body { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='620' height='300' viewBox='0 0 620 300'%3E%3Cdefs%3E%3ClinearGradient id='m' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%231B1A17' stop-opacity='0.12'/%3E%3Cstop offset='1' stop-color='%231B1A17' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='5'/%3E%3C/filter%3E%3C/defs%3E%3Cg transform='translate(620 0) scale(-1 1)'%3E%3Cg filter='url(%23b)'%3E%3Cpath d='M0 300 L0 150 C70 110 130 50 200 60 C260 70 310 130 370 120 C430 110 480 190 570 300 Z' fill='url(%23m)'/%3E%3Cpath d='M0 300 L0 210 C90 170 170 190 250 170 C340 150 390 220 480 300 Z' fill='url(%23m)' opacity='.8'/%3E%3C/g%3E%3Ccircle cx='470' cy='70' r='38' fill='none' stroke='%231B1A17' stroke-width='6' stroke-dasharray='180 60' stroke-linecap='round' opacity='0.16' transform='rotate(-70 470 70)'/%3E%3C/g%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='t'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.1 0 0 0 0 0.09 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23t)'/%3E%3C/svg%3E") !important; background-position:right bottom, 0 0 !important; }
+html[data-v462style="ink"] body.dark { background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='620' height='300' viewBox='0 0 620 300'%3E%3Cdefs%3E%3ClinearGradient id='m' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23E6E1D6' stop-opacity='0.1'/%3E%3Cstop offset='1' stop-color='%23E6E1D6' stop-opacity='0'/%3E%3C/linearGradient%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='5'/%3E%3C/filter%3E%3C/defs%3E%3Cg transform='translate(620 0) scale(-1 1)'%3E%3Cg filter='url(%23b)'%3E%3Cpath d='M0 300 L0 150 C70 110 130 50 200 60 C260 70 310 130 370 120 C430 110 480 190 570 300 Z' fill='url(%23m)'/%3E%3Cpath d='M0 300 L0 210 C90 170 170 190 250 170 C340 150 390 220 480 300 Z' fill='url(%23m)' opacity='.8'/%3E%3C/g%3E%3Ccircle cx='470' cy='70' r='38' fill='none' stroke='%23E6E1D6' stroke-width='6' stroke-dasharray='180 60' stroke-linecap='round' opacity='0.13' transform='rotate(-70 470 70)'/%3E%3C/g%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='t'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.9 0 0 0 0 0.88 0 0 0 0 0.84 0 0 0 0.05 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23t)'/%3E%3C/svg%3E") !important; }
+:where(html[data-v462style="ink"] body:not(.dark)) button { background:#FFFFFF; color:#1B1A17; border:1px solid #1B1A17; }
+:where(html[data-v462style="ink"] body:not(.dark)) button:hover { background:#F1EEE7; }
+html[data-v462style="ink"] body:not(.dark) :is(.btn-upload, .v41-sess, .q52-sbtn, .x50-run, #updBanner .upd-btn.upd-primary, .v462-tour-btns button.v462-tour-next, #q50Done .q50-see, .a58-welclose) { background:#FFFFFF !important; color:#1B1A17 !important; border:1px solid #1B1A17 !important; }
+html[data-v462style="ink"] body:not(.dark) :is(.btn-upload, .v41-sess, .q52-sbtn, .x50-run, #updBanner .upd-btn.upd-primary, .v462-tour-btns button.v462-tour-next, #q50Done .q50-see, .a58-welclose):hover { background:#F1EEE7 !important; }
+html[data-v462style="ink"] body:not(.dark) button.x47-trainbtn { background:#4A4740 !important; color:#FFFFFF !important; border:1px solid #4A4740 !important; }
+html[data-v462style="ink"] body:not(.dark) button.x47-trainbtn:hover { background:#5C5850 !important; }
+
+/* v6.3.2 new style "White" (Classic group; Perry, 21 Dec 2026, option B): white everywhere, thin grey lines, near-black text,
+   a soft blue as main colour and a soft teal as second; dark = dark grey */
+html[data-v462style="white"] {
+  --bg: #ffffff; --card: #ffffff; --surface: #fafafa; --surface-2: #f4f4f5; --border: #e4e4e7; --border-soft: #efeff1;
+  --text: #111827; --heading: #0b0f19; --muted: #6b7280; --navy: #5b6f9e; --on-navy: #ffffff;
+  --accent: #7b93c4; --accent-hover: #6580b5; --on-accent: #ffffff; --second: #86b2a8;
+  --tint: #f5f7fc; --tint-border: #dfe6f4; --tint-text: #3b4f7a;
+  --correct-bg: #f0fdf4; --correct-border: #bbf7d0; --error-bg: #fef2f2; --error-border: #fecaca; --warn-bg: #fffbeb; --warn-border: #fde68a; --warn-text: #92400e;
+  --a58-hi: #d97706; --a58-hi-bg: #fff7e6; --v462-hl: #d97706; --v462-hl-bg: #fff7e6;
+  --s62-sel: #d97706; --s62-onsel: #ffffff; --s62-selbg: #fff7e6;
+}
+html[data-v462style="white"] body, html[data-v462style="white"] .app-header, html[data-v462style="white"] .container,
+html[data-v462style="white"] .sidebar, html[data-v462style="white"] #leftPanel, html[data-v462style="white"] .left-panel { background: #ffffff !important; background-image: none !important; }
+html[data-v462style="white"] .card, html[data-v462style="white"] .panel { background: #ffffff !important; border: 1px solid #e4e4e7 !important; box-shadow: none !important; }
+html[data-v462style="white"] .card::after { display: none !important; }
+html[data-v462style="white"] .tab-btn.active { background: #ffffff !important; color: #7b93c4 !important; box-shadow: inset 0 -2px 0 #7b93c4 !important; }
+html[data-v462style="white"] .metrics-table th { background: #fafafa; }
+/* dark (grey) */
+html[data-v462style="white"] body.dark {
+  --bg: #1e2024; --card: #25282d; --surface: #2b2e34; --surface-2: #32353c; --border: #3a3e46; --border-soft: #30333a;
+  --text: #e5e7eb; --heading: #f3f4f6; --muted: #9ca3af; --navy: #5b6f9e; --on-navy: #ffffff;
+  --accent: #7b93c4; --accent-hover: #8ea4d0; --on-accent: #ffffff; --second: #7fb3a8;
+  --tint: #232a38; --tint-border: #34405a; --tint-text: #c7d3ee;
+  --correct-bg: #15251d; --correct-border: #2b4a3a; --error-bg: #2a1718; --error-border: #4d2a2c; --warn-bg: #2a2412; --warn-border: #4d4220; --warn-text: #f2d48a;
+  --a58-hi: #f0b45a; --a58-hi-bg: #33291a; --v462-hl: #f0b45a; --v462-hl-bg: #33291a; --s62-sel: #f0b45a; --s62-onsel: #1b1b1b; --s62-selbg: #33291a;
+}
+html[data-v462style="white"] body.dark, html[data-v462style="white"] body.dark .app-header, html[data-v462style="white"] body.dark .container,
+html[data-v462style="white"] body.dark .sidebar, html[data-v462style="white"] body.dark #leftPanel, html[data-v462style="white"] body.dark .left-panel { background: #1e2024 !important; }
+html[data-v462style="white"] body.dark .card, html[data-v462style="white"] body.dark .panel { background: #25282d !important; border-color: #3a3e46 !important; }
+html[data-v462style="white"] body.dark .tab-btn.active { background: #25282d !important; color: #a9bce3 !important; box-shadow: inset 0 -2px 0 #7b93c4 !important; }
+html[data-v462style="white"] body.dark .metrics-table th { background: #2b2e34; }
+html[data-v462style="white"] body.dark :is(#metricsOutput, div) table.v46-perf.v46-perf thead th.v46-g-cv, html[data-v462style="white"] body.dark :is(#metricsOutput, div) table.v46-perf.v46-perf thead th.v46-g-test { color: #0f172a !important; }
+
+/* v6.3.2 (Perry, 21 Dec 2026): "Scores of each model by criterion" (Model tab, after Model Orbits), in every style's own colours */
+#s632BarCard .s6b-crit { display: flex; align-items: center; gap: 8px; margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
+#s632BarCard .s6b-crit select { width: auto; max-width: 100%; margin: 0; }
+#s632BarCard .s6b-svg { overflow-x: auto; }
+#s632BarCard .s6b-grid { stroke: var(--border-soft, #e5e7eb); stroke-width: 1; }
+#s632BarCard .s6b-tick { fill: var(--muted, #64748b); font-size: 12.5px; }
+#s632BarCard .s6b-name { fill: var(--text, #1b2340); font-weight: 500; }
+#s632BarCard .s6b-selname { font-weight: 700; }
+#s632BarCard .s6b-val { fill: var(--text, #1b2340); font-family: 'JetBrains Mono', 'IBM Plex Mono', Consolas, monospace; font-size: 13px; }
+#s632BarCard .s6b-bar { fill: var(--accent, #0369a1); opacity: .72; }
+#s632BarCard .s6b-bar.s6b-sel { fill: var(--a58-hi, #d97706); opacity: .92; }
+#s632BarCard .s6b-dot { fill: var(--text, #1b2340); stroke: var(--card, #ffffff); stroke-width: 1.3; opacity: .9; }
+#s632BarCard .s6b-wh { fill: none; stroke: var(--text, #1b2340); stroke-width: 1.7; }
+/* v6.3.2 (Perry, 21 Dec 2026): in dark mode the Test Set title has dark text, readable on the light second colour of every style */
+html body.dark :is(#metricsOutput, div) table.v46-perf.v46-perf thead th.v46-g-test { color: #0f172a !important; }
 </style>
 <script id="s632b-layer">
 /* =====================================================================
@@ -71605,7 +71715,8 @@ function s632TuneInfo(T) {
   return { keys, fin, best, one, usedI, cut, se, disp, fmt, lab, ends, flexEnd: c1 >= c0 ? 'right' : 'left', name: typeof v46SelShort === 'function' ? v46SelShort(isC, T.metric) : T.metric, lower: typeof v46SelBetter === 'function' && v46SelBetter(isC, T.metric) === 'min' };
 }
 function s632TuneRender() {
-  const anchor = document.getElementById('a58OrbitCard') && document.getElementById('a58OrbitCard').style.display !== 'none' ? document.getElementById('a58OrbitCard') : document.getElementById('metricsCard');
+  const bc = document.getElementById('s632BarCard'), oc = document.getElementById('a58OrbitCard');
+  const anchor = bc && bc.style.display !== 'none' ? bc : oc && oc.style.display !== 'none' ? oc : document.getElementById('metricsCard');   /* v6.3.2: after the bar card */
   const card = s632Card('s632TuneCard', 'Tuning path', 'The cross-validated score of every setting of the tuning grid, in the order tried, with ± 1 standard error; then the best setting, the line "best − 1 SE", the simplest setting within one SE and the setting the app used.',
     anchor, 'after', s632Btns('tune', 's632TuneChart', 'Tuning_path'));
   const L = s632TuneList();
@@ -71737,6 +71848,9 @@ function s632OrbFolds(D) {
     return ensembleResultsData.map(e => (e.cv && e.cv.foldScores ? e.cv.foldScores.map(s => v46FromScore(s, isC, key)).filter(Number.isFinite) : []));
   } catch (e) { return []; }
 }
+/* v6.3.1 Model Orbits kept exactly (radar sweep, pulse, cross, satellites at the golden angle, the selected model's
+   crosshair and labels); the only additions: the CV fold scores as small dots on each satellite's ray, joined by a
+   bar, a sentence on them, and the interpretation box. The ring scale also covers the fold scores, so every dot fits. */
 a58OrbitRender = function () {
   const D = a58OrbitData(); const card = a58OrbitCard();
   try { s632ModelCards(); } catch (e) { console.error('s632 model cards', e); }
@@ -71745,89 +71859,82 @@ a58OrbitRender = function () {
   D.items.forEach((it, i) => { it.folds = F[i] || []; });
   const items = D.items.filter(it => Number.isFinite(it.v));
   if (items.length < 2) { card.style.display = 'none'; return; }
-  const allV = items.reduce((a, it) => a.concat([it.v], it.folds), []);
-  const best = D.higher ? Math.max(...allV) : Math.min(...allV), worst = D.higher ? Math.min(...allV) : Math.max(...allV);
+  const allV = items.reduce((acc, it) => acc.concat([it.v], it.folds), []);
+  const best = D.higher ? v621Max(allV) : v621Min(allV);
+  const worst = D.higher ? v621Min(allV) : v621Max(allV);
   const span = Math.abs(best - worst) || 1;
-  const R0 = 62, R1 = 270, cx = 310, cy = 310, RL = R1 + 34;
+  const R0 = 70, R1 = 285, cx = 310, cy = 310;
   const rad = v => R0 + (Math.abs(best - v) / span) * (R1 - R0);
   const order = items.slice().sort((a, b) => D.higher ? b.v - a.v : a.v - b.v);
   const esc = t => String(t).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  // one ray per model, spread evenly; the selected model first
-  const n = order.length, deg0 = -35;
-  order.forEach((it, i) => { it.deg = deg0 + i * 360 / n; });
-  let rays = '', dots = '', labels = '';
-  order.forEach(it => {
-    const a = it.deg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
-    const P = r => [cx + r * ca, cy + r * sa];
-    const col = it.sel ? 'var(--a58-hi)' : 'var(--accent)';
-    rays += `<path d="M${P(R0 - 8)[0].toFixed(1)} ${P(R0 - 8)[1].toFixed(1)}L${P(R1 + 8)[0].toFixed(1)} ${P(R1 + 8)[1].toFixed(1)}" style="stroke: var(--muted)" stroke-opacity="0.18"></path>`;
-    if (it.folds.length) {
-      const rr = it.folds.map(rad), rmin = Math.min(...rr), rmax = Math.max(...rr);
-      dots += `<path d="M${P(rmin)[0].toFixed(1)} ${P(rmin)[1].toFixed(1)}L${P(rmax)[0].toFixed(1)} ${P(rmax)[1].toFixed(1)}" style="stroke: ${col}" stroke-width="5" stroke-opacity="0.35" stroke-linecap="round"><title>${esc(it.name)}: folds ${esc(D.fmt(Math.min(...it.folds)))} to ${esc(D.fmt(Math.max(...it.folds)))}</title></path>`;
-      it.folds.forEach((v, k) => { const q = P(rad(v)); dots += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="3" style="fill: ${col}" fill-opacity="0.65"><title>${esc(it.name)}, fold ${k + 1}: ${esc(D.label)} ${esc(D.fmt(v))}</title></circle>`; });
+  let sats = '', folds = '';
+  order.forEach((it, i) => {
+    let deg = -35 + i * 137.5;
+    if (i > 0) { const d = ((((deg + 35) % 360) + 540) % 360) - 180; if (Math.abs(d) < 32) deg += d >= 0 ? 40 : -40; }   // keep clear of the selected model's label
+    const a = deg * Math.PI / 180, r = rad(it.v), x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+    const right = Math.cos(a) >= 0, lx = x + (right ? 10 : -10), ly = y + (Math.sin(a) >= 0 ? 15 : -8);
+    if (it.folds.length) {   // v6.3.2: the fold scores on the same ray, under the satellite
+      const col = it.sel ? 'var(--a58-hi)' : 'var(--accent)';
+      const P = v => { const q = rad(v); return [cx + q * Math.cos(a), cy + q * Math.sin(a)]; };
+      const vs = it.folds, lo = P(D.higher ? v621Max(vs) : v621Min(vs)), hi = P(D.higher ? v621Min(vs) : v621Max(vs));
+      folds += `<path d="M${lo[0].toFixed(1)} ${lo[1].toFixed(1)}L${hi[0].toFixed(1)} ${hi[1].toFixed(1)}" style="stroke: ${col}" stroke-width="4" stroke-opacity="0.28" stroke-linecap="round"><title>${esc(it.name)}: folds ${esc(D.fmt(v621Min(vs)))} to ${esc(D.fmt(v621Max(vs)))}</title></path>`;
+      vs.forEach((v, k) => { const q = P(v); folds += `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="2.6" style="fill: ${col}" fill-opacity="0.6"><title>${esc(it.name)}, fold ${k + 1}: ${esc(D.label)} ${esc(D.fmt(v))}</title></circle>`; });
     }
-    const m = P(rad(it.v));
-    if (it.sel) dots += `<circle cx="${m[0].toFixed(1)}" cy="${m[1].toFixed(1)}" r="14" fill="none" style="stroke: var(--a58-hi)" stroke-width="1.6"></circle>`;
-    dots += `<circle cx="${m[0].toFixed(1)}" cy="${m[1].toFixed(1)}" r="${it.sel ? 7 : 5.5}" style="fill: ${col}; stroke: var(--card)" stroke-width="1.2"><title>${esc(it.name)}: mean CV ${esc(D.label)} ${esc(D.fmt(it.v))}</title></circle>`;
-    it.lp = P(RL); it.mp = m; it.right = ca >= 0;
-  });
-  // labels outside the outer ring, pushed apart vertically on each side so they never overlap, with a dotted leader
-  ['L', 'R'].forEach(side => {
-    const S = order.filter(it => (side === 'R') === it.right).sort((a, b) => a.lp[1] - b.lp[1]);
-    const gap = 34;
-    for (let i = 1; i < S.length; i++) if (S[i].lp[1] - S[i - 1].lp[1] < gap) S[i].lp = [S[i].lp[0], S[i - 1].lp[1] + gap];
-    const over = S.length ? S[S.length - 1].lp[1] - (cy + RL + 10) : 0; if (over > 0) S.forEach(it => { it.lp = [it.lp[0], it.lp[1] - over]; });
-    S.forEach(it => {
-      const [lx, ly] = it.lp, tx = lx + (it.right ? 8 : -8), anc = it.right ? 'start' : 'end', col = it.sel ? 'var(--a58-hi)' : 'var(--text)';
-      labels += `<path d="M${it.mp[0].toFixed(1)} ${it.mp[1].toFixed(1)}L${lx.toFixed(1)} ${ly.toFixed(1)}" style="stroke: ${it.sel ? 'var(--a58-hi)' : 'var(--muted)'}" stroke-dasharray="2 3" stroke-opacity="0.8"></path>` +
-        `<text x="${tx.toFixed(1)}" y="${(ly - 2).toFixed(1)}" text-anchor="${anc}" font-weight="${it.sel ? 700 : 500}" style="fill: ${col}">${esc(it.name)}</text>` +
-        `<text x="${tx.toFixed(1)}" y="${(ly + 13).toFixed(1)}" text-anchor="${anc}" font-size="11" style="fill: ${it.sel ? 'var(--a58-hi)' : 'var(--muted)'}">${it.sel ? 'selected by CV · ' : ''}${esc(D.fmt(it.v))}</text>`;
-    });
+    if (it.sel) {
+      sats += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" style="fill: var(--a58-hi)"></circle><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="15" fill="none" style="stroke: var(--a58-hi)" stroke-width="1.6"></circle>` +
+        `<path d="M${x.toFixed(1)} ${(y - 21).toFixed(1)}v8M${x.toFixed(1)} ${(y + 13).toFixed(1)}v8M${(x - 21).toFixed(1)} ${y.toFixed(1)}h8M${(x + 13).toFixed(1)} ${y.toFixed(1)}h8" style="stroke: var(--a58-hi)" stroke-width="1.6"></path>` +
+        `<text x="${(x + (right ? 24 : -24)).toFixed(1)}" y="${(y - 2).toFixed(1)}" text-anchor="${right ? 'start' : 'end'}" font-weight="700" style="fill: var(--a58-hi)">${esc(it.name)}</text>` +
+        `<text x="${(x + (right ? 24 : -24)).toFixed(1)}" y="${(y + 13).toFixed(1)}" text-anchor="${right ? 'start' : 'end'}" font-size="11" style="fill: var(--a58-hi)">selected by CV · ${esc(D.fmt(it.v))}</text>`;
+    } else {
+      sats += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" style="fill: var(--accent)"><title>${esc(it.name)}: ${esc(D.label)} ${esc(D.fmt(it.v))}</title></circle>` +
+        `<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${right ? 'start' : 'end'}" style="fill: var(--text)">${esc(it.name)}</text>`;
+    }
   });
   const ringVal = t => D.fmt(best + (D.higher ? -1 : 1) * t * span);
-  const svg = `<svg role="img" aria-label="Model orbits: ${esc(order.length)} models around the target ${esc(D.target)}; the closer to the centre, the better the mean CV ${esc(D.label)}; small dots are the scores of the cross-validation folds. Selected by CV: ${esc((order.find(o => o.sel) || order[0]).name)}." viewBox="0 0 620 620" font-family="'Share Tech Mono', 'IBM Plex Mono', Consolas, monospace" font-size="13">
+  const svg = `<svg role="img" aria-label="Model orbits: ${esc(order.length)} models around the target ${esc(D.target)}; the closer the orbit, the better the mean CV ${esc(D.label)}; small dots are the scores of the single folds. Selected by CV: ${esc((order.find(o => o.sel) || order[0]).name)}." viewBox="0 0 620 620" font-family="'Share Tech Mono', 'IBM Plex Mono', Consolas, monospace" font-size="13">
     <g fill="none" style="stroke: var(--accent)">
       <circle cx="310" cy="310" r="${R0}" stroke-opacity="0.55"></circle>
       <circle cx="310" cy="310" r="${R0 + (R1 - R0) * 0.25}" stroke-opacity="0.35" stroke-dasharray="2 6"></circle>
       <circle cx="310" cy="310" r="${R0 + (R1 - R0) * 0.5}" stroke-opacity="0.35" stroke-dasharray="2 6"></circle>
       <circle cx="310" cy="310" r="${R0 + (R1 - R0) * 0.75}" stroke-opacity="0.35" stroke-dasharray="2 6"></circle>
       <circle cx="310" cy="310" r="${R1}" stroke-opacity="0.25"></circle>
+      <path d="M310 18v584M18 310h584" stroke-opacity="0.13"></path>
     </g>
+    <g class="a58-sweep"><path d="M310 310 L310 25 A285 285 0 0 1 452 63 Z" style="fill: var(--accent)" fill-opacity="0.08"></path><path d="M310 310 L452 63" style="stroke: var(--accent)" stroke-opacity="0.5"></path></g>
     <g font-size="11" style="fill: var(--muted)"><text x="316" y="${310 - R0 - 4}">${esc(ringVal(0))}</text><text x="316" y="${310 - R0 - (R1 - R0) * 0.5 - 4}">${esc(ringVal(0.5))}</text><text x="316" y="${310 - R1 - 4 + 14}">${esc(ringVal(1))}</text></g>
-    ${rays}
     <circle cx="310" cy="310" r="30" style="fill: var(--tint); stroke: var(--accent)" stroke-width="1.5"></circle>
+    <circle class="a58-pulse" cx="310" cy="310" r="40" fill="none" style="stroke: var(--accent)" stroke-opacity="0.5"></circle>
     <text x="310" y="306" text-anchor="middle" font-size="10" font-weight="700" style="fill: var(--text)">TARGET</text>
     <text x="310" y="320" text-anchor="middle" font-size="11" style="fill: var(--text)">${esc(String(D.target).slice(0, 12))}</text>
-    ${dots}${labels}
+    ${folds}${sats}
   </svg>`;
   document.getElementById('a58OrbSvg').innerHTML = svg;
-  const Ssel = order.find(o => o.sel);
-  document.getElementById('a58OrbSide').innerHTML = `<p style="margin: 0 0 8px;"><b>How to read this:</b> each model sits on its own ray around the target <b>${esc(D.target)}</b>. The large dot is its mean CV ${esc(D.label)} on the training set: the closer to the centre, the better (${D.higher ? 'higher' : 'lower'} is better). The small dots on the same ray are its scores in the single cross-validation folds, joined by a bar: a long bar means the model's score changes a lot from fold to fold.</p>` +
-    (Ssel ? `<p style="margin: 0 0 8px;"><b style="color: var(--a58-hi)">${esc(Ssel.name)}</b> is selected by CV (${esc(D.label)} ${esc(D.fmt(Ssel.v))}).</p>` : '') +
-    `<p style="margin: 0;">Rings: ${esc(ringVal(0))} (inner), ${esc(ringVal(0.5))}, ${esc(ringVal(1))} (outer), from the best to the worst single fold. The Test Set plays no part in this chart. Hover a dot for its value.</p>`;
+  const S = order.find(o => o.sel);
+  const hasF = order.some(o => o.folds.length);
+  document.getElementById('a58OrbSide').innerHTML = `<p style="margin: 0 0 8px;"><b>How to read this:</b> each model orbits the target <b>${esc(D.target)}</b>. The closer the orbit, the better its mean CV ${esc(D.label)} on the training set (${D.higher ? 'higher' : 'lower'} is better).${hasF ? ' The small dots on the line from the target to each model are its scores in the single cross-validation folds, joined by a bar: a long bar means the score changes a lot from fold to fold.' : ''}</p>` +
+    (S ? `<p style="margin: 0 0 8px;"><b style="color: var(--a58-hi)">${esc(S.name)}</b> is selected by CV (${esc(D.label)} ${esc(D.fmt(S.v))}).</p>` : '') +
+    `<p style="margin: 0;">Rings: ${esc(ringVal(0))} (inner), ${esc(ringVal(0.5))}, ${esc(ringVal(1))} (outer)${hasF ? ', from the best to the worst single fold' : ''}. The Test Set plays no part in this chart. Hover a point for its value.</p>`;
   card.style.display = 'block';
-  // the interpretation: steadiest and least steady model, and whether the selected model's folds overlap the next ones
   try {
-    const sd = a => { if (a.length < 2) return NaN; const m = a.reduce((s, x) => s + x, 0) / a.length; return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); };
-    const withF = order.filter(it => it.folds.length >= 2).map(it => Object.assign(it, { sd: sd(it.folds), lo: Math.min(...it.folds), hi: Math.max(...it.folds) }));
+    const sd = arr => { if (arr.length < 2) return NaN; const m = arr.reduce((t, x) => t + x, 0) / arr.length; return Math.sqrt(arr.reduce((t, x) => t + (x - m) ** 2, 0) / (arr.length - 1)); };
+    const withF = order.filter(it => it.folds.length >= 2).map(it => Object.assign(it, { sd: sd(it.folds), lo: v621Min(it.folds), hi: v621Max(it.folds) }));
     let mean = '';
     if (withF.length >= 2) {
-      const st = withF.reduce((a, b) => b.sd < a.sd ? b : a), un = withF.reduce((a, b) => b.sd > a.sd ? b : a);
-      mean += `The steadiest model across the folds is <b>${esc(st.name)}</b> (fold scores ${esc(D.fmt(st.lo))} to ${esc(D.fmt(st.hi))}, SD ${esc(D.fmt(st.sd).replace('%', ' pp'))}); the least steady is <b>${esc(un.name)}</b> (${esc(D.fmt(un.lo))} to ${esc(D.fmt(un.hi))}).`;
-      const S = withF.find(it => it.sel);
-      if (S) {
-        const ov = withF.filter(it => it !== S && it.hi >= S.lo && it.lo <= S.hi).map(it => it.name);
-        mean += ov.length ? ` The fold scores of the selected model, ${esc(S.name)}, overlap those of ${ov.slice(0, 4).map(x => '<b>' + esc(x) + '</b>').join(', ')}${ov.length > 4 ? ` and ${ov.length - 4} more` : ''}: on single folds these models do as well, so its lead rests on the average, not on every fold.`
-          : ` The fold scores of the selected model, ${esc(S.name)}, do not overlap any other model's: it is ahead on every fold.`;
+      const st = withF.reduce((p, q) => q.sd < p.sd ? q : p), un = withF.reduce((p, q) => q.sd > p.sd ? q : p);
+      mean += `The steadiest model across the folds is <b>${esc(st.name)}</b> (fold scores ${esc(D.fmt(st.lo))} to ${esc(D.fmt(st.hi))}); the least steady is <b>${esc(un.name)}</b> (${esc(D.fmt(un.lo))} to ${esc(D.fmt(un.hi))}).`;
+      const Ss = withF.find(it => it.sel);
+      if (Ss) {
+        const ov = withF.filter(it => it !== Ss && it.hi >= Ss.lo && it.lo <= Ss.hi).map(it => it.name);
+        mean += ov.length ? ` The fold scores of the selected model, ${esc(Ss.name)}, overlap those of ${ov.slice(0, 4).map(x => '<b>' + esc(x) + '</b>').join(', ')}${ov.length > 4 ? ` and ${ov.length - 4} more` : ''}: on single folds these models do as well, so its lead rests on the average, not on every fold.`
+          : ` The fold scores of the selected model, ${esc(Ss.name)}, do not overlap any other model's: it is ahead on every fold.`;
       }
     }
     let ib = card.querySelector(':scope > .s632-orbint');
     if (!ib) { ib = document.createElement('div'); ib.className = 's632-orbint'; card.appendChild(ib); }
-    ib.innerHTML = mean ? s632Box(`Each model has its own ray; the large dot is the mean CV score, the small dots and the bar are the scores of the single folds. Labels sit outside the outer ring with a dotted leader line; the selected model is in amber.`, mean, 's632orb') : '';
+    ib.innerHTML = mean ? s632Box('Each model orbits the target; the large dot is its mean CV score and the small dots, joined by a bar, are its scores in the single folds.', mean, 's632orb') : '';
   } catch (e) { console.error('s632 orbit text', e); }
-  try { if (typeof x63OrbBig === 'function') x63OrbBig(); } catch (e) {}
-  try { if (typeof s62CopyButtons === 'function') s62CopyButtons(); } catch (e) {}
   try { if (typeof updateTabCounts === 'function') updateTabCounts(); } catch (e) {}
+  try { if (typeof x63OrbBig === 'function') x63OrbBig(); } catch (e) { console.error('x63 orbits', e); }
 };
 function s632ModelCards() {
   try { s632TuneRender(); } catch (e) { console.error('s632 tuning path', e); }
@@ -72015,6 +72122,229 @@ const S632_CATPAL = ['#0072B2', '#E69F00', '#009E73', '#CC79A7', '#D55E00', '#56
       ['<b>Explain the model:</b> the SHAP Beeswarm "By variable" colours a categorical variable by its category, with the categories named; a <b>Stop SHAP</b> button ends the SHAP step early and keeps the values so far (the method text says so); the Excel export of the PDP and ICE charts holds the curves as drawn (log-odds and centring included) and leaves out the rug.', null, 1]
     );
   } catch (e) { console.error('s632b news', e); }
+})();
+
+/* styles fix 1: the word logo next to the picture logo (CSS shows one or the other by style) */
+(function () {
+  try {
+    const img = document.querySelector('.app-header .app-logo'); if (!img || document.querySelector('.s632-logo')) return;
+    const w = document.createElement('span'); w.className = 's632-logo'; w.setAttribute('aria-hidden', 'true'); w.innerHTML = '4Cast<b>Lab</b>';
+    img.insertAdjacentElement('afterend', w);
+  } catch (e) { console.error('s632 logo', e); }
+})();
+
+/* =====================================================================
+   v6.3.2 (Perry, 21 Dec 2026): "Scores of each model by criterion", the card right after Model Orbits.
+   One horizontal bar per model, best at the top, the model selected by CV highlighted; a list of criteria
+   (each CV column and each Test Set column of the models table); for a CV criterion the score of each fold
+   as a dot on the bar and ± 1 standard error as a whisker under the bar. The numbers are the table's.
+   ===================================================================== */
+const S6BAR = { crit: null, sig: '' };
+function s632BarCrits() {
+  try {
+    if (document.body.classList.contains('x48-mc')) {
+      const run = (typeof X48 !== 'undefined') ? X48.a58run : null;
+      if (!run || !run.S || !run.results || run.results.length < 2) return null;
+      const key = run.S.selKey, fOf = k => (X48_COLS.find(c => c[0] === k) || [0, 0, 3])[2];
+      const nm = k => ({ auc: 'Macro AUC', logloss: 'Log loss', brier: 'Brier', f1M: 'Macro F1', acc: 'Accuracy', bal: 'Balanced accuracy' })[k] || k;
+      const L = [];
+      X48_SEL.forEach(([k]) => L.push({ id: 'cv:' + k, part: 'cv', k, name: nm(k), dir: x48SelBetter(k) ? 'max' : 'min', fmt: v => x48Fmt(v, fOf(k)), pf: fOf(k), label: 'CV: ' + nm(k) + (k === key ? ' (selection metric)' : '') }));
+      ['acc', 'bal', 'f1M', 'auc', 'logloss', 'brier'].forEach(k => L.push({ id: 'test:' + k, part: 'test', k, name: nm(k), dir: x48SelBetter(k) ? 'max' : 'min', fmt: v => x48Fmt(v, fOf(k)), pf: fOf(k), label: 'Test Set: ' + nm(k) }));
+      return { mc: true, key, list: L, run };
+    }
+    const st = globalState;
+    if (!st || !st.showingEnsemble || typeof ensembleResultsData === 'undefined' || !ensembleResultsData || ensembleResultsData.length < 2) return null;
+    const isC = !!st.isClassification, key = v46SelKey(isC), cols = v46Cols(isC), L = [];
+    const anyCv = ensembleResultsData.some(r => r.cvm);
+    if (anyCv) cols.forEach(([k, name, f, dir]) => L.push({ id: 'cv:' + k, part: 'cv', k, name, dir: dir || 'max', fmt: v => v46Fmt(v, f), pf: f, label: 'CV: ' + name + (k === key ? ' (selection metric)' : '') }));
+    cols.forEach(([k, name, f, dir]) => L.push({ id: 'test:' + k, part: 'test', k, name, dir: dir || 'max', fmt: v => v46Fmt(v, f), pf: f, label: 'Test Set: ' + name }));
+    return { mc: false, key, isC, list: L };
+  } catch (e) { console.error('s632 bar criteria', e); return null; }
+}
+function s632BarItems(C, c) {
+  const out = [];
+  if (C.mc) {
+    C.run.results.forEach(R => {
+      let v = NaN, se = NaN, folds = [];
+      if (c.part === 'cv') {
+        const m = R.cv && R.cv.m && R.cv.m[c.k]; v = m ? m.mean : NaN; se = m ? m.se : NaN;
+        folds = R.cv && R.cv.per ? R.cv.per.map(p => p[c.k]).filter(Number.isFinite) : [];
+      } else v = R.mVa ? R.mVa[c.k] : NaN;
+      out.push({ name: R.label, v, se, folds, sel: !!R.selected });
+    });
+    return out;
+  }
+  const isC = C.isC, slider = isC ? v46Threshold() : 0.5;
+  ensembleResultsData.forEach(r => {
+    let v = NaN, se = NaN, folds = [];
+    if (c.part === 'cv') {
+      const m = r.cvm && r.cvm.m[c.k]; v = m ? m.mean : NaN; se = m ? m.se : NaN;
+      if (r.cv && Array.isArray(r.cv.folds)) {
+        const thr = isC ? v45ThrFor(r, slider) : 0.5;
+        folds = r.cv.folds.map(f => v46FoldMetrics(f.y, f.p, isC, thr)[c.k]).filter(Number.isFinite);
+      }
+    } else v = v46SetVal(r, 'val', c.k, isC);
+    out.push({ name: r.label, v, se, folds, sel: !!r.selectedByCv });
+  });
+  return out;
+}
+function s632BarTicks(lo, hi, pct) {
+  let span = hi - lo; if (!(span > 0)) { span = Math.abs(hi) || 1; lo -= span * 0.05; hi += span * 0.05; span = hi - lo; }
+  const raw = span / 5, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+  const step = (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+  let a = Math.floor(lo / step + 1e-9) * step, b = Math.ceil(hi / step - 1e-9) * step;
+  if (pct) { a = Math.max(0, a); b = Math.min(1, b); if (b <= a) b = a + step; }
+  const t = []; for (let x = a; x <= b + step * 1e-6; x += step) t.push(+x.toFixed(12));
+  let d = 0; const s = pct === 'pct1' ? step * 100 : step; while (d < 6 && Math.abs(Math.round(s * Math.pow(10, d)) - s * Math.pow(10, d)) > 1e-7) d++;
+  return { a, b, step, t, d };
+}
+function s632BarRender() {
+  const orb = document.getElementById('a58OrbitCard');
+  const C = s632BarCrits();
+  const tools = `<button type="button" class="btn-chart-dl s632-play" data-k="bar" onclick="s632Toggle('bar')"${s632RM() ? ' disabled title="Motion is off: the system is set to reduce motion"' : ''}>▶ Play</button>` +
+    `<button type="button" class="btn-chart-dl" style="width:auto;" onclick="s632BarImage(false)">⬇ Image</button><button type="button" class="btn-chart-dl" style="width:auto;" onclick="s632BarImage(true)">⧉ Copy</button>`;
+  const card = s632Card('s632BarCard', 'Scores of each model by criterion', 'One bar per model for the criterion you choose, best at the top; the model selected by CV is highlighted. For a CV criterion the dots are the scores in the single validation folds and the whisker under the bar is ± 1 standard error of the mean. The numbers are those of the Model Performance Metrics table.', orb || document.getElementById('metricsCard'), 'after', tools);
+  card.classList.add('x48-keep');
+  if (!C || !C.list.length) { card.style.display = 'none'; S6BAR.sig = ''; s632Stop('bar'); return; }
+  if (!S6BAR.crit || !C.list.some(c => c.id === S6BAR.crit)) S6BAR.crit = C.list.some(c => c.id === 'cv:' + C.key) ? 'cv:' + C.key : C.list[0].id;
+  const c = C.list.find(x => x.id === S6BAR.crit);
+  const items = s632BarItems(C, c);
+  if (items.filter(it => Number.isFinite(it.v)).length < 2) { card.style.display = 'none'; S6BAR.sig = ''; return; }
+  card.style.display = '';
+  const body = card.querySelector('.s632-body');
+  const sig = JSON.stringify([c.id, document.body.classList.contains('dark'), (typeof V462 !== 'undefined' ? V462.style : ''), items.map(it => [it.name, it.v, it.se, it.folds, it.sel])]);
+  if (sig === S6BAR.sig && body.querySelector('svg')) return;
+  S6BAR.sig = sig;
+  const hi = c.dir !== 'min';
+  const ok = items.filter(it => Number.isFinite(it.v)).sort((a, b) => hi ? b.v - a.v : a.v - b.v);
+  const order = ok.concat(items.filter(it => !Number.isFinite(it.v)));
+  const vals = []; ok.forEach(it => { vals.push(it.v); it.folds.forEach(f => vals.push(f)); if (Number.isFinite(it.se)) vals.push(it.v - it.se, it.v + it.se); });
+  let lo = v621Min(vals), hiV = v621Max(vals);
+  const isPct = c.pf === 'pct1' || c.pf === 'pct' ? 'pct1' : (['acc', 'auc', 'sens', 'spec', 'f1', 'bal', 'prec', 'f1M', 'f1W', 'precM', 'recM', 'prauc'].indexOf(c.k) >= 0 ? 'unit' : '');
+  const span0 = (hiV - lo) || Math.abs(hiV) || 1;
+  lo -= span0 * 0.12; hiV += span0 * 0.03;
+  if (lo > 0 && lo < 0.3 * hiV && v621Min(vals) >= 0) lo = 0;
+  if (v621Min(vals) >= 0 && lo < 0) lo = 0;
+  const T = s632BarTicks(lo, hiV, isPct);
+  const tickTxt = t => isPct === 'pct1' ? (t * 100).toFixed(T.d) + '%' : c.pf === 'pct2' ? t.toFixed(T.d) + '%' : t.toFixed(T.d);
+  const W = 800, X0 = 200, X1 = W - 86, RH = 46, BH = 22, top = 12, H = top + order.length * RH + 46;
+  const X = v => X0 + (Math.max(T.a, Math.min(T.b, v)) - T.a) / (T.b - T.a) * (X1 - X0);
+  const E = s632E; let g = '', bars = '';
+  T.t.forEach(t => { const x = X(t).toFixed(1); g += `<line class="s6b-grid" x1="${x}" y1="${top - 4}" x2="${x}" y2="${top + order.length * RH}"/><text class="s6b-tick" x="${x}" y="${top + order.length * RH + 18}" text-anchor="middle">${E(tickTxt(t))}</text>`; });
+  order.forEach((it, i) => {
+    const y = top + i * RH + 6, cy = y + BH / 2;
+    bars += `<text class="s6b-name${it.sel ? ' s6b-selname' : ''}" x="${X0 - 10}" y="${(cy + 5).toFixed(1)}" text-anchor="end">${E(it.name)}</text>`;
+    if (!Number.isFinite(it.v)) { bars += `<text class="s6b-val" x="${X0 + 6}" y="${(cy + 5).toFixed(1)}">N/A</text>`; return; }
+    const w = Math.max(1, X(it.v) - X0);
+    bars += `<rect class="s6b-bar${it.sel ? ' s6b-sel' : ''}" data-w="${w.toFixed(1)}" x="${X0}" y="${y}" width="${w.toFixed(1)}" height="${BH}" rx="3"><title>${E(it.name)}: ${E(c.label.replace(' (selection metric)', ''))} ${E(c.fmt(it.v))}${Number.isFinite(it.se) ? ' ± ' + E(c.fmt(it.se).replace('%', ' points')) + ' (1 SE)' : ''}</title></rect>`;
+    let extra = '';
+    it.folds.forEach((f, k) => { extra += `<circle class="s6b-dot" cx="${X(f).toFixed(1)}" cy="${cy}" r="4"><title>${E(it.name)}, fold ${k + 1}: ${E(c.fmt(f))}</title></circle>`; });
+    if (c.part === 'cv' && Number.isFinite(it.se) && it.se > 0) {
+      const a = X(it.v - it.se), b = X(it.v + it.se), wy = y + BH + 8;
+      extra += `<path class="s6b-wh" d="M${a.toFixed(1)} ${wy}H${b.toFixed(1)}M${a.toFixed(1)} ${wy - 4}V${wy + 4}M${b.toFixed(1)} ${wy - 4}V${wy + 4}"><title>${E(it.name)}: mean ± 1 standard error</title></path>`;
+    }
+    bars += `<g class="s6b-extra">${extra}</g><text class="s6b-val${it.sel ? ' s6b-selname' : ''}" x="${X1 + 10}" y="${(cy + 5).toFixed(1)}">${E(c.fmt(it.v))}</text>`;
+  });
+  const nF = (ok.find(it => it.folds.length) || {}).folds;
+  const cap = c.part === 'cv' ? `Bar = mean CV ${c.name} over the ${nF ? nF.length : ''} folds · dots = each fold · whisker under the bar = ± 1 standard error · ${hi ? 'higher' : 'lower'} is better`
+    : `Bar = ${c.name} on the Test Set, evaluated once · ${hi ? 'higher' : 'lower'} is better`;
+  const capL = cap.length > 90 && cap.indexOf(' · whisker') > 0 ? [cap.slice(0, cap.indexOf(' · whisker')), cap.slice(cap.indexOf(' · whisker') + 3)] : [cap];
+  const H2 = H + (capL.length - 1) * 17;
+  const capSvg = capL.map((t, i) => `<text class="s6b-tick" x="${((X0 + X1) / 2).toFixed(0)}" y="${H - 6 + i * 17}" text-anchor="middle" font-size="12.5">${E(t)}</text>`).join('');
+  const svg = `<svg role="img" aria-label="Bar chart: ${E(c.label)} of each model, best first" viewBox="0 0 ${W} ${H2}" width="100%" font-family="Inter, 'IBM Plex Sans', 'Segoe UI', sans-serif" font-size="14" style="max-width: ${W + 40}px; display: block;">${g}${bars}${capSvg}</svg>`;
+  body.innerHTML = `<div class="s6b-crit no-print"><label for="s6bCrit">Criterion</label> <select id="s6bCrit" onchange="S6BAR.crit = this.value; s632BarRender();">${C.list.map(x => `<option value="${x.id}"${x.id === c.id ? ' selected' : ''}>${E(x.label)}</option>`).join('')}</select></div><div class="s6b-svg">${svg}</div>`;
+  s632BarInterp(card, C, c, ok, hi);
+  s632AnimSet('bar', 1500, f => {
+    const e = 1 - Math.pow(1 - f, 3);
+    body.querySelectorAll('rect.s6b-bar').forEach((r, i) => { const k = Math.max(0, Math.min(1, (f * 1.25 - i * 0.025) / 1)); const kk = 1 - Math.pow(1 - Math.min(1, k), 3); r.setAttribute('width', Math.max(1, (+r.dataset.w) * kk).toFixed(1)); });
+    body.querySelectorAll('.s6b-extra, .s6b-val').forEach(x => { x.style.opacity = f < 0.8 ? '0' : ((f - 0.8) / 0.2).toFixed(2); });
+    if (f >= 1) body.querySelectorAll('.s6b-extra, .s6b-val').forEach(x => { x.style.opacity = ''; });
+    return e;
+  });
+}
+function s632BarInterp(card, C, c, ok, hi) {
+  const E = s632E, b = ok[0], S = ok.find(it => it.sel), pos = S ? ok.indexOf(S) + 1 : 0, f = c.fmt;
+  const selName = C.mc ? 'Macro AUC' : '';
+  let see, mean;
+  if (c.part === 'cv') {
+    see = `One bar per model: its mean CV ${E(c.name)} over the validation folds of the training set, best at the top (${hi ? 'higher' : 'lower'} is better); the model selected by CV${S ? ` (<b>${E(S.name)}</b>)` : ''} is highlighted. The dots are its scores in the single folds; the whisker under each bar is ± 1 standard error of the mean.`;
+    mean = `The best mean CV ${E(c.name)} is <b>${E(b.name)}</b>'s (${E(f(b.v))}).`;
+    if (S && S !== b) mean += ` The model selected by CV, <b>${E(S.name)}</b>, is number ${pos} here (${E(f(S.v))}): it was chosen by ${c.id === 'cv:' + C.key ? 'this criterion' : 'the selection metric'}, not by ${E(c.name)}, so the order here can differ from the table's.`;
+    else if (S) mean += ` It is also the model selected by CV.`;
+    if (Number.isFinite(b.se)) {
+      const lo = b.v - b.se, up = b.v + b.se;
+      const ov = ok.slice(1).filter(it => Number.isFinite(it.se) && it.v + it.se >= lo && it.v - it.se <= up).map(it => it.name);
+      mean += ov.length ? ` The whiskers of ${ov.slice(0, 4).map(x => '<b>' + E(x) + '</b>').join(', ')}${ov.length > 4 ? ` and ${ov.length - 4} more` : ''} overlap the leader's: on these folds they are not clearly worse, so the first place rests on a small difference.`
+        : ` No other model's whisker overlaps the leader's: its lead is larger than the fold-to-fold noise.`;
+    }
+  } else {
+    see = `One bar per model: its ${E(c.name)} on the Test Set, which was evaluated once and not used for choosing, best at the top (${hi ? 'higher' : 'lower'} is better); the model selected by CV${S ? ` (<b>${E(S.name)}</b>)` : ''} is highlighted.`;
+    mean = `The best Test Set ${E(c.name)} is <b>${E(b.name)}</b>'s (${E(f(b.v))}).`;
+    if (S && S !== b) mean += ` The model selected by CV, <b>${E(S.name)}</b>, is number ${pos} here (${E(f(S.v))}). The models are chosen by CV only: choosing by the Test Set would make its score an optimistic estimate, so a better Test Set score here is not a reason to switch.`;
+    else if (S) mean += ` It is also the model selected by CV, so the Test Set confirms the choice.`;
+  }
+  void selName;
+  card.querySelector('.s632-int').innerHTML = s632Box(see, mean, 's632bar');
+}
+/* Image (PNG download) and Copy: the chart on white, in the light colours */
+window.s632BarImage = function (copy) {
+  const svg = document.querySelector('#s632BarCard .s6b-svg svg'); if (!svg) return;
+  if (copy) { try { s62CopySvg(svg); } catch (e) { console.error('s632 bar copy', e); } return; }
+  const body = document.body, wasDark = body.classList.contains('dark');
+  let clone, W, H;
+  try {
+    if (wasDark) body.classList.remove('dark');
+    const r = svg.getBoundingClientRect(); W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+    clone = svg.cloneNode(true);
+    const a = svg.querySelectorAll('*'), b = clone.querySelectorAll('*');
+    a.forEach((el, i) => { const cs = getComputedStyle(el), t = b[i]; ['fill', 'stroke', 'stroke-width', 'opacity', 'font-size', 'font-weight', 'font-family'].forEach(p => { const v = cs.getPropertyValue(p); if (v) t.style.setProperty(p, v); }); t.removeAttribute('class'); });
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); clone.setAttribute('width', W); clone.setAttribute('height', H);
+  } finally { if (wasDark) body.classList.add('dark'); }
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], { type: 'image/svg+xml' }));
+  const img = new Image();
+  img.onload = () => {
+    const out = document.createElement('canvas'); out.width = W * 2; out.height = H * 2;
+    const x = out.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, out.width, out.height); x.drawImage(img, 0, 0, out.width, out.height);
+    URL.revokeObjectURL(url);
+    out.toBlob(bl => { if (!bl) return; const u = URL.createObjectURL(bl), l = document.createElement('a'); l.href = u; l.download = 'Scores_by_criterion.png'; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); }, 'image/png');
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); try { v41Toast('The chart could not be saved.', 'error'); } catch (e) {} };
+  img.src = url;
+};
+/* the bar card is drawn with the other Model tab cards; the tuning path follows it */
+(function () {
+  try {
+    const oM = s632ModelCards;
+    s632ModelCards = function () { try { s632BarRender(); } catch (e) { console.error('s632 bar', e); } return oM.apply(this, arguments); };
+  } catch (e) {}
+  try {
+    const oT = v46RenderEnsembleTable;
+    v46RenderEnsembleTable = function () { const r = oT.apply(this, arguments); setTimeout(() => { try { s632BarRender(); } catch (e) { console.error('s632 bar', e); } }, 0); return r; };
+  } catch (e) {}
+})();
+
+/* v6.3.2 new style "White" in the Classic group */
+(function () {
+  try {
+    if (!V462_STYLES.some(s => s[0] === 'white')) V462_STYLES.push(['white', 'White']);
+    const g = S62_GROUPS.find(x => x[0] === 'Classic'); if (g && g[1].indexOf('white') < 0) g[1].push('white');
+    S62.sw = null;
+    if (typeof s62BuildSelect === 'function') s62BuildSelect();
+    const sv = localStorage.getItem('4castlab.style');
+    if (sv === 'white' && typeof V462 !== 'undefined' && V462.style !== 'white' && document.readyState === 'complete') v462ApplyStyle('white', false);
+  } catch (e) { console.error('s632 white', e); }
+})();
+/* What's new: the later v6.3.2 changes */
+(function () {
+  try {
+    const e = Q51_NEWS.find(n => n[0] === '6.3.2'); if (!e) return;
+    e[2].forEach(it => { if (typeof it[0] === 'string') it[0] = it[0].replace('now has 15 styles', 'now has 16 styles').replace('(Original, Academic, Cryo Lab, Ink)', '(Original, Academic, Cryo Lab, Ink, White)'); });
+    e[2].splice(1, 0,
+      ['<b>New style: White</b> (Classic): white everywhere, thin grey lines, a soft blue and a soft teal; its dark version is dark grey. <b>Ink</b> is lighter: near-white paper, the mountain at the bottom right, white buttons with a thin black line and the two Train buttons in dark grey.', null, 1],
+      ['<b>Scores of each model by criterion</b> (Model tab, after Model Orbits): a bar per model, best at the top, the selected model highlighted, for any CV or Test Set column of the models table; for CV the dots are the single folds and the whisker is ± 1 standard error. Play grows the bars. <b>Model Orbits</b> keeps its radar and shows the fold scores of each model on its ray.', null, 1],
+      ['<b>Models table:</b> in every style the CV and Test Set group titles are in solid colour (the style\'s main and second colours) and the Algorithm column stays put, header included, when the table is scrolled sideways. The logo is the word 4CastLab in each style\'s own font.', null, 1]
+    );
+  } catch (e) { console.error('s632 news 2', e); }
 })();
 
 </script>
