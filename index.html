@@ -71138,6 +71138,18 @@ html[data-v462style="white"] body.dark :is(#metricsOutput, div) table.v46-perf.v
 #s632BarCard .s6b-wh { fill: none; stroke: var(--text, #1b2340); stroke-width: 1.7; }
 /* v6.3.2 (Perry, 21 Dec 2026): in dark mode the Test Set title has dark text, readable on the light second colour of every style */
 html body.dark :is(#metricsOutput, div) table.v46-perf.v46-perf thead th.v46-g-test { color: #0f172a !important; }
+
+/* v6.3.2 (Perry, 21 Dec 2026): tab names before icons. The buttons on the right of the tab bar sit together;
+   when the names do not fit beside them, those buttons go to a second line of the bar, and only when the names
+   alone do not fit does the bar show icons */
+#tabBar #x63GuideMe.x63g-me { margin-left: 8px !important; }
+#tabBar .v452-zoom.x47-barzoom { margin-left: 8px !important; }
+#tabBar.s632-tabs-wrap { flex-wrap: wrap; row-gap: 4px; }
+/* v6.3.2 (Perry, 22 Dec 2026): one fold / unfold button in place of "Collapse all cards" and "Expand all cards" */
+#tabBar #s62CollBtn, #tabBar #s62ExpBtn { display: none !important; }
+#tabBar #s632FoldBtn[hidden] { display: none !important; }
+#tabBar.s632-tabs-wrap #x63GuideMe.x63g-me { margin-left: auto !important; }
+#tabBar.s632-tabs-wrap #x63GuideMe[style*="none"] + .v452-zoom.x47-barzoom, #tabBar.s632-tabs-wrap #s62TabTools[hidden] ~ .v452-zoom.x47-barzoom { margin-left: auto !important; }
 </style>
 <script id="s632b-layer">
 /* =====================================================================
@@ -72345,6 +72357,61 @@ window.s632BarImage = function (copy) {
       ['<b>Models table:</b> in every style the CV and Test Set group titles are in solid colour (the style\'s main and second colours) and the Algorithm column stays put, header included, when the table is scrolled sideways. The logo is the word 4CastLab in each style\'s own font.', null, 1]
     );
   } catch (e) { console.error('s632 news 2', e); }
+})();
+
+/* v6.3.2 (Perry, 21 Dec 2026): the tab names show whenever the tabs alone fit; the buttons on the right go to a second line first */
+(function () {
+  try {
+    const fits = bar => bar.scrollWidth <= bar.clientWidth + 1;
+    const tabsFit = bar => {   // do the tabs alone (with names) fit on one line?
+      const tabs = Array.from(bar.querySelectorAll('.tab-btn')).filter(t => t.offsetParent);
+      if (!tabs.length) return true;
+      const first = tabs[0].getBoundingClientRect(), last = tabs[tabs.length - 1].getBoundingClientRect();
+      return Math.abs(last.top - first.top) < 2 && last.right - bar.getBoundingClientRect().left <= bar.clientWidth + 1;
+    };
+    x47TabFit = function () {
+      const bar = document.getElementById('tabBar'); if (!bar) return;
+      bar.classList.remove('x47-tabs-icons', 'x47-tabs-nocount', 's632-tabs-wrap');
+      if (fits(bar)) return;
+      bar.classList.add('x47-tabs-nocount');
+      if (fits(bar)) return;
+      bar.classList.add('s632-tabs-wrap');
+      if (tabsFit(bar)) return;
+      bar.classList.remove('s632-tabs-wrap');
+      bar.classList.add('x47-tabs-icons');
+    };
+    let lastW = -1;
+    const go = () => { lastW = 0; x47TabFit(); };   // runs after the older observer of the bar, so this result is the one shown
+    const start = () => { const bar = document.getElementById('tabBar'); if (bar && window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(go)).observe(bar); x47TabFit(); };
+    if (document.readyState === 'complete') start(); else window.addEventListener('load', () => setTimeout(start, 50));
+    try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { lastW = -1; x47TabFit(); }); } catch (e) {}
+  } catch (e) { console.error('s632 tab fit', e); }
+})();
+
+/* v6.3.2 (Perry, 22 Dec 2026): one button folds every collapsible part of the tab, the next press opens them all again */
+(function () {
+  try {
+    const anyOpen = () => { try { return s62Details(s62ActivePanel()).some(d => d.open); } catch (e) { return false; } };
+    const sync = () => {
+      const f = document.getElementById('s632FoldBtn'), a = document.getElementById('s62CollBtn'); if (!f) return;
+      f.hidden = !a || a.hidden;
+      const open = anyOpen();
+      f.innerHTML = open ? S62_IC.coll : S62_IC.exp;
+      f.title = open ? 'Fold all: show only the titles of the parts that fold' : 'Open all the folded parts';
+      f.setAttribute('aria-label', f.title);
+    };
+    const make = () => {
+      const t = typeof s62TabTools === 'function' ? s62TabTools() : null; if (!t || document.getElementById('s632FoldBtn')) return;
+      const f = document.createElement('button'); f.type = 'button'; f.id = 's632FoldBtn';
+      f.addEventListener('click', () => { s62OpenAll(!anyOpen()); setTimeout(sync, 80); });
+      const a = document.getElementById('s62CollBtn'); if (a) a.insertAdjacentElement('beforebegin', f); else t.appendChild(f);
+      sync();
+    };
+    const oU = s62TabToolsUpdate;
+    s62TabToolsUpdate = function () { const r = oU.apply(this, arguments); try { make(); sync(); } catch (e) {} return r; };
+    document.addEventListener('toggle', ev => { if (ev.target && ev.target.tagName === 'DETAILS') setTimeout(sync, 0); }, true);
+    make();
+  } catch (e) { console.error('s632 fold button', e); }
 })();
 
 </script>
