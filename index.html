@@ -5046,6 +5046,9 @@ function handleDatasetChange() {
   } else if (val === 'preset_fraud') {           // v6.1 (D7): card fraud, synthetic teaching data
     rawData = x61FraudData();
     setupTargetSelect(Object.keys(rawData[0]), 'Fraud');
+  } else if (val === 'preset_bankflags') {      // v6.3.3: several 0/1 targets for the ANN with several outputs (simulated)
+    rawData = s633BankData();
+    setupTargetSelect(Object.keys(rawData[0]), 'Flag_Capital');
   } else if (val === 'preset_iris') {            // v5.1: clustering and three-class example (Fisher 1936)
     rawData = q53Iris();
     setupTargetSelect(Object.keys(rawData[0]), 'Species');
@@ -9539,7 +9542,7 @@ function withLightCharts(fn) {
    Either can be printed alone or the two combined into one document.
    =================================================================== */
 
-const APP_VERSION = '6.3.2';
+const APP_VERSION = '6.3.3';
 let currentReportHTML = '';
 let currentReportTitle = '';
 
@@ -71802,9 +71805,9 @@ window.s632TuneShow = function (i) {
         { label: 'Used by the app', data: [], pointRadius: 12, pointStyle: 'circle', backgroundColor: 'rgba(0,0,0,0)', borderColor: '#111827', borderWidth: 2 }
       ] },
       options: { responsive: true, maintainAspectRatio: false, animation: false, layout: { padding: { top: I.ends ? 16 : 4 } },
-        plugins: { legend: { position: 'bottom', labels: { color: Tm.text, boxWidth: 10, font: { size: 10.5 } } }, tooltip: { callbacks: { label: c => c.datasetIndex === 0 ? `Setting ${c.raw.x + 1}, ${labels[c.raw.x]}: ${I.fmt(c.raw.y)} ± ${I.fmt(Math.abs(err[c.raw.x].hi - c.raw.y))}` : c.dataset.label } } },
+        plugins: { legend: { position: 'bottom', labels: { color: Tm.text, boxWidth: 10, font: { size: 10.5 }, usePointStyle: true, padding: 14, generateLabels: c => Chart.defaults.plugins.legend.labels.generateLabels(c).map((l, k) => { const d = c.data.datasets[k]; if (k === 0) { l.pointStyle = 'line'; l.lineWidth = 2.5; l.strokeStyle = d.borderColor; } else if (k === 1) { l.pointStyle = 'line'; l.lineDash = [6, 4]; l.lineWidth = 2; l.strokeStyle = d.borderColor; } else { l.pointStyle = d.pointStyle; l.fillStyle = d.backgroundColor; l.strokeStyle = d.borderColor; l.lineWidth = d.borderWidth || 1; } if (k === 3 && I.one.i === I.best.i) l.text = 'Simplest within 1 SE (here the best one)'; return l; }) } }, tooltip: { callbacks: { label: c => c.datasetIndex === 0 ? `Setting ${c.raw.x + 1}, ${labels[c.raw.x]}: ${I.fmt(c.raw.y)} ± ${I.fmt(Math.abs(err[c.raw.x].hi - c.raw.y))}` : c.dataset.label } } },
         scales: { x: { type: 'linear', min: -0.5, max: T.grid.length - 0.5, title: { display: true, text: `Setting no., in the order tried${I.keys.length === 1 ? '' : ' (hover a point for its values)'}`, color: Tm.muted }, ticks: { stepSize: 1, color: Tm.text, autoSkip: true, maxRotation: 0, callback: v => I.keys.length === 1 ? (labels[v] !== undefined ? labels[v] : '') : (nums[v] !== undefined ? nums[v] : '') }, grid: { color: Tm.grid } },
-                  y: { min: ymin - pad, max: ymax + pad, title: { display: true, text: `Mean CV ${I.name} (${I.lower ? 'lower' : 'higher'} is better)`, color: Tm.muted }, ticks: { color: Tm.muted }, grid: { color: Tm.grid } } } },
+                  y: { min: ymin - pad, max: ymax + pad, title: { display: true, text: `Mean CV ${I.name} (${I.lower ? 'lower' : 'higher'} is better)`, color: Tm.muted }, ticks: { color: Tm.muted, includeBounds: false }, grid: { color: Tm.grid } } } },
       plugins: [{ id: 's632err', afterDatasetsDraw(c) {
         const X = c.scales.x, Y = c.scales.y, ctx = c.ctx, n = c.data.datasets[0].data.length;
         ctx.save(); ctx.strokeStyle = 'rgba(2, 132, 199, 0.7)'; ctx.lineWidth = 1.4;
@@ -71836,11 +71839,11 @@ window.s632TuneShow = function (i) {
 function s632TuneInterp(T, I) {
   const card = document.getElementById('s632TuneCard'); if (!card) return;
   const st = globalState;
-  const see = `Each point is one setting of <b>${s632E(T.label)}</b>'s tuning grid, in the order tried, at its mean ${s632E(I.name)} over the ${s632E(st.kFolds || '')} cross-validation folds of the training set, with ± 1 standard error. ${I.keys.length === 2 ? 'With two parameters the grid is a heat map that fills cell by cell (darker = better); at the end the best cell is outlined in orange, the simplest cell within one SE in green, and the cell the app used is marked "used" (a dashed dark outline when the cells are small).' : 'At the end: the best setting (star), the line "best − 1 SE", the simplest setting within one SE (diamond) and the setting the app used (ring).'} The Test Set plays no part.`;
+  const see = `Each point is one setting of <b>${s632E(T.label)}</b>'s tuning grid, in the order tried, at its mean ${s632E(I.name)} over the ${s632E(st.kFolds || '')} cross-validation folds of the training set, with ± 1 standard error. ${I.keys.length === 2 ? 'With two parameters the grid is a heat map that fills cell by cell (darker = better); at the end the best cell is outlined in orange, ' + (I.one.i === I.best.i ? 'which is also the simplest cell within one SE (so no green outline), ' : 'the simplest cell within one SE in green, ') + 'and the cell the app used is marked "used" (a dashed dark outline when the cells are small).' : (I.one.i === I.best.i ? 'At the end: the best setting (star), the line "best − 1 SE" and the setting the app used (ring). The best setting is also the simplest within one SE, so there is no separate diamond.' : 'At the end: the best setting (star), the line "best − 1 SE", the simplest setting within one SE (diamond) and the setting the app used (ring).')} The Test Set plays no part.`;
   const bestTxt = I.lab(I.best.g), oneTxt = I.lab(I.one.g);
   let mean = `The best mean ${s632E(I.name)} is ${s632E(I.fmt(I.disp(I.best.g.s)))} at ${s632E(bestTxt)} (SE ${s632E(I.fmt(Math.abs(I.disp(I.best.g.s) - I.disp(I.best.g.s - I.se))))}). `;
   const nW = I.fin.filter(o => o.g.s >= I.cut - 1e-12).length;
-  mean += nW > 1 ? `${nW} of ${I.fin.length} settings are within one SE of it, so the data do not separate them clearly; the simplest of these is ${s632E(oneTxt)} (the one-SE rule).` : 'No other setting is within one SE: the best one stands out.';
+  mean += nW > 1 ? `${nW} of ${I.fin.length} settings are within one SE of it, so the data do not separate them clearly; the simplest of these is ${s632E(oneTxt)} (the one-SE rule)${I.one.i === I.best.i ? ', which is the best setting itself, so the chart shows no separate diamond' : ', the diamond'}.` : 'No other setting is within one SE: the best one stands out, and it is also the simplest within one SE (no separate diamond).';
   if (I.usedI >= 0) mean += ` The app used ${s632E(I.lab(T.grid[I.usedI]))}${I.usedI === I.best.i ? ', the best setting' : I.usedI === I.one.i ? ', the one-SE choice' : ''}.`;
   mean += I.ends ? ' A score that rises and then falls along the path marks the balance between too rigid (underfitting) and too flexible (overfitting); a flat stretch means the choice there hardly matters.'
     : ' The settings differ in more than one way, so the order tried is not a line from simple to complex; the one-SE rule above is what guards against picking an over-flexible setting by luck.';
@@ -72413,6 +72416,1716 @@ window.s632BarImage = function (copy) {
     make();
   } catch (e) { console.error('s632 fold button', e); }
 })();
+
+</script>
+<style id="s633-style">
+/* =====================================================================
+   4Cast Lab v6.3.3 (layer s633), Perry 22 Dec 2026, spec "after v6.3.2":
+   C11 card titles at 21 px; C17 every card clearly separate (strong frame,
+   title band with the title and a subtitle, large gap between cards).
+   The h3 stays a direct child of the card (no wrapping), so every rule that
+   reads ".card > h3" keeps working; the band is drawn on the header pieces.
+   ===================================================================== */
+:root { --s633-pad: 22px; }
+html body .tab-panel .card.card {
+  border: 2px solid var(--accent) !important;
+  border-radius: 14px !important;
+  padding: 0 var(--s633-pad) 20px !important;
+  margin: 0 0 60px !important;
+  box-shadow: 0 3px 14px rgba(15, 23, 42, 0.08) !important;
+  overflow: hidden !important;
+  background-clip: padding-box;
+}
+html body .tab-panel .card.card.s633-noband { padding-top: 18px !important; }
+html body .tab-panel .card .card.card { margin: 0 0 16px !important; border-width: 1px !important; border-radius: 10px !important; box-shadow: none !important; padding: 12px 14px !important; }
+html body .tab-panel .card .card.card > .s633-b { margin: 0 !important; padding: 0 !important; background: none !important; border: 0 !important; }
+
+/* the band: every header piece (model tag, title row, subtitle) */
+html body .tab-panel .card.card > .s633-b {
+  margin-left: calc(-1 * var(--s633-pad)) !important;
+  margin-right: calc(-1 * var(--s633-pad)) !important;
+  margin-top: 0 !important; margin-bottom: 0 !important;
+  padding-left: var(--s633-pad) !important; padding-right: var(--s633-pad) !important;
+  padding-top: 4px !important; padding-bottom: 4px !important;
+  background: color-mix(in srgb, var(--accent) 9%, var(--card)) !important;
+  border-radius: 0 !important; border-top: 0 !important; border-left: 0 !important; border-right: 0 !important;
+  box-shadow: none !important;
+}
+html body .tab-panel .card.card > .s633-b.s633-bfirst { padding-top: 16px !important; }
+html body .tab-panel .card.card > .s633-b.s633-blast { padding-bottom: 12px !important; border-bottom: 2px solid var(--accent) !important; margin-bottom: 18px !important; }
+html body .tab-panel .card.card > .s633-b:not(.s633-blast) { border-bottom: 0 !important; }
+
+/* C11: the card title at 21 px (the pixel and terminal fonts at their equivalent size) */
+html body .tab-panel .card.card > h3.s633-b,
+html body .tab-panel .card.card > .s633-b > h3 { font-size: 21px !important; line-height: 1.25 !important; margin-top: 0 !important; margin-bottom: 0 !important; }
+html body .tab-panel .card.card > .s633-b > h3 { margin-left: 0 !important; margin-right: 0 !important; }
+html[data-v462style="spec"] body .tab-panel .card.card > h3.s633-b,
+html[data-v462style="spec"] body .tab-panel .card.card > .s633-b > h3 { font-size: 15px !important; line-height: 1.6 !important; }
+html[data-v462style="dos"] body .tab-panel .card.card > h3.s633-b,
+html[data-v462style="dos"] body .tab-panel .card.card > .s633-b > h3 { font-size: 28px !important; line-height: 1.1 !important; }
+html body .tab-panel .card.card > .card-header-flex.s633-b { align-items: center; }
+
+/* the subtitle */
+html body .tab-panel .card.card > .s633-sub { font-size: 14px !important; line-height: 1.5 !important; color: var(--muted) !important; font-weight: 400 !important; text-transform: none !important; letter-spacing: 0 !important; font-family: var(--font-sans, inherit) !important; }
+html body .tab-panel .card.card > .s633-sub b { color: var(--text) !important; font-weight: 700; }
+
+/* Retro DOS keeps its blue title bar, now as the whole band */
+html[data-v462style="dos"] body:not(.dark) .tab-panel .card.card > .s633-b { background: #0000AA !important; }
+html[data-v462style="dos"] body:not(.dark) .tab-panel .card.card > .s633-b,
+html[data-v462style="dos"] body:not(.dark) .tab-panel .card.card > .s633-b *:not(.v41-help):not(.info-hint):not(button):not(select):not(option) { color: #FFFFFF !important; }
+html[data-v462style="dos"] body:not(.dark) .tab-panel .card.card > .s633-sub b { color: #FFFF55 !important; }
+
+/* the closed "more" sections of C16, C17, C20 */
+.s633-more { margin-top: 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); }
+.s633-more > summary { cursor: pointer; padding: 10px 14px; background: var(--surface, rgba(127,127,127,0.06)); border-radius: 8px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 12px; color: var(--text); }
+.s633-more > summary::after { content: 'click to open'; font-weight: 400; font-size: 12px; color: var(--muted); margin-left: auto; }
+.s633-more[open] > summary::after { content: 'click to close'; }
+.s633-more[open] > summary { border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; }
+.s633-more > .s633-more-body { padding: 12px 14px; }
+@media print { .s633-more { border: 0; } .s633-more > summary { display: none; } }
+
+/* C16: card 1 of the comparison: main test first, then its interpretation, then the closed sections */
+#v46EvalCard #v46EvalOutput { display: flex; flex-direction: column; }
+#v46EvalCard #v46EvalOutput > * { order: 5; }
+#v46EvalCard #v46EvalOutput > .x49-test { order: 1; }
+#v46EvalCard #v46EvalOutput > .v46-evalsum { order: 2; }
+#v46EvalCard #v46EvalOutput > .s633-more { order: 3; }
+#v46EvalCard #v46EvalOutput > details.v46-cvcmp { order: 4; margin-top: 14px; }
+#v46EvalCard #v46EvalOutput > .v46-evalintro, #v46EvalCard #v46EvalOutput > .v46-null, #v46EvalCard #x49Snoop { display: none !important; }
+#v46EvalCard .x49-tag:not(.s633-tag), #s633RcCard .x49-tag:not(.s633-tag), #s633McsCard .x49-tag:not(.s633-tag) { display: none !important; }
+.s633-tag { vertical-align: middle; margin-right: 6px; font-size: 11px !important; }
+.s633-ftsub { font-weight: 400; color: var(--muted); margin-left: 10px; font-size: 13px; }
+.s633-ftsub b { color: var(--text); }
+#s633RcCard .s633-slot[data-slot="ctl"] .x49-snoopctl { margin: 0 0 12px; }
+#s633McsCard .s633-mcsline { font-weight: 400 !important; line-height: 1.55; margin: 4px 0 10px; }
+.s633-evalpart .s633-slot > .x49-test { margin-top: 0; }
+
+/* C7: the Class Scatter card is gone (the Data Visualization scatter covers any two variables) */
+#mainChartCard { display: none !important; }
+/* C8: only AutoML and Expert */
+html body #w44ViewSeg #w44ViewCore, html body .x47-tray #w44ViewSeg button#w44ViewCore, html body button#w44ViewCore { display: none !important; }
+html body #w44ViewSeg #w44ViewCore + button { border-left: 0 !important; }
+body .core-only { display: none !important; }
+/* C6 */
+.s633-vb { display: block; font-weight: 400; color: var(--muted); font-size: 0.85em; white-space: nowrap; }
+/* C21: the chip of the model in the matrix */
+.v46-lgchip.s633-lock { opacity: 1 !important; text-decoration: none !important; border-color: var(--accent) !important; font-weight: 700; cursor: default; }
+.v46-lgchip.s633-lock::after { content: ' · in the matrix'; font-weight: 400; opacity: 0.8; }
+/* C23: in classification the second ROC card is not shown (its chart still feeds the report) */
+body.s633-cls #regRocCard { position: absolute !important; left: -20000px !important; top: 0 !important; width: 900px !important; visibility: hidden !important; margin: 0 !important; }
+/* C12 */
+.s633-thrcost { margin: 4px 0 8px; }
+
+/* C20 */
+.s633-runbtn { width: auto !important; display: inline-block !important; margin-left: 10px !important; padding: 3px 14px !important; font-size: 12px !important; vertical-align: middle; }
+.s633-oflegend { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; margin: 10px 0 4px; font-size: 13px; }
+.s633-oflegend .x491-of-badge { margin-right: 6px; }
+.x491-of-badge.x491-lvna { background: #64748b; color: #fff; }
+/* C19 */
+.s633-predframe { margin-top: 18px; }
+.s633-pftitle { font-weight: 700; }
+.s633-pfsub { font-size: 13.5px; color: var(--muted); line-height: 1.5; margin: 2px 0 10px; }
+
+/* C24: how the learning curve is built */
+.s633-lchow { margin-top: 14px; }
+.s633-lchow p { margin: 6px 0; font-size: 13.5px; line-height: 1.55; }
+.s633-lcd { margin-top: 10px; font-size: 12.5px; }
+.s633-lcd-top { text-align: center; font-weight: 700; padding: 6px; border: 2px solid var(--border); border-bottom: 0; border-radius: 8px 8px 0 0; background: color-mix(in srgb, var(--accent) 6%, var(--card)); }
+.s633-lcd-row { display: flex; gap: 0; border: 2px solid var(--border); border-radius: 0 0 8px 8px; overflow: hidden; }
+.s633-lcd-box { padding: 8px; min-width: 0; }
+.s633-lcd-val { background: rgba(154, 74, 12, 0.14); border-right: 2px solid var(--border); text-align: center; }
+.s633-lcd-fit { background: color-mix(in srgb, var(--accent) 5%, var(--card)); text-align: center; }
+.s633-lcd-in { display: flex; margin-top: 6px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.s633-lcd-used { background: rgba(42, 111, 176, 0.18); padding: 6px; min-width: 70px; }
+.s633-lcd-unused { background: repeating-linear-gradient(45deg, transparent 0 6px, rgba(127,127,127,0.12) 6px 12px); padding: 6px; color: var(--muted); }
+.s633-lcd-foot { margin-top: 6px; color: var(--muted); font-size: 12px; }
+.s633-lcd small { color: var(--muted); }
+
+/* C2: the frames added by v6.3.3 and the settings strip */
+.s633-autoframe { margin: 12px 0; }
+.s633-strip { margin: 0 0 14px; display: block; }
+.s633-strip > .x63-ftitle { margin-bottom: 6px; }
+.s633-subframe { margin-top: 10px; padding: 10px 12px !important; }
+.x491-of-run { margin-top: 10px; }
+
+/* v6.3.3: the Space and EMEF Lab styles come back (Perry, 22 Dec 2026), rules as in v6.3.1 */
+@font-face{font-family:'Orbitron';font-style:normal;font-display:swap;font-weight:500;src:url(data:font/woff2;base64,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) format('woff2')}
+@font-face{font-family:'Orbitron';font-style:normal;font-display:swap;font-weight:700;src:url(data:font/woff2;base64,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) format('woff2')}
+html[data-v462style="emef"] { --bg:#F1F6FC; --surface:#E6EFFA; --surface-2:#D9E6F7; --border:#BFD2EC; --border-soft:#D6E3F4; --accent:#2F5596; --accent-hover:#24447A;
+  --tint:#E6EFFA; --tint-border:#BFD2EC; --tint-text:#1E3A68; --correct-bg:rgba(47,85,150,.15); --correct-border:#2F5596; --v462-hl:#2F5596; --v462-hl-bg:#E6EFFA; --heading:#1E3A68; }
+html[data-v462style="emef"] body.dark { --bg:#0D1526; --card:#142038; --surface:#1A2944; --surface-2:#213252; --border:#36507D; --border-soft:#2A3F63;
+  --accent:#7FA5E0; --accent-hover:#A0BEEB; --on-accent:#0D1526; --tint:#16264A; --tint-border:#36507D; --tint-text:#D2E0F5; --heading:#E3ECFA; --v462-hl:#7FA5E0; --v462-hl-bg:rgba(127,165,224,.13); }
+html[data-v462style="emef"] .app-header { background:#2F5596; color:#fff; padding:8px 14px; border-radius:10px; }
+html[data-v462style="emef"] body.dark .app-header { background:#2F5596; }
+html[data-v462style="emef"] .app-header > div:first-child *, html[data-v462style="emef"] .app-header a, html[data-v462style="emef"] .app-header .app-byline { color:#fff !important; }
+html[data-v462style="emef"] .app-header .mode-badge { background:#fff !important; color:#2F5596 !important; border-color:#fff !important; }
+html[data-v462style="emef"] .app-header .active, html[data-v462style="emef"] .app-header button.on { color:#fff !important; }
+html[data-v462style="emef"] .app-header .v462-stylebox span { color:#fff; }
+html[data-v462style="emef"] .tab-btn.active { background:#2F5596 !important; color:#fff !important; border-color:#2F5596 !important; }
+html[data-v462style="emef"] .card { border-top:3px solid var(--accent) !important; }
+html[data-v462style="emef"] .card h3 { color:var(--heading); }
+html[data-v462style="emef"] .metrics-table:not(.v46-perf):not(.v462-hist):not(.v46-evaltbl) thead th { background:#2F5596 !important; color:#fff !important; }
+html[data-v462style="emef"] body.dark .metrics-table:not(.v46-perf):not(.v462-hist):not(.v46-evaltbl) thead th { background:#24447A !important; }
+html[data-v462style="emef"] .app-header .app-verbadge { color:#fff !important; }
+html[data-v462style="emef"] .card::after { top:-3px; }   /* the EMEF Lab style has a 3 px top border */
+/* ---------- Space ---------- */
+html[data-v462style="space"] { --bg:#EEF4F8; --card:#FFFFFF; --surface:#F3F8FB; --surface-2:#E3EFF5; --border:#9FC3D6; --border-soft:#CFE2EC;
+  --text:#0B2233; --heading:#071826; --muted:#4A6475; --navy:#0B2233; --on-navy:#FFFFFF; --accent:#0A7AA2; --accent-hover:#086283; --on-accent:#FFFFFF; --second:#8F5200;
+  --tint:#E3F3F9; --tint-border:#A9D3E4; --tint-text:#0A4A63; --correct-bg:rgba(10,122,162,.11); --correct-border:#0A7AA2; --error-bg:rgba(143,82,0,.12); --error-border:#8F5200;
+  --v462-good-rgb:10,122,162; --v462-bad-rgb:180,60,40; --v462-hl:#0A7AA2; --v462-hl-bg:#E3F3F9; --a58-hi:#8F5200; --a58-hi-bg:#FFF0D6;
+  --x47-tray-bg:#E4EFF5; --x47-tray-bd:#9FC3D6; --x47-tray-fg:#0B2233; --x47-tray-on:#0B2233; --x47-tray-onfg:#FFFFFF; --x47-tray-hov:rgba(11,34,51,.07); --x47-sel-bg:#F6FAFC; }
+html[data-v462style="space"] body.dark { --bg:#03060D; --card:#08121F; --surface:#0C1828; --surface-2:#11203A; --border:#1D4A5E; --border-soft:#143444;
+  --text:#D8ECF5; --heading:#F2FBFF; --muted:#8FB4C7; --navy:#5FE1FF; --on-navy:#03141C; --accent:#5FE1FF; --accent-hover:#9CEEFF; --on-accent:#03141C; --second:#FFB547;
+  --tint:#0B2A3A; --tint-border:#1F5A72; --tint-text:#CDF4FF; --correct-bg:rgba(95,225,255,.14); --correct-border:#5FE1FF; --error-bg:rgba(255,181,71,.14); --error-border:#FFB547;
+  --v462-good-rgb:95,225,255; --v462-bad-rgb:255,138,120; --v462-hl:#5FE1FF; --v462-hl-bg:rgba(95,225,255,.12); --a58-hi:#FFC46B; --a58-hi-bg:rgba(255,181,71,.13);
+  --x47-tray-bg:#0A1626; --x47-tray-bd:#1D4A5E; --x47-tray-fg:#D8ECF5; --x47-tray-on:#5FE1FF; --x47-tray-onfg:#03141C; --x47-tray-hov:rgba(95,225,255,.08); --x47-sel-bg:#08121F; }
+html[data-v462style="space"] body { background-color:var(--bg); background-image:radial-gradient(#B9D3E0 1.2px, transparent 1.4px); background-size:28px 28px; background-attachment:fixed; }
+html[data-v462style="space"] body.dark { background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='600' height='600'><circle cx='463' cy='573' r='1.2' fill='%23CFE9FF' opacity='0.9'/><circle cx='520' cy='194' r='0.8' fill='%23CFE9FF' opacity='0.9'/><circle cx='190' cy='96' r='1.2' fill='%23CFE9FF' opacity='0.7'/><circle cx='145' cy='92' r='1.5' fill='%23CFE9FF' opacity='0.3'/><circle cx='405' cy='463' r='1.5' fill='%23CFE9FF' opacity='0.5'/><circle cx='15' cy='541' r='0.6' fill='%23CFE9FF' opacity='0.3'/><circle cx='36' cy='194' r='0.8' fill='%23CFE9FF' opacity='0.3'/><circle cx='475' cy='334' r='1.2' fill='%23CFE9FF' opacity='0.5'/><circle cx='531' cy='239' r='1' fill='%23CFE9FF' opacity='0.9'/><circle cx='4' cy='87' r='1.2' fill='%23CFE9FF' opacity='0.7'/><circle cx='416' cy='564' r='0.6' fill='%23CFE9FF' opacity='0.7'/><circle cx='322' cy='235' r='1.5' fill='%23CFE9FF' opacity='0.7'/><circle cx='30' cy='71' r='1.5' fill='%23CFE9FF' opacity='0.3'/><circle cx='410' cy='110' r='1' fill='%23CFE9FF' opacity='0.9'/><circle cx='68' cy='17' r='0.6' fill='%23CFE9FF' opacity='0.5'/><circle cx='214' cy='53' r='1.2' fill='%23CFE9FF' opacity='0.9'/><circle cx='406' cy='429' r='0.6' fill='%23CFE9FF' opacity='0.5'/><circle cx='276' cy='344' r='0.6' fill='%23CFE9FF' opacity='0.7'/><circle cx='340' cy='15' r='1.2' fill='%23CFE9FF' opacity='0.3'/><circle cx='137' cy='252' r='0.6' fill='%23CFE9FF' opacity='0.3'/><circle cx='61' cy='476' r='1.2' fill='%23CFE9FF' opacity='0.5'/><circle cx='572' cy='192' r='1.2' fill='%23CFE9FF' opacity='0.5'/><circle cx='134' cy='429' r='1.2' fill='%23CFE9FF' opacity='0.3'/><circle cx='404' cy='430' r='0.8' fill='%23CFE9FF' opacity='0.3'/><circle cx='276' cy='311' r='0.6' fill='%23CFE9FF' opacity='0.5'/><circle cx='191' cy='403' r='1.5' fill='%23CFE9FF' opacity='0.3'/><circle cx='43' cy='149' r='0.8' fill='%23CFE9FF' opacity='0.9'/><circle cx='264' cy='9' r='1.5' fill='%23CFE9FF' opacity='0.7'/><circle cx='303' cy='395' r='0.6' fill='%23CFE9FF' opacity='0.3'/><circle cx='92' cy='213' r='1.5' fill='%23CFE9FF' opacity='0.5'/><circle cx='15' cy='377' r='1' fill='%23CFE9FF' opacity='0.9'/><circle cx='130' cy='495' r='1.5' fill='%23CFE9FF' opacity='0.5'/><circle cx='395' cy='187' r='0.8' fill='%23CFE9FF' opacity='0.7'/><circle cx='233' cy='255' r='0.8' fill='%23CFE9FF' opacity='0.5'/><circle cx='567' cy='201' r='1.2' fill='%23CFE9FF' opacity='0.9'/><circle cx='80' cy='431' r='0.6' fill='%23CFE9FF' opacity='0.3'/><circle cx='111' cy='39' r='1.5' fill='%23CFE9FF' opacity='0.7'/><circle cx='244' cy='401' r='1' fill='%23CFE9FF' opacity='0.9'/><circle cx='502' cy='300' r='1.5' fill='%23CFE9FF' opacity='0.5'/><circle cx='70' cy='129' r='0.8' fill='%23CFE9FF' opacity='0.9'/><circle cx='572' cy='75' r='1' fill='%23CFE9FF' opacity='0.5'/><circle cx='208' cy='16' r='0.6' fill='%23CFE9FF' opacity='0.7'/><circle cx='421' cy='456' r='0.8' fill='%23CFE9FF' opacity='0.3'/><circle cx='47' cy='180' r='1' fill='%23CFE9FF' opacity='0.7'/><circle cx='543' cy='585' r='0.8' fill='%23CFE9FF' opacity='0.3'/><circle cx='370' cy='141' r='1.2' fill='%23CFE9FF' opacity='0.7'/><circle cx='534' cy='598' r='0.8' fill='%23CFE9FF' opacity='0.3'/><circle cx='18' cy='486' r='1' fill='%23CFE9FF' opacity='0.7'/><circle cx='34' cy='21' r='1.5' fill='%23CFE9FF' opacity='0.3'/><circle cx='493' cy='68' r='1' fill='%23CFE9FF' opacity='0.7'/><circle cx='139' cy='74' r='0.6' fill='%23CFE9FF' opacity='0.9'/><circle cx='559' cy='376' r='0.6' fill='%23CFE9FF' opacity='0.5'/><circle cx='349' cy='360' r='0.6' fill='%23CFE9FF' opacity='0.9'/><circle cx='79' cy='427' r='0.6' fill='%23CFE9FF' opacity='0.9'/><circle cx='586' cy='14' r='1.5' fill='%23CFE9FF' opacity='0.9'/><circle cx='388' cy='596' r='0.6' fill='%23CFE9FF' opacity='0.3'/><circle cx='82' cy='92' r='0.6' fill='%23CFE9FF' opacity='0.7'/><circle cx='426' cy='338' r='1.2' fill='%23CFE9FF' opacity='0.9'/><circle cx='451' cy='473' r='1.5' fill='%23CFE9FF' opacity='0.3'/><circle cx='531' cy='526' r='0.6' fill='%23CFE9FF' opacity='0.7'/><circle cx='89' cy='492' r='0.6' fill='%23CFE9FF' opacity='0.5'/><circle cx='115' cy='509' r='1.5' fill='%23CFE9FF' opacity='0.9'/><circle cx='261' cy='11' r='1' fill='%23CFE9FF' opacity='0.7'/><circle cx='146' cy='207' r='1.5' fill='%23CFE9FF' opacity='0.5'/><circle cx='350' cy='452' r='1.2' fill='%23CFE9FF' opacity='0.5'/><circle cx='334' cy='414' r='1' fill='%23CFE9FF' opacity='0.5'/><circle cx='441' cy='205' r='0.8' fill='%23CFE9FF' opacity='0.9'/><circle cx='224' cy='597' r='1' fill='%23CFE9FF' opacity='0.5'/><circle cx='139' cy='137' r='1.2' fill='%23CFE9FF' opacity='0.7'/><circle cx='41' cy='65' r='1' fill='%23CFE9FF' opacity='0.5'/></svg>"); background-size:600px 600px; background-attachment:fixed; }
+html[data-v462style="space"] :is(h1, h2, h3, #leftPanel .x47-foot button) { font-family:'Orbitron', 'Bahnschrift', 'Segoe UI', sans-serif !important; letter-spacing:0.06em; }
+html[data-v462style="space"] :is(.card > h3, .card > .card-header-flex > h3, #leftPanel .x47-foot button) { text-transform:uppercase; }
+html[data-v462style="space"] .tab-btn { letter-spacing:0.02em; }   /* tabs keep the app font, so every label still fits */
+html[data-v462style="space"] :is(.metrics-table td, .x47-gtabs button small) { font-family:'Share Tech Mono', Consolas, monospace !important; }
+html[data-v462style="space"] .card { border-radius:2px !important; box-shadow:none !important;
+  background-image:linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent));
+  background-size:18px 2px, 2px 18px, 18px 2px, 2px 18px; background-position:0 0, 0 0, 100% 100%, 100% 100%; background-repeat:no-repeat; }
+html[data-v462style="space"] body.dark .card { background-color:rgba(8,18,31,.9); }
+html[data-v462style="space"] .metrics-table:not(.v46-perf):not(.v462-hist):not(.v46-evaltbl) thead th { background:var(--surface-2); color:var(--text); }
+html[data-v462style="space"] .card { background-image:none !important; }
+/* EMEF Lab dark: the chosen mode button (light background) gets dark text */
+html[data-v462style="emef"] body.dark .mode-switch button.active,
+html[data-v462style="emef"] body.dark .mode-switch button.active * { color: #142038 !important; }
+html[data-v462style="emef"] body.dark .mode-switch button.active .x47-ms-ic circle { fill: #E8EEF8 !important; }
+
+</style>
+<script id="s633-layer">
+/* v6.3.3 C15 / C17: the subtitle under every card title: what the card shows (or checks) and why.
+   Keyed by card id; estimation cards (no id) by their title. Test cards say "What we check" and "How". */
+const S633_SUB = {
+  /* ---------- Data ---------- */
+  importReportCard: '<b>What it shows:</b> what was loaded: rows, columns and missing values, and what was done with the missing values. Check that the numbers match your file before going further.',
+  x47ClassCard: '<b>What it shows:</b> how many rows fall in each class of the target. With very unequal classes, accuracy alone misleads: a model can score high by always predicting the larger class.',
+  v47PreviewCard: '<b>What it shows:</b> the columns of the data with their type and role, and the first rows. Check that each column was read as you expect (number, category, date) before modelling.',
+  v45VarSelCard: '<b>What we check:</b> which predictors are worth keeping. <b>How:</b> several selection methods (LASSO, elastic net, RFECV and more) are run on the training rows only, and the table shows which predictors each method keeps.',
+  tsIntegrityCard: '<b>What it shows:</b> whether the time index is clean: regular spacing, no repeated or missing dates, rows in time order. Time-series results are only valid on a clean index.',
+  transformCard: '<b>What it shows:</b> new variables built from existing ones (logs, differences, growth rates, lags). New variables appear in the list of predictors.',
+  dataVizCard: '<b>What it shows:</b> the data before modelling: trends, jumps, outliers and how any two variables move together.',
+  descStatsCard: '<b>What it shows:</b> mean, spread, range, shape and normality of every variable, and the VIF of each predictor (how much it overlaps with the other predictors). Very different scales, extreme values or a high VIF are worth a second look.',
+  corrCard: '<b>What it shows:</b> how strongly each pair of variables moves together, from −1 to +1. Predictors strongly correlated with each other carry overlapping information.',
+  corrRankCard: '<b>What it shows:</b> the predictors ordered by how strongly each one alone moves with the target. A starting point, not a selection rule: a predictor can matter only together with others.',
+  tsStationarityCard: '<b>What we check:</b> whether each series is stationary (its mean and spread do not drift over time). Regressions between non-stationary series can show relationships that are not there. <b>How:</b> ADF, KPSS and related unit-root tests on each series.',
+  tsSeriesCard: '<b>What we check:</b> whether a series depends on its own past and whether its behaviour changes over time. <b>How:</b> autocorrelations (ACF, PACF), rolling mean and spread, and the CUSUM stability test.',
+  tsCcfCard: '<b>What it shows:</b> how each predictor moves with the target at different lags: whether a predictor leads the target, and by how many periods.',
+  tsCointCard: '<b>What we check:</b> whether non-stationary series share a long-run relationship (cointegration), so that a regression in levels is meaningful. <b>How:</b> the Engle-Granger test, pair by pair and jointly.',
+  /* ---------- Model ---------- */
+  v45RunSettingsCard: '<b>What it shows:</b> every setting of this run: data, split, validation, models and tuning. Everything needed to repeat the run.',
+  hyperParamsCard: '<b>What it shows:</b> the settings (hyperparameters) that tuning chose for each model, by cross-validation on the training rows.',
+  metricsCard: '<b>What it shows:</b> how accurate each model is: on the training rows, on the cross-validation folds and on the Test Set. The Test Set column matters most: those rows were not used for training or for choosing the model.',
+  a58OrbitCard: '<b>What it shows:</b> every model on one picture: the further out on its ray, the better its cross-validation score; the dots are the scores of the single folds, so a wide spread of dots means an unstable model.',
+  s632BarCard: '<b>What it shows:</b> the score of each model on one criterion at a time, as bars, with the score of each fold. A quick way to see which models lead and by how much.',
+  s632TuneCard: '<b>What it shows:</b> the cross-validation score of every setting tried while tuning the chosen model, with its standard error, and which setting was used. A score that rises and then falls shows the balance between too rigid and too flexible.',
+  s632DbCard: '<b>What it shows:</b> for two numeric predictors, where each model draws the line between the classes: the colour is the predicted probability of 1 and the line is where it crosses 0.5.',
+  v452ThrCard: '<b>What it shows:</b> for each model, the decision threshold it uses, the cost of its mistakes per case and how accurate its probabilities are. Costs are set under "3. Probability Cutoff", Misclassification costs.',
+  w44WinnersCard: '<b>What it shows:</b> the winning model of each earlier run side by side, so that runs with different settings can be compared.',
+  liveFcCard: '<b>What it shows:</b> the model\'s forecast for the next period(s) beyond the data. How accurate it is likely to be is what the Test Set metrics describe.',
+  fcChartCard: '<b>What it shows:</b> over the Test Set period, the actual values, the model\'s forecasts and the naive forecast (the last value). A useful model follows the actual line more closely than the naive one.',
+  olsCard: '<b>What it shows:</b> the linear regression coefficients: the change in the target for a one-unit change in each predictor, holding the others fixed, with standard errors and p-values.',
+  cmCard: '<b>What it shows:</b> how many rows of each class each model classified correctly and how many it confused, at the current threshold. Large off-diagonal cells show the kind of mistake the model makes.',
+  predTablesCard: '<b>What it shows:</b> every row with its actual value, the prediction and the error, for the training set and the Test Set, with a chart of the same rows. Useful for finding the cases the model gets badly wrong.',
+  v41RunHistoryCard: '<b>What it shows:</b> every run of this session with its settings and its scores, to compare runs and go back to an earlier one.',
+  x48SetCard: '<b>What it shows:</b> every setting of this run: data, split, validation, models and tuning. Everything needed to repeat the run.',
+  x48MetricsCard: '<b>What it shows:</b> how accurate each model is on the training rows, the cross-validation folds and the Test Set. The Test Set column matters most.',
+  x48HpCard: '<b>What it shows:</b> the settings (hyperparameters) that tuning chose for each model, by cross-validation on the training rows.',
+  x48EvalCard: '<b>What we check:</b> whether the model chosen by cross-validation is really better than each other model on the Test Set, or whether the difference is just noise. <b>How:</b> each row compares the two models on the same Test Set rows.',
+  x48CmCard: '<b>What it shows:</b> how many rows of each class were classified correctly and which classes were confused with which.',
+  x48ClassRepCard: '<b>What it shows:</b> precision, recall and F1 of each class: which classes the model finds well and which it misses.',
+  x48PredCard: '<b>What it shows:</b> every row with its actual class, the predicted class and the probability of each class.',
+  /* ---------- Diagnostics ---------- */
+  x491OfCard: '<b>What we check:</b> does the model learn patterns that hold on new data, or did it memorise its training rows? Each row is one check, with its verdict.',
+  v45RocCard: '<b>What we check:</b> how the threshold trades the 1s the model catches against its false alarms, and what each choice costs. Move the threshold or the costs: the curves, the confusion matrix and the cost follow.',
+  s632ThrCard: '<b>What it shows:</b> what happens as the threshold sweeps from 0 to 1: the point on the ROC curve, the confusion matrix and the expected cost move together.',
+  calibrationCard: '<b>What we check:</b> can the probabilities be read as probabilities? When the model says 70%, do about 70% of those rows turn out to be 1? <b>How:</b> the rows are grouped by predicted probability and each group\'s share of 1s is compared with its mean prediction.',
+  regRocCard: '<b>What it shows:</b> the Test Set predictions against the actual values. Points on the diagonal are perfect predictions; points far from it are the rows the model gets wrong.',
+  learningCurveCard: '<b>What we check:</b> would more data help? <b>How:</b> the model is trained on growing numbers of rows. Blue: its score on the rows it learned from. Brown: its score on rows it did not see (cross-validation), the one that matters. If the brown line is still rising at the end, more data would help; if it has levelled off, it would not. A wide gap between the lines means the model memorises its rows (overfitting); both lines low means the model is too simple.',
+  residualCard: '<b>What we check:</b> whether the errors hide a pattern. <b>How:</b> each error against its prediction: a shapeless cloud around zero is good; a funnel or a curve means the model misses something.',
+  diagCard: '<b>What we check:</b> whether the errors behave as the model assumes: no autocorrelation, constant spread, roughly normal. <b>How:</b> standard residual tests, each with its verdict.',
+  acfCard: '<b>What we check:</b> whether the errors of one period carry over to the next. <b>How:</b> the autocorrelations of the errors at each lag; bars outside the band mean information the model left unused.',
+  qqCard: '<b>What we check:</b> whether the errors are roughly normal. <b>How:</b> their quantiles against those of a normal distribution; points on the line mean normal errors, bending ends mean heavy tails.',
+  timelineCard: '<b>What it shows:</b> actual and predicted values over the whole sample. Look for periods where the model misses systematically.',
+  v45TrainErrCard: '<b>What it shows:</b> the errors over the training period. Errors should look random around zero; long runs on one side mean the model is biased in those periods.',
+  errorTimeCard: '<b>What it shows:</b> the forecast errors over the Test Set period. Errors should look random around zero; runs of errors on one side mean the model is biased in those periods.',
+  prCard: '<b>What it shows:</b> precision against recall as the threshold moves: how many of the rows flagged as 1 really are 1, for each share of the 1s found. Most useful when the 1s are rare.',
+  x48RocCard: '<b>What it shows:</b> for each class, how well the model ranks that class above all the others (one ROC curve per class).',
+  x48CalCard: '<b>What we check:</b> whether the probabilities of one class can be read as probabilities: when the model says 70% for this class, is it right about 70% of the time?',
+  /* ---------- XAI ---------- */
+  featureRankingCard: '<b>What it shows:</b> which predictors matter most, by several measures at once. Predictors near the top on every measure are the important ones.',
+  v45ImpChartCard: '<b>What it shows:</b> the importance of each predictor by each measure separately, as bars.',
+  permCiCard: '<b>What it shows:</b> how much worse the model gets when each predictor is scrambled. Larger means more important; an interval that includes zero means the predictor may not matter.',
+  pdpCard: '<b>What it shows:</b> how the prediction changes, on average, as one predictor changes while the others stay as they are.',
+  iceCard: '<b>What it shows:</b> the same as the partial dependence plot, but one line per row: lines that fan out mean the effect of the predictor differs from row to row.',
+  pdp2dCard: '<b>What it shows:</b> how the prediction changes when two predictors change together, and whether their joint effect is more than the sum of their separate effects.',
+  shapCard: '<b>What it shows:</b> the average size of each predictor\'s contribution to the predictions (SHAP values). Longer bars mean more influence.',
+  beeswarmCard: '<b>What it shows:</b> one dot per row and predictor: its position shows whether the predictor pushed the prediction up (right) or down (left), its colour whether the predictor\'s value was high or low.',
+  x48ImpCard: '<b>What it shows:</b> how much worse the model gets when each predictor is scrambled. Larger means more important.',
+  x48PdpCard: '<b>What it shows:</b> how the probability of one class changes as one predictor changes, on average and row by row.',
+  x48ShapCard: '<b>What it shows:</b> the contribution of each predictor to the probability of one class.',
+  /* ---------- Bootstrap ---------- */
+  bootSetupCard: '<b>What it shows:</b> the settings of the bootstrap. The bootstrap repeats a calculation on many resamples of the rows, to show how much a score could change by chance.',
+  bootTrainCard: '<b>What we check:</b> how much the model\'s score depends on the particular training rows. <b>How:</b> the training set is resampled many times and the model refitted each time.',
+  bootValCard: '<b>What we check:</b> how much the Test Set score could change with a different Test Set of the same size. <b>How:</b> the Test Set rows are resampled many times; the fitted model stays the same.',
+  bootRefitCard: '<b>What we check:</b> how much the Test Set score changes when the model is refitted on resampled training rows. <b>How:</b> the training rows are resampled and the model refitted; the Test Set stays the same.',
+  x48BootCard: '<b>What we check:</b> how much each Test Set score could change with a different Test Set of the same size. <b>How:</b> the Test Set rows are resampled many times; the fitted model stays the same.',
+  /* ---------- Forecasts ---------- */
+  inferenceCard: '<b>What it shows:</b> forecasts for new data. Upload a file with the same columns; if it also holds the actual values, the forecasts are scored against them.',
+  oosModelCard: '<b>What it shows:</b> the exact model and settings that produced the forecasts on this page.',
+  oosDerivedCard: '<b>What it shows:</b> the constructed variables (logs, lags, differences) rebuilt for the uploaded file, exactly as for the training data.',
+  oosMetricsCard: '<b>What it shows:</b> the accuracy on the new data, compared with the naive forecast and with the Test Set. Much worse than the Test Set usually means the data changed, not a bug.',
+  oosChartCard: '<b>What it shows:</b> the forecasts for the uploaded rows, with the actual values when they are available.',
+  oosErrorCard: '<b>What it shows:</b> the forecast errors over the uploaded rows. Runs of errors on one side mean the model is biased there.',
+  oosTableCard: '<b>What it shows:</b> the forecasts, row by row, ready to download.',
+  x48RoCard: '<b>What we check:</b> how accurate the forecasts are at each horizon. <b>How:</b> the model forecasts several steps ahead from many starting points in the Test Set, and each step is scored separately.',
+  /* ---------- Causality, Patterns ---------- */
+  x53GrangerCard: '<b>What we check:</b> whether the past of a variable helps forecast the target beyond the target\'s own past (Granger causality). <b>How:</b> a machine learning model with and without that variable\'s lags, compared on rows it did not see.',
+  x53DmlCard: '<b>What we check:</b> the effect of one variable (the treatment) on the target, holding the others fixed. <b>How:</b> Double ML removes from both what the other variables explain, with machine learning models and cross-fitting, and estimates the effect from what is left.',
+  x53RefCard: '<b>What we check:</b> whether the estimated effect holds up. <b>How:</b> the estimate is repeated with a fake treatment, a fake confounder and part of the data; a real effect should vanish in the first and stay in the others.',
+  q53pKmCard: '<b>What it shows:</b> groups of similar rows (clusters), found without the target: k-means places k centres and assigns each row to the nearest one.',
+  q53pHcCard: '<b>What it shows:</b> groups of similar rows, merged step by step from single rows into one tree (the dendrogram); cutting the tree at a height gives the groups.',
+  q53pPcaCard: '<b>What it shows:</b> the main directions in which the predictors vary together (principal components) and how much of the total variation each one carries.',
+  /* ---------- Reports, other ---------- */
+  v41ChecklistCard: '<b>What it shows:</b> the methodological checks of this analysis in one list, each passed, warned or failed, with where to look.',
+  v41GlossaryCard: '<b>What it shows:</b> every term, setting, statistic and test of 4Cast Lab in one place, the same texts as behind every "?".'
+};
+/* estimation cards (by title) and cards without an id */
+const S633_SUB_T = [
+  [/^Results Table/i, '<b>What it shows:</b> the estimated specifications side by side in the usual journal layout, ready for LaTeX, Word and Excel.'],
+  [/^Analysis Reports/i, '<b>What it shows:</b> the reports of this analysis: a full write-up, the methods, the tables and the figures, ready to download.'],
+  [/^Model summary/i, '<b>What it shows:</b> the estimator, the sample and the overall fit of the model.'],
+  [/^Estimated equation/i, '<b>What it shows:</b> the estimated model written out as an equation, with the coefficients in place.'],
+  [/^In plain words/i, '<b>What it shows:</b> what the estimates say, in plain words.'],
+  [/^Coefficients/i, '<b>What it shows:</b> the estimated coefficients: the effect of each variable on the target, holding the others fixed, with standard errors, p-values and intervals.'],
+  [/^All the quantiles side by side/i, '<b>What it shows:</b> the coefficients at every quantile next to OLS: whether a variable affects the low, middle and high values of the target differently.'],
+  [/^Average marginal effects/i, '<b>What it shows:</b> the average change in the probability (or the expected value) for a one-unit change in each variable: the effects in units that can be read directly.'],
+  [/^Predicted probabilities/i, '<b>What it shows:</b> the predicted probability of each outcome for typical values of the variables.'],
+  [/^Fit/i, '<b>What it shows:</b> how well the model fits the estimation sample (R², information criteria, standard error of the regression).'],
+  [/^Actual and (one-step-ahead )?fitted/i, '<b>What it shows:</b> the actual values against the values the model fits. Look for periods the model misses systematically.'],
+  [/^Estimated unit effects/i, '<b>What it shows:</b> the estimated effect of each unit (firm, country, region): how much each one differs from the others once the variables are accounted for.'],
+  [/^Pooled OLS, fixed and random effects side by side/i, '<b>What it shows:</b> the same model estimated three ways: ignoring the units (pooled), with a fixed effect per unit and with random unit effects. Large differences show that the unit effects matter.'],
+  [/^Pooled OLS, fixed or random effects\?/i, '<b>What we check:</b> which panel estimator fits the data. <b>How:</b> the F test (pooled against fixed), the Breusch-Pagan LM test (pooled against random) and the Hausman test (fixed against random).'],
+  [/^Hypothesis test on the coefficients/i, '<b>What we check:</b> whether a set of coefficients is jointly zero, or satisfies the restriction you write. <b>How:</b> the Wald test.'],
+  [/^Serial correlation/i, '<b>What we check:</b> whether the errors of one period carry over to the next. If they do, the standard errors are too small. <b>How:</b> tests for autocorrelated errors.'],
+  [/^Residual autocorrelation/i, '<b>What we check:</b> whether the errors of one period carry over to the next. <b>How:</b> the autocorrelations of the residuals and portmanteau tests.'],
+  [/^Residual diagnostics/i, '<b>What we check:</b> whether the errors behave as the model assumes: no autocorrelation, constant spread, roughly normal. <b>How:</b> standard residual tests, each with its verdict.'],
+  [/^Residual correlation matrix/i, '<b>What it shows:</b> how the errors of the equations move together. Strong correlations mean shocks hit the variables together.'],
+  [/^Diagnostics/i, '<b>What we check:</b> whether the model\'s assumptions hold. <b>How:</b> specification and residual tests, each with its verdict.'],
+  [/^Tests/i, '<b>What we check:</b> the hypotheses about this model, each test with its verdict.'],
+  [/^Multicollinearity/i, '<b>What we check:</b> whether the variables overlap so much that their separate effects cannot be told apart. <b>How:</b> the variance inflation factor (VIF) of each variable.'],
+  [/^Endogeneity and instrument validity/i, '<b>What we check:</b> whether the variable treated as endogenous really is, and whether the instruments are valid. <b>How:</b> the Durbin-Wu-Hausman and overidentification tests.'],
+  [/^Instrument relevance/i, '<b>What we check:</b> whether the instruments really move the endogenous variable. Weak instruments give unreliable estimates. <b>How:</b> the first-stage F statistic.'],
+  [/^Instruments and sample/i, '<b>What it shows:</b> the instruments used and the sample of the instrumental-variables estimation.'],
+  [/^Joint significance and classification/i, '<b>What we check:</b> whether the variables together explain the outcome, and how many outcomes the model classifies correctly.'],
+  [/^Structural stability/i, '<b>What we check:</b> whether the relationship stays the same over the sample, or breaks at some point. <b>How:</b> stability tests on the coefficients.'],
+  [/^Stability/i, '<b>What we check:</b> whether the estimated system is stable, so that shocks fade out instead of growing. <b>How:</b> the roots of the system must lie inside the unit circle.'],
+  [/^Inverse roots/i, '<b>What it shows:</b> the roots of the estimated system: all inside the unit circle means a stable system.'],
+  [/^Lag order selection/i, '<b>What it shows:</b> how many lags the model should use, by several information criteria (lower is better).'],
+  [/^Order selection/i, '<b>What it shows:</b> the model orders compared in the last automatic search and the one chosen (lower criterion is better).'],
+  [/^Granger causality/i, '<b>What we check:</b> whether the past of one variable helps forecast another beyond that variable\'s own past. <b>How:</b> the Wald test on the lags.'],
+  [/^Impulse responses|^Structural impulse responses/i, '<b>What it shows:</b> how each variable reacts over time to a one-time shock in another, with confidence bands.'],
+  [/^Forecast-error variance decomposition|^Structural variance decomposition/i, '<b>What it shows:</b> how much of each variable\'s forecast uncertainty comes from shocks to each variable, at each horizon.'],
+  [/^Historical decomposition/i, '<b>What it shows:</b> how much of each variable\'s movements over the sample came from each shock.'],
+  [/^Structural identification/i, '<b>What it shows:</b> how the structural shocks were identified and the restrictions used.'],
+  [/^Forecasts/i, '<b>What it shows:</b> the model\'s forecasts with their intervals.'],
+  [/^Volatility forecasts/i, '<b>What it shows:</b> the forecast of the volatility for the coming periods.'],
+  [/^Volatility persistence/i, '<b>What it shows:</b> how long a burst of volatility lasts: persistence near 1 means shocks to volatility fade slowly.'],
+  [/^Returns and conditional volatility/i, '<b>What it shows:</b> the returns together with the volatility the model estimates for each period.'],
+  [/^Cointegration test|^Johansen cointegration rank test/i, '<b>What we check:</b> whether the series share long-run relationships, and how many. <b>How:</b> the Johansen trace and maximum-eigenvalue tests.'],
+  [/^Cointegrating vectors/i, '<b>What it shows:</b> the estimated long-run relationships between the series.'],
+  [/^Adjustment/i, '<b>What it shows:</b> how fast each variable moves back towards the long-run relationship after a deviation.'],
+  [/^Long-run/i, '<b>What it shows:</b> the long-run relationship between the variables and how fast deviations from it are corrected.'],
+  [/^Bounds test/i, '<b>What we check:</b> whether a long-run relationship exists in levels, whatever the mix of stationary and non-stationary variables. <b>How:</b> the Pesaran-Shin-Smith bounds test.'],
+  [/^Step 1/i, '<b>What it shows:</b> the long-run regression in levels, the first step of the Engle-Granger procedure.'],
+  [/^Short-run equation|^Equation:/i, '<b>What it shows:</b> the estimates of one equation of the system.'],
+  [/^Parallel trends/i, '<b>What we check:</b> whether treated and control groups moved together before the treatment, which difference-in-differences needs. <b>How:</b> the pre-treatment differences and their test.'],
+  [/^Event study/i, '<b>What it shows:</b> the effect of the treatment in each period before and after it starts. Effects before the start should be near zero.'],
+  [/^Two-way fixed effects DiD/i, '<b>What it shows:</b> the difference-in-differences effect estimated with unit and period fixed effects.'],
+  [/^The 2 × 2 table of means/i, '<b>What it shows:</b> the mean outcome of the treated and control groups, before and after: the effect is the difference of the two differences.'],
+  [/^Group-time effects/i, '<b>What it shows:</b> the effect of the treatment for each group treated at the same time, in each period (Callaway-Sant\'Anna).'],
+  [/^Goodman-Bacon/i, '<b>What it shows:</b> which comparisons make up the two-way fixed-effects estimate and how much weight each gets. Large weights on comparisons of late against early treated groups make it unreliable.'],
+  [/^Not estimated/i, '<b>What it shows:</b> why this part could not be estimated.']
+];
+
+/* =====================================================================
+   4Cast Lab v6.3.3 (layer s633), Perry 22 Dec 2026, spec "after v6.3.2".
+   Part 1: the card look (C11, C15, C17). Each card of a tab gets its
+   header pieces marked as the band and a subtitle right after the title.
+   ===================================================================== */
+const S633 = { pending: 0 };
+const S633_FIX = [];   /* fixers run after every marking pass; each one is idempotent */
+function s633TitleOf(card) {
+  const h = card.querySelector(':scope > h3, :scope > .card-header-flex h3, :scope > h4');
+  if (!h) return '';
+  const k = h.cloneNode(true); k.querySelectorAll('button, .v41-help, .info-hint, select, .x47-algo').forEach(x => x.remove());
+  return k.textContent.replace(/\s+/g, ' ').trim();
+}
+function s633SubFor(card) {
+  if (card.dataset.s633sub) return card.dataset.s633sub;          // a card can set its own (the split test cards do)
+  if (card.id && S633_SUB[card.id]) return S633_SUB[card.id];
+  const t = s633TitleOf(card); if (!t) return '';
+  const m = S633_SUB_T.find(r => r[0].test(t)); return m ? m[1] : '';
+}
+function s633Mark(card) {
+  if (!card || card.closest('.card') !== card) return;
+  if (card.parentElement && card.parentElement.closest('.card')) return;   // nested cards keep a light look
+  const kids = Array.from(card.children);
+  // the header: an optional model tag, then the title (h3, h4 or the header row)
+  let i = 0; const pieces = [];
+  const hiddenKid = k => k.matches('script, style, template, input[type=hidden]') || (!k.matches('h3, h4, .card-header-flex, .v462-muot-title, .v462-cardtag') && getComputedStyle(k).display === 'none');
+  while (i < kids.length && (kids[i].matches('.v462-cardtag') || hiddenKid(kids[i]))) { if (kids[i].matches('.v462-cardtag') && getComputedStyle(kids[i]).display !== 'none') pieces.push(kids[i]); i++; }
+  // the Show / Measured-on bar some cards get before their header row moves below it
+  if (kids[i] && kids[i].matches('.x63-pibar')) {
+    const hr = kids.slice(i + 1).find(k => k.matches('h3, h4, .card-header-flex') || (k.tagName === 'DIV' && k.firstElementChild && k.firstElementChild.matches('h3')));
+    if (hr) { hr.insertAdjacentElement('afterend', kids[i]); return s633Mark(card); }
+  }
+  const isHeadRow = k => k && (k.matches('h3, h4, .card-header-flex, .v462-muot-title') || (k.tagName === 'DIV' && k.firstElementChild && k.firstElementChild.matches('h3') && /flex/.test(getComputedStyle(k).display)));
+  const head = isHeadRow(kids[i]) ? kids[i] : null;
+  if (!head) {
+    kids.forEach(k => k.classList.remove('s633-b', 's633-bfirst', 's633-blast'));
+    card.classList.add('s633-noband'); return;
+  }
+  card.classList.remove('s633-noband');
+  pieces.push(head);
+  const subs = Array.from(card.querySelectorAll(':scope > .s633-sub')); let sub = subs.shift() || null; subs.forEach(x => x.remove());
+  const text = s633SubFor(card);
+  if (text) {
+    if (!sub) { sub = document.createElement('div'); sub.className = 's633-sub'; }
+    if (head.nextElementSibling !== sub) head.insertAdjacentElement('afterend', sub);
+    if (sub.dataset.t !== text) { sub.innerHTML = text; sub.dataset.t = text; }
+    pieces.push(sub);
+  } else if (sub) { sub.remove(); }
+  kids.forEach(k => { if (!pieces.includes(k)) k.classList.remove('s633-b', 's633-bfirst', 's633-blast'); });
+  pieces.forEach((p, j) => { p.classList.add('s633-b'); p.classList.toggle('s633-bfirst', j === 0); p.classList.toggle('s633-blast', j === pieces.length - 1); });
+}
+function s633MarkAll() {
+  S633.pending = 0;
+  S633_FIX.forEach(f => { try { f(); } catch (e) { console.error('s633 fix ' + (f.name || ''), e); } });
+  document.querySelectorAll('.tab-panel .card').forEach(c => { try { s633Mark(c); } catch (e) { console.error('s633 mark ' + (c.id || ''), e && e.message); } });
+}
+function s633Soon() { if (S633.pending) return; S633.pending = setTimeout(s633MarkAll, 60); }
+(function () {
+  try {
+    const mo = new MutationObserver(muts => {
+      for (const m of muts) {
+        if (m.type === 'childList') { s633Soon(); return; }
+      }
+    });
+    const start = () => {
+      document.querySelectorAll('.tab-panel').forEach(p => mo.observe(p, { childList: true, subtree: true }));
+      const host = document.getElementById('tabData') && document.getElementById('tabData').parentElement;
+      if (host) mo.observe(host, { childList: true });            // tabs added later (Causality, Patterns, Python)
+      s633MarkAll();
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+    const oS = showTab;
+    showTab = function () { const r = oS.apply(this, arguments); try { document.querySelectorAll('.tab-panel').forEach(p => mo.observe(p, { childList: true, subtree: true })); s633Soon(); } catch (e) {} return r; };
+  } catch (e) { console.error('s633 look', e); }
+})();
+/* a closed "more" section, used by the cards below */
+function s633More(label, nodes, open) {
+  const d = document.createElement('details'); d.className = 's633-more'; if (open) d.open = true;
+  d.innerHTML = `<summary>${label}</summary><div class="s633-more-body"></div>`;
+  const b = d.querySelector('.s633-more-body'); (nodes || []).forEach(n => n && b.appendChild(n));
+  return d;
+}
+function s633Wrap(label, node, open) {
+  if (!node || !node.parentNode) return null;
+  if (node.parentElement && node.parentElement.classList.contains('s633-more-body')) return node.parentElement.parentElement;
+  const d = s633More(label, [], open); node.parentNode.insertBefore(d, node); d.querySelector('.s633-more-body').appendChild(node); return d;
+}
+
+/* =====================================================================
+   v6.3.3 part 2: "Is the model selected by CV really better?" becomes three
+   cards (C16), with clear titles (C13, C14), the Reality Check / SPA
+   explanation (C14) and consistent Model Confidence Set texts (C18).
+   Card 1 stays the original card (#v46EvalCard, so every reader of
+   #v46EvalOutput keeps working); cards 2 and 3 receive the pieces of
+   #x49SnoopTest and #x49SnoopCv each time those are drawn.
+   ===================================================================== */
+function s633Esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]); }
+function s633F(v, d) { return Number.isFinite(v) ? v.toFixed(d == null ? 3 : d) : 'n/a'; }
+function s633P(p) { return Number.isFinite(p) ? (p < 0.001 ? '< 0.001' : p.toFixed(3)) : 'n/a'; }
+function s633BoxHTML(html) { return `<div class="v46-note x63-interp x63-keepout s633-ownbox">${typeof x63BoxHead === 'function' ? x63BoxHead() : ''}<div class="x63-ib">${html}</div></div>`; }
+
+/* ---------- C14: the Reality Check / SPA explanation, with the run's numbers ---------- */
+function s633RcExplain(R, where) {
+  const D = R.D, S = R.spa, nb = D.models.length;
+  const best = S.dbar.indexOf(Math.max.apply(null, S.dbar.filter(Number.isFinite)));
+  const bestL = s633Esc((D.models[best] || {}).label || '');
+  const benchLab = where === 'cv' ? (D.benchLabel || '') : (D.bench ? D.bench.label : '');
+  const bm = /probability ([\d.]+)/.exec(benchLab); const b = bm ? parseFloat(bm[1]) : NaN;
+  const isC = !!D.isC, cv = where === 'cv';
+  const rowsTxt = cv ? `the out-of-fold predictions of the ${R.n} training rows (each row scored by the model of the fold that left it out)` : `the ${R.n} Test Set rows`;
+  const lossName = (D.LI && D.LI.name) || (isC ? 'Brier' : 'squared error');
+  const P = [];
+  P.push(`<p><b>Why.</b> With ${nb} models tried, the best one can look good just by luck. These two tests ask whether at least one model really beats the naive forecast, once we allow for having picked the best of ${nb}.</p>`);
+  P.push(`<p><b>Where each step happens.</b> The models${isC && Number.isFinite(b) ? ` and the naive forecast's ${b.toFixed(3)} (the share of 1s in the training set)` : ' and the naive forecast'} come from the training set. All the comparisons and the bootstrap use only ${rowsTxt}, which the models had not seen.</p>`);
+  if (isC && Number.isFinite(b)) {
+    const e1 = (b - 1) * (b - 1), e0 = b * b;
+    P.push(`<p><b>How, on one row.</b> The naive forecast gives every row the probability ${b.toFixed(3)}. The error of a probability is (probability − what happened)², the Brier score. Example: a model gives 0.80. If the row is 1, the model's error is (0.80 − 1)² = 0.040 and the naive forecast's (${b.toFixed(3)} − 1)² = ${e1.toFixed(3)}: the model gains ${(e1 - 0.04).toFixed(3)}. If the row is 0, the model's error is 0.80² = 0.640 and the naive forecast's ${b.toFixed(3)}² = ${e0.toFixed(3)}: the model gains ${(e0 - 0.64).toFixed(3)}, a loss. The gain of a model is the naive forecast's error minus the model's error.</p>`);
+  } else {
+    P.push(`<p><b>How, on one row.</b> The loss of a forecast on a row is its ${s633Esc(lossName)}. The gain of a model on that row is the loss of the naive forecast (${s633Esc(benchLab.replace(/^Benchmark:\s*/, ''))}) minus the model's loss: positive when the model did better.</p>`);
+  }
+  P.push(`<p><b>The test.</b> Each model's gains are averaged over all the rows, and the largest mean gain of the ${nb} is kept. The bootstrap then draws the rows again at random ${(R.B || 0).toLocaleString()} times (B, the setting above; with fewer than 500 rows at least 5,000${R.block > 1 ? '; the block length keeps neighbouring rows together, as a time series needs' : ''}), with each model's gains first shifted to a mean of zero, as if no model were better, and records how large the largest mean gain gets by luck alone. The p-value is the share of those draws in which luck reaches the gain actually seen. It works like a t-test, with the bootstrap in place of the formula.</p>`);
+  P.push(`<p><b>The two tests.</b> White's Reality Check is the original. Hansen's SPA divides each gain by its noise and does not let clearly bad models dilute the test, so it is more reliable; prefer it when the two disagree.</p>`);
+  const sig = S.spa.p < 0.05, sigRc = S.rc.p < 0.05;
+  P.push(`<p class="x63-mean"><b>What it means here.</b> Reality Check p ${s633P(S.rc.p)}, SPA test p ${s633P(S.spa.p)}: ${sig ? `at least one model really beats the naive forecast, even after allowing for all ${nb} models tried.` : `no model beats the naive forecast clearly enough once all ${nb} models are allowed for.`}${sig !== sigRc ? ' The two tests disagree; follow the SPA test.' : ''} The model with the largest average advantage over the benchmark here is <b>${bestL}</b>.</p>`);
+  if (!cv) P.push(`<p><b>What it does not say.</b> ${isC ? 'The naive forecast gives every row the same probability, so almost any sensible model beats it and a small p-value here is expected. ' : ''}Whether the best model is really better than the other models is the question of the next card, "Which models are as good as the best one?" (the Model Confidence Set).</p>`);
+  return s633BoxHTML(P.join(''));
+}
+
+/* ---------- C18: one consistent sentence about the Model Confidence Set ---------- */
+function s633McsLine(R) {
+  const D = R.D, M = R.mcs, a = 1 - X49S.level, lvl = Math.round(X49S.level * 100);
+  const names = D.models.map(m => m.label);
+  const inSet = D.models.map((m, i) => M.pvalues[i] >= a);
+  const mean = R.mcsMean || [];
+  const finite = mean.filter(Number.isFinite);
+  const bestV = finite.length ? Math.min.apply(null, finite) : NaN;
+  const bestI = mean.indexOf(bestV);
+  const sel = D.models.findIndex(m => m.sel);
+  const hv = D.models.map((m, i) => inSet[i] && i !== bestI && bestV > 0 && mean[i] > 2 * bestV);
+  const close = D.models.map((m, i) => inSet[i] && i !== bestI && !hv[i]);
+  const nIn = inSet.filter(Boolean).length, nb = D.models.length;
+  const L = a => a.map(s => `<b>${s633Esc(s)}</b>`); const and = a => a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+  const closeN = names.filter((n, i) => close[i]), hvN = names.filter((n, i) => hv[i]);
+  let s = `${nIn} of the ${nb} models are in the ${lvl}% set. `;
+  if (bestI >= 0) s += bestI === sel ? `The best on these rows is <b>${s633Esc(names[bestI])}</b>, which is also the model selected by CV. ` : `The best on these rows is <b>${s633Esc(names[bestI])}</b>. `;
+  if (closeN.length) s += `${closeN.length === 1 ? 'The only model really close to it is' : 'The models really close to it are'} ${and(L(closeN))}${sel >= 0 && close[sel] ? (closeN.length === 1 ? ', the one selected by CV' : ' (one of them selected by CV)') : ''}. `;
+  else s += 'No other model is really close to it. ';
+  if (hvN.length) s += `The other ${hvN.length === 1 ? 'one' : hvN.length} (${and(L(hvN))}) ${hvN.length === 1 ? 'is' : 'are'} in only because ${hvN.length === 1 ? 'its' : 'their'} losses vary too much from row to row to tell ${hvN.length === 1 ? 'it' : 'them'} apart, not because ${hvN.length === 1 ? 'it is' : 'they are'} close to the best: mean loss more than twice the best. `;
+  if (sel >= 0 && !inSet[sel]) s += `The model selected by CV, <b>${s633Esc(names[sel])}</b>, is not in the set: on these rows it is worse than the best. `;
+  return s.trim();
+}
+
+(function () {
+  try {
+    const oR = x49ResultHTML;
+    x49ResultHTML = function (R, where) {
+      const html = oR.apply(this, arguments);
+      try {
+        if (!R || !R.D || typeof html !== 'string' || html.indexOf('x49-test') < 0) return html;
+        const d = document.createElement('div'); d.innerHTML = html;
+        const fr = Array.from(d.children);
+        fr.forEach(n => {
+          if (!n.classList) return;
+          const title = n.querySelector(':scope > .x49-test-title b');
+          if (n.classList.contains('x49-test') && title && /Reality Check and SPA/.test(title.textContent)) {
+            n.classList.add('s633-rc');
+            const t = n.querySelector(':scope > .x49-test-title');
+            t.innerHTML = `<b>${where === 'cv' ? 'On the out-of-fold predictions of the training set' : 'On the Test Set'}: White's Reality Check and Hansen's SPA test</b>`;
+            n.querySelectorAll('.x49-tag').forEach(x => x.remove());
+            const note = Array.from(n.querySelectorAll('.v46-note')).find(x => /largest average advantage over the benchmark/.test(x.textContent));
+            if (note && R.spa) { const w = document.createElement('div'); w.innerHTML = s633RcExplain(R, where); note.replaceWith(w.firstElementChild); }
+          } else if (n.classList.contains('x49-test') && title && /Model Confidence Set/.test(title.textContent)) {
+            n.classList.add('s633-mcs');
+            const ts = n.querySelectorAll(':scope > .x49-test-title');
+            const t = ts[0];
+            if (t) { const selEl = t.querySelector('select'); t.innerHTML = `<b>${where === 'cv' ? 'On the out-of-fold predictions of the training set' : 'On the Test Set'}:</b><span>the models in the set with</span>`; if (selEl) t.appendChild(selEl); t.insertAdjacentHTML('beforeend', '<span>confidence</span>'); }
+            if (ts[1] && R.mcs) { ts[1].innerHTML = s633McsLine(R); ts[1].classList.add('s633-mcsline'); }
+            n.querySelectorAll('.x49-tag').forEach(x => x.remove());
+            n.querySelectorAll(':scope > .v46-note').forEach(x => x.classList.add('s633-mcsnote'));
+          } else if (n.classList.contains('x63-snoop')) {
+            n.classList.add('s633-mcswarn');
+          } else if (n.classList.contains('x63-llrob')) {
+            n.querySelectorAll('.x49-tag').forEach(x => x.remove());
+            const t = n.querySelector('.x49-test-title'); if (t) t.remove();
+          } else if (n.classList.contains('v46-note') && /^\s*Loss:/.test(n.textContent)) {
+            n.classList.add('s633-loss');
+          }
+        });
+        return d.innerHTML;
+      } catch (e) { console.error('s633 x49', e); return html; }
+    };
+  } catch (e) { console.error('s633 x49 wrap', e); }
+})();
+
+/* the "Advantage" help: the sign, in plain words */
+(function () {
+  try {
+    const h = V41_HELP.find(x => x.title === 'Advantage of the selected model');
+    if (h) h.text = 'How much better the model selected by CV is than the model in that row: its score minus the other model\'s, in the metric for tuning and selection (Test Set in the main table, CV folds in "The same test on the CV folds"). For a loss (Brier, log loss, RMSE, MAE, MAPE) the sign is reversed, so <b>positive means the model selected by CV did better</b> and <b>negative means the model in that row did better</b> on these rows. A negative advantage with the verdict "tied" means that model scored a little higher, but not by more than chance could explain.';
+  } catch (e) {}
+})();
+
+/* ---------- C13: card 1's interpretation names the models with a negative advantage ---------- */
+(function () {
+  try {
+    const e = X63_A19.find(x => x.k === 'eval'); if (!e) return;
+    const o = e.fn;
+    e.fn = function () {
+      const r = o.apply(this, arguments);
+      try {
+        const E = V46.eval; if (!r || !E || !E.rows) return r;
+        const neg = E.rows.filter(x => !x.isBench && Number.isFinite(x.adv) && x.adv < 0 && x.verdict === 'tied').map(x => `<b>${s633Esc(x.label)}</b>`);
+        if (neg.length) {
+          const and = a => a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
+          r.mean = (r.mean || '') + ` On the Test Set ${and(neg)} scored slightly higher than ${s633Esc(E.selLabel)} (negative advantage), but ${neg.length === 1 ? 'the difference is' : 'no difference is'} significant: the model chosen by CV is neither better nor worse than ${neg.length === 1 ? 'it' : 'them'} on the Test Set.`;
+        }
+      } catch (err) {}
+      return r;
+    };
+  } catch (e) { console.error('s633 eval a19', e); }
+})();
+
+/* ---------- C16: the three cards ---------- */
+const S633E = { order: 0 };
+function s633EvalShell(id, title, slots) {
+  let c = document.getElementById(id);
+  if (!c) {
+    c = document.createElement('div'); c.className = 'card s633-evalpart'; c.id = id;
+    c.innerHTML = `<h3><span class="x49-tag s633-tag">TEST</span> <span class="s633-ttl">${title}</span></h3>` + slots.map(s => s[1] ? `<details class="s633-more"><summary>${s[1]}</summary><div class="s633-more-body"><div class="s633-slot" data-slot="${s[0]}"></div></div></details>` : `<div class="s633-slot" data-slot="${s[0]}"></div>`).join('');
+  }
+  return c;
+}
+function s633Slot(c, k) { return c.querySelector(`.s633-slot[data-slot="${k}"]`); }
+function s633EvalFix() {
+  const c1 = document.getElementById('v46EvalCard'); if (!c1) return;
+  const E = V46.eval;
+  const nb = (ensembleResultsData || []).length;
+  const c2 = s633EvalShell('s633RcCard', 'Does any model really beat the naive forecast?', [['ctl'], ['rc'], ['rccv', 'The same test on the CV folds'], ['rob', 'Robustness: the same tests on the log loss']]);
+  const c3 = s633EvalShell('s633McsCard', 'Which models are as good as the best one?', [['mcs'], ['warn'], ['mcsnotes', 'Method details'], ['mcscv', 'The same test on the CV folds']]);
+  if (c1.nextElementSibling !== c2) c1.insertAdjacentElement('afterend', c2);
+  if (c2.nextElementSibling !== c3) c2.insertAdjacentElement('afterend', c3);
+  const snoop = document.getElementById('x49Snoop');
+  const on = c1.style.display !== 'none' && !!snoop;
+  const disp = on ? '' : 'none';
+  if (c2.style.display !== disp) c2.style.display = disp;
+  if (c3.style.display !== disp) c3.style.display = disp;
+  c1.classList.add('s633-eval1');
+  // card 1: title and subtitle with the run's names
+  if (E && E.selLabel) {
+    const h = c1.querySelector(':scope > h3');
+    const want = `Is ${s633Esc(E.selLabel)} (chosen by CV) better than each of the other models?`;
+    if (h) {
+      let sp = h.querySelector('.s633-ttl');
+      if (!sp) { Array.from(h.childNodes).forEach(n => { if (n.nodeType === 3) n.remove(); }); sp = document.createElement('span'); sp.className = 's633-ttl'; h.insertBefore(sp, h.firstChild); const tg = document.createElement('span'); tg.className = 'x49-tag s633-tag'; tg.textContent = 'TEST'; h.insertBefore(tg, sp); sp.insertAdjacentText('beforebegin', ' '); }
+      if (sp.innerHTML !== want) sp.innerHTML = want;
+    }
+    const sub = `<b>What we check:</b> CV picked ${s633Esc(E.selLabel)} as the best model on the training set. Is it really better than each other model on the Test Set, or is the difference just noise? <b>How:</b> each row compares the two models on the same ${E.n} Test Set rows (${s633Esc((typeof x49MainTest === 'function' ? x49MainTest(E).title : 'paired test'))} for the ${s633Esc(E.short)}).`;
+    if (c1.dataset.s633sub !== sub) c1.dataset.s633sub = sub;
+    // the frame title of the main test, with the chosen model's own score
+    const fr = c1.querySelector('#v46EvalOutput > .x49-test > .x49-test-title');
+    if (fr && !fr.dataset.s633) {
+      const tn = (fr.querySelector('b') || {}).textContent || 'Test';
+      fr.innerHTML = `<b>On the Test Set: ${s633Esc(tn)} (${s633Esc(E.short)})</b> <span class="s633-ftsub">${s633Esc(E.selLabel)}, the model chosen by CV: Test Set ${s633Esc(E.short)} <b>${typeof v46EvalFmt === 'function' ? v46EvalFmt(E.vSel, E) : s633F(E.vSel)}</b></span>`;
+      fr.dataset.s633 = '1';
+    }
+    // the method note of the main test: closed underneath
+    const out = document.getElementById('v46EvalOutput');
+    const note = out && Array.from(out.children).find(n => n.classList.contains('v46-note') && /^\s*Test:/.test(n.textContent));
+    if (note) s633Wrap('Method details', note);
+    const cvd = out && out.querySelector(':scope > details.v46-cvcmp > summary');
+    if (cvd && !cvd.dataset.s633) { const hb = cvd.querySelector('.v41-help'); cvd.textContent = 'The same test on the CV folds (corrected resampled t-test) '; if (hb) cvd.appendChild(hb); cvd.dataset.s633 = '1'; }
+  }
+  const tl2 = c2.querySelector('.s633-ttl'), want2 = `Does any model really beat the naive forecast, allowing for all ${nb} models tried?`;
+  if (tl2 && tl2.textContent !== want2) tl2.textContent = want2;
+  const sub2 = `<b>What we check:</b> with ${nb} models tried, the best one can look good just by luck. Does at least one model really beat the naive forecast${E && E.isC ? ' (the same probability, the share of 1s in the training set, for every row)' : ''}, once we allow for having picked the best of ${nb}? <b>How:</b> it works like a t-test, with the bootstrap of the Test Set rows in place of the formula.`;
+  if (c2.dataset.s633sub !== sub2) c2.dataset.s633sub = sub2;
+  const sub3 = '<b>What we check:</b> which models the data cannot tell apart from the best one. The set keeps every model that is not clearly worse; a model left out is worse than the best. <b>How:</b> the worst model is removed step by step until the models left cannot be told apart (Model Confidence Set, bootstrap of the Test Set rows).';
+  if (c3.dataset.s633sub !== sub3) c3.dataset.s633sub = sub3;
+  if (!on) return;
+  // move the freshly drawn pieces
+  const route = (from, n) => {
+    if (n.classList.contains('s633-rc')) return from === 'T' ? 'rc' : 'rccv';
+    if (n.classList.contains('s633-mcs')) return from === 'T' ? 'mcs' : 'mcscv';
+    if (n.classList.contains('s633-mcswarn')) return from === 'T' ? 'warn' : 'mcscv';
+    if (n.classList.contains('x63-llrob')) return 'rob';
+    if (n.classList.contains('s633-loss') || n.classList.contains('x63-uinote')) return from === 'T' ? 'mcsnotes' : 'mcscv';
+    return from === 'T' ? 'rc' : 'rccv';
+  };
+  const take = (from, src, cards) => {
+    if (!src || !src.children.length) return;
+    // a fresh drawing: drop what was moved from this source before
+    cards.forEach(c => c.querySelectorAll(`[data-s633from="${from}"]`).forEach(x => x.remove()));
+    Array.from(src.children).forEach(n => {
+      const k = route(from, n); const c = /^(rc|rccv|rob|ctl)$/.test(k) ? c2 : c3; const slot = s633Slot(c, k); if (!slot) return;
+      n.dataset.s633from = from; n.dataset.s633ord = String(++S633E.order); slot.appendChild(n);
+    });
+  };
+  take('T', document.getElementById('x49SnoopTest'), [c2, c3]);
+  take('C', document.getElementById('x49SnoopCv'), [c2, c3]);
+  const ctl = snoop.querySelector(':scope > .x49-snoopctl');
+  if (ctl) { c2.querySelectorAll('[data-s633from="S"]').forEach(x => x.remove()); ctl.dataset.s633from = 'S'; ctl.dataset.s633ord = String(++S633E.order); s633Slot(c2, 'ctl').appendChild(ctl); }
+  // the MCS method notes go with the method details
+  c3.querySelectorAll('.s633-slot[data-slot="mcs"] .s633-mcs > .s633-mcsnote').forEach(n => { const s = s633Slot(c3, 'mcsnotes'); n.dataset.s633from = 'T'; s.insertBefore(n, s.firstChild); });
+  // empty closed sections are hidden
+  [c2, c3].forEach(c => c.querySelectorAll(':scope > details.s633-more').forEach(d => { const e = !d.querySelector('.s633-slot').children.length; if (d.hidden !== e) d.hidden = e; }));
+}
+S633_FIX.push(s633EvalFix);
+
+/* the report reads #v46EvalOutput as it was: put the pieces back while it is built */
+function s633EvalUnsplit() {
+  const T = document.getElementById('x49SnoopTest'), C = document.getElementById('x49SnoopCv'), S = document.getElementById('x49Snoop');
+  const moved = Array.from(document.querySelectorAll('#s633RcCard [data-s633from], #s633McsCard [data-s633from]')).sort((a, b) => (+a.dataset.s633ord) - (+b.dataset.s633ord));
+  moved.forEach(n => {
+    const f = n.dataset.s633from;
+    if (f === 'S' && S) { const t = document.getElementById('x49SnoopTest'); S.insertBefore(n, t || null); }
+    else if (f === 'T' && T) T.appendChild(n); else if (f === 'C' && C) C.appendChild(n);
+  });
+  // the MCS notes back inside their frame
+  if (T) T.querySelectorAll(':scope > .s633-mcsnote').forEach(n => { const fr = T.querySelector(':scope > .s633-mcs'); if (fr) fr.appendChild(n); });
+}
+(function () {
+  try {
+    const oB = buildResultsReport;
+    buildResultsReport = function () {
+      try { s633EvalUnsplit(); } catch (e) {}
+      try { return oB.apply(this, arguments); } finally { setTimeout(() => { try { s633EvalFix(); } catch (e) {} }, 0); }
+    };
+  } catch (e) { console.error('s633 report wrap', e); }
+})();
+
+/* ---------- C18: the Model Confidence Set interpretation (how it works, how to read it, what it means) ---------- */
+(function () {
+  try {
+    const e = X63_A19.find(x => x.k === 'mcs'); if (!e) return;
+    e.fn = function () {
+      const t = document.querySelector('#s633McsCard .s633-slot[data-slot="mcs"] table.x49-snooptbl') || Array.from(document.querySelectorAll('#x49SnoopTest table.x49-snooptbl')).find(x => /MCS p-value/.test(x63Head(x).join('|')));
+      if (!t) return null;
+      const fr = t.closest('.x49-test'); if (!fr) return null;
+      const lvl = Math.round(X49S.level * 100), cut = (1 - X49S.level).toFixed(2);
+      const nb = (ensembleResultsData || []).length;
+      const see = `<b>How it works.</b> Start with all ${nb} models. Test whether they are all equally good. If not, remove the worst one. Repeat until the models left cannot be told apart: those models are the set. The ${lvl}% means that the set contains the truly best model with ${lvl}% probability. ` +
+        `<b>How to read the table.</b> Each row: a model, its mean loss on the Test Set (lower is better) and its MCS p-value. A p-value of ${cut} or more means the model stays in the set; below ${cut} it was removed. "in (high variance)": the model was not removed only because its losses vary too much from row to row, not because it is close to the best.`;
+      const line = fr.querySelector('.s633-mcsline');
+      return { anchor: fr, where: 'inside', see, mean: line ? line.innerHTML : '' };
+    };
+  } catch (e) { console.error('s633 mcs a19', e); }
+})();
+/* the B field shows the number of resamples actually used */
+S633_FIX.push(function s633BField() {
+  try {
+    if (X49S.Buser || !X49S.lastB) return;
+    const inp = document.querySelector('#s633RcCard .x49-snoopctl input[type="number"]');
+    if (inp && document.activeElement !== inp && String(inp.value) !== String(X49S.lastB)) inp.value = X49S.lastB;
+  } catch (e) {}
+});
+
+/* the orange note repeated the line above the table: only its other remarks stay */
+S633_FIX.push(function s633McsWarn() {
+  document.querySelectorAll('#s633McsCard .s633-mcswarn').forEach(w => {
+    Array.from(w.children).forEach(d => { if (/in the set because (their|its) losses are too variable/.test(d.textContent) && !d.hidden) d.hidden = true; });
+    const vis = Array.from(w.children).some(d => !d.hidden); const want = vis ? '' : 'none'; if (w.style.display !== want) w.style.display = want;
+  });
+});
+
+/* =====================================================================
+   v6.3.3 part 3: app-wide fixes.
+   C4 row counts; C6 the Variables box; C7 no Class Scatter card; C8 no Core
+   view; C10 help texts never cover their "?"; C12 the thresholds table
+   explained; C21 the matrix model's ROC curve always shown; C22 the page
+   does not jump when the threshold moves; C23 no second ROC card in
+   classification.
+   ===================================================================== */
+
+/* ---------- C4: a table whose header row sits in the body: the header is not a row ---------- */
+(function () {
+  try {
+    x63Rows = function (tb) {
+      if (!tb || !tb.tBodies[0]) return [];
+      let rows = Array.from(tb.tBodies[0].rows);
+      const hasHead = tb.tHead && tb.tHead.rows.length;
+      if (!hasHead && rows.length && rows[0] === tb.rows[0]) rows = rows.slice(1);   // x63Head reads this row as the header
+      return rows.map(x63Cells);
+    };
+  } catch (e) { console.error('s633 rows', e); }
+})();
+
+/* ---------- C6: "Variables: 11 (target 1, predictors 9, identifier 1)" ---------- */
+function s633VarsBox() {
+  try {
+    const el = document.getElementById('varsCountDisplay'); if (!el || !rawData || !rawData.length) return;
+    const cols = Object.keys(rawData[0]);
+    const tcol = document.getElementById('targetSelect') ? document.getElementById('targetSelect').value : '';
+    const hasT = !!tcol && cols.includes(tcol);
+    const ids = cols.filter(c => c !== tcol && (typeof isMetaColumn === 'function' ? isMetaColumn(c) : false)).length;
+    const pred = cols.length - (hasT ? 1 : 0) - ids;
+    const parts = [];
+    if (hasT) parts.push('target 1');
+    parts.push(`predictor${pred === 1 ? '' : 's'} ${pred}`);
+    if (ids) parts.push(`identifier${ids === 1 ? '' : 's'} ${ids}`);
+    const html = `${cols.length.toLocaleString()} <span class="s633-vb">(${parts.join(', ')})</span>`;
+    if (el.innerHTML !== html) el.innerHTML = html;
+  } catch (e) { console.error('s633 vars box', e); }
+}
+(function () {
+  try {
+    const o = updateDatasetDimensionDisplay;
+    updateDatasetDimensionDisplay = function () { const r = o.apply(this, arguments); s633VarsBox(); return r; };
+    document.addEventListener('change', e => { if (e.target && (e.target.id === 'targetSelect' || e.target.closest && e.target.closest('#metaVarChecklist'))) setTimeout(s633VarsBox, 50); }, true);
+  } catch (e) { console.error('s633 vars wrap', e); }
+})();
+
+/* ---------- C8: only AutoML and Expert ---------- */
+(function () {
+  try {
+    const o = w44SetView;
+    w44SetView = function (v, save) { if (v === 'core') v = 'expert'; return o.call(this, v, save); };
+    const toExpert = () => { try { if (document.body.classList.contains('view-core')) o.call(window, 'expert', true); } catch (e) {} };
+    window.addEventListener('load', () => { toExpert(); setTimeout(toExpert, 500); setTimeout(toExpert, 2500); });
+    // the welcome screen: "Learn ML step by step" = Expert with Guide me
+    const oW = a58WelcomeOpen;
+    a58WelcomeOpen = function () {
+      const r = oW.apply(this, arguments);
+      try {
+        const w = document.getElementById('a58Welcome'); if (!w) return r;
+        const s = w.querySelector('.a58-wels'); if (s) s.textContent = 'How would you like to start? You can change this at any time with AutoML / Expert at the top.';
+        const b = w.querySelector('.a58-choice[data-v="core"]');
+        if (b) {
+          const v = b.querySelector('.a58-view'); if (v) v.textContent = 'Expert + Guide me';
+          const sp = Array.from(b.querySelectorAll('span')).find(x => /essentials with short explanations/i.test(x.textContent)); if (sp) sp.textContent = 'Every analysis, with a guide that walks you through it step by step. Ideal for courses.';
+          const last = b.querySelector('.a58-last'); if (last) last.remove();
+          b.addEventListener('click', () => setTimeout(() => { try { if (typeof x63GuideStart === 'function') x63GuideStart(0); else { const g = document.getElementById('x63GuideMe'); if (g) g.click(); } } catch (e) {} }, 400));
+        }
+      } catch (e) { console.error('s633 welcome', e); }
+      return r;
+    };
+  } catch (e) { console.error('s633 core', e); }
+})();
+
+/* ---------- C10: a help text opens next to its "?" and never covers it, at any text size or zoom ---------- */
+(function () {
+  try {
+    v41ShowPop = function (anchor, pin) {
+      const p = v41PopEl();
+      const c = v41PopContent(anchor);
+      p.innerHTML = `<div class="v41-pop-head"><span class="v41-pop-title">${v41Esc(c.title)}</span><span class="v41-pop-pin">PINNED · ESC</span></div>${c.html}`;
+      V41_POP.anchor = anchor; V41_POP.pinned = !!pin;
+      p.classList.toggle('pinned', !!pin);
+      document.querySelectorAll('.v41-open').forEach(x => x.classList.remove('v41-open'));
+      anchor.classList.add('v41-open');
+      p.classList.add('show');
+      // the body may be zoomed (Text size): positions are set in the body's own units
+      const z = parseFloat(getComputedStyle(document.body).zoom) || parseFloat(document.body.style.zoom) || 1;
+      const W = window.innerWidth, H = window.innerHeight, M = 12, G = 8;
+      const r = anchor.getBoundingClientRect();                         // screen pixels
+      p.style.maxHeight = ''; p.style.overflowY = ''; p.style.left = '0px'; p.style.top = '0px';   // measured at the corner, at its natural width
+      p.style.maxWidth = Math.min(360, (W - 2 * M) / z) + 'px';
+      let w = p.offsetWidth * z, h = p.offsetHeight * z;               // screen pixels
+      let left, top;
+      const below = H - r.bottom - G - M, above = r.top - G - M, right = W - r.right - G - M, leftSp = r.left - G - M;
+      if (h <= below) { top = r.bottom + G; left = r.left + r.width / 2 - 24; }
+      else if (h <= above) { top = r.top - G - h; left = r.left + r.width / 2 - 24; }
+      else if (w <= right) { left = r.right + G; top = Math.min(Math.max(M, r.top + r.height / 2 - h / 2), H - M - h); }
+      else if (w <= leftSp) { left = r.left - G - w; top = Math.min(Math.max(M, r.top + r.height / 2 - h / 2), H - M - h); }
+      else {                                                              // no room anywhere: the larger side, with a scroll bar
+        const useBelow = below >= above;
+        const avail = Math.max(120, useBelow ? below : above);
+        p.style.maxHeight = (avail / z) + 'px'; p.style.overflowY = 'auto';
+        h = p.offsetHeight * z;
+        top = useBelow ? r.bottom + G : r.top - G - h; left = r.left + r.width / 2 - 24;
+      }
+      if (left + w > W - M) left = W - M - w;
+      if (left < M) left = M;
+      top = Math.max(M, top);
+      p.style.left = (left / z) + 'px'; p.style.top = (top / z) + 'px';
+    };
+  } catch (e) { console.error('s633 pop', e); }
+})();
+
+/* ---------- C12: each column of "Thresholds, costs and calibration by model" has its own help ---------- */
+(function () {
+  try {
+    const add = [
+      { title: 'Threshold (decision threshold)', cat: 'Metrics', terms: ['threshold'], text: 'The probability above which the model says "1". Rows with a predicted probability at or above it are classified as 1, the others as 0. It is set in "3. Probability Cutoff" (the slider or a rule).' },
+      { title: 'Rule (how the threshold was chosen)', cat: 'Metrics', terms: ['rule'], text: 'How the threshold of this model was chosen: by hand with the slider, or by a rule chosen on the training set (0.5, balanced accuracy, best F1, F-beta, MCC, prevalence, target sensitivity, minimum cost).' },
+      { title: 'Cost per case', cat: 'Metrics', terms: ['train cost / case', 'test set cost / case', 'cost / case'], text: 'The mean cost of the model\'s mistakes per row: (cost of a false positive × number of false positives + cost of a false negative × number of false negatives) ÷ number of rows. The costs are set in "3. Probability Cutoff", Misclassification costs. <b>With both costs at 1, the cost per case is simply the share of wrong predictions</b> (1 − accuracy). Lower is better. "Train" uses the training rows, "Test Set" the rows the model did not see.' },
+      { title: 'Test Set Brier score', cat: 'Metrics', terms: ['test set brier'], text: 'How close the predicted probabilities are to what happened, on the Test Set: the mean of (probability − actual)², where actual is 1 or 0. 0 is perfect; lower is better. It does not depend on the threshold.' },
+      { title: 'Test Set PR-AUC', cat: 'Metrics', terms: ['test set pr-auc'], text: 'How well the model finds the 1s without many false alarms, on the Test Set: the area under the precision-recall curve (average precision). 1 is perfect; higher is better. A model that guesses scores about the share of 1s, so compare it with that share. It does not depend on the threshold.' }
+    ];
+    add.forEach(h => { const i = V41_HELP.length; V41_HELP.push(h); (h.terms || []).forEach(t => V41_HELP_TERMS.push({ term: t.toLowerCase(), idx: i })); });
+    V41_HELP_TERMS.sort((a, b) => b.term.length - a.term.length);
+  } catch (e) { console.error('s633 thr help', e); }
+})();
+S633_FIX.push(function s633ThrNote() {
+  const c = document.getElementById('v452ThrCard'); if (!c || c.style.display === 'none') return;
+  const fp = parseFloat((document.getElementById('costFP') || {}).value), fn = parseFloat((document.getElementById('costFN') || {}).value);
+  if (!Number.isFinite(fp) || !Number.isFinite(fn)) return;
+  const txt = `Costs in force: a false positive costs ${fp}, a false negative ${fn} (set in "3. Probability Cutoff", Misclassification costs).` + (fp === 1 && fn === 1 ? ' With both at 1, the cost per case is the share of wrong predictions.' : '');
+  let n = c.querySelector('.s633-thrcost');
+  if (!n) { n = document.createElement('div'); n.className = 'x47-explain s633-thrcost'; const tc = c.querySelector('.table-container'); if (!tc) return; tc.insertAdjacentElement('beforebegin', n); }
+  if (n.textContent !== txt) n.textContent = txt;
+});
+(function () {
+  try {
+    const e = X63_A19.find(x => x.k === 'thr'); if (!e) return;
+    const o = e.fn;
+    e.fn = function () {
+      const r = o.apply(this, arguments);
+      try {
+        if (!r) return r;
+        const fp = parseFloat((document.getElementById('costFP') || {}).value), fn = parseFloat((document.getElementById('costFN') || {}).value);
+        if (Number.isFinite(fp) && Number.isFinite(fn)) r.mean = (r.mean || '') + ` The costs are ${fp} for a false positive and ${fn} for a false negative${fp === 1 && fn === 1 ? ', so the cost per case is the share of wrong predictions' : ''}; change them in "3. Probability Cutoff".`;
+      } catch (err) {}
+      return r;
+    };
+  } catch (e) {}
+})();
+
+/* ---------- C21: the curve of the model in the matrix is always shown ---------- */
+function s633RocFocusKey() { try { const s = document.getElementById('v46RocFocus'); return (s && s.value) || V46.roc.focusKey || null; } catch (e) { return null; } }
+(function () {
+  try {
+    const oA = v46RocApplyHidden;
+    v46RocApplyHidden = function () {
+      const k = s633RocFocusKey(); if (k) V46.roc.hidden.delete(k);
+      const r = oA.apply(this, arguments);
+      document.querySelectorAll('.v46-lgchip').forEach(b => { const lock = b.dataset.key === k; b.classList.toggle('s633-lock', lock); if (lock) b.title = 'The model in the confusion matrix: its curve always stays'; else if (b.title && /always stays/.test(b.title)) b.title = ''; });
+      return r;
+    };
+    const oT = v46RocToggle;
+    v46RocToggle = function (key) { if (key === s633RocFocusKey()) { v46RocApplyHidden(); return; } return oT.apply(this, arguments); };
+  } catch (e) { console.error('s633 roc', e); }
+})();
+S633_FIX.push(function s633RocLock() {
+  const k = s633RocFocusKey(); if (!k || typeof V46 === 'undefined' || !V46.roc) return;
+  const chip = document.querySelector(`.v46-lgchip[data-key="${CSS.escape(k)}"]`);
+  if (V46.roc.hidden.has(k) || (chip && !chip.classList.contains('s633-lock'))) v46RocApplyHidden();
+});
+
+/* ---------- C22: a redraw that changes nothing keeps the cards as they are ---------- */
+function s633Stable(fnName, outId) {
+  try {
+    const o = window[fnName]; if (typeof o !== 'function') return;
+    const st = { raw: null };
+    window[fnName] = function () {
+      const out = document.getElementById(outId);
+      const keep = out ? Array.from(out.childNodes) : null;
+      const r = o.apply(this, arguments);
+      try {
+        if (out) {
+          const raw = out.innerHTML;
+          if (st.raw !== null && raw === st.raw && keep && keep.length) out.replaceChildren(...keep);   // same drawing: the enhanced one stays
+          else st.raw = raw;
+        }
+      } catch (e) {}
+      return r;
+    };
+  } catch (e) { console.error('s633 stable ' + fnName, e); }
+}
+s633Stable('x491OfRender', 'x491OfOut');
+
+/* ---------- C23: in classification the ROC is in "Interactive ROC, Threshold and Cost" ---------- */
+S633_FIX.push(function s633RegRoc() {
+  const st = globalState; const cls = !!(st && st.isClassification);
+  document.body.classList.toggle('s633-cls', cls);
+  if (!cls) { const t = document.getElementById('regRocTitle'); if (t && /Predicted vs Actual/i.test(t.textContent) && t.textContent !== 'Test Set: predicted vs actual') t.textContent = 'Test Set: predicted vs actual'; }
+});
+
+/* ---------- the Space and EMEF Lab styles come back (Perry, 22 Dec 2026) ---------- */
+(function () {
+  try {
+    [['emef', 'EMEF Lab'], ['space', 'Space']].forEach(s => { if (!V462_STYLES.some(x => x[0] === s[0])) V462_STYLES.push(s); });
+    const g1 = S62_GROUPS.find(x => x[0] === 'Classic'); if (g1 && !g1[1].includes('emef')) g1[1].push('emef');
+    const g2 = S62_GROUPS.find(x => /^Sci-fi/.test(x[0])); if (g2 && !g2[1].includes('space')) g2[1].unshift('space');
+    if (typeof S62 !== 'undefined') S62.sw = null;
+    if (typeof s62BuildSelect === 'function') s62BuildSelect();
+  } catch (e) { console.error('s633 styles back', e); }
+})();
+
+/* Calibration card: the "Training set, in-sample" block re-drew the whole card on its own toggle event, which a
+   re-drawn open block fires again, so the card kept re-drawing itself while that block was open. Only a real
+   change of the block (a click) now re-draws it. */
+(function () {
+  if (typeof renderCalibrationChart !== 'function') return;
+  const orig = renderCalibrationChart;
+  renderCalibrationChart = function () {
+    const ev = window.event;
+    if (ev && ev.type === 'toggle' && ev.target && ev.target.matches && ev.target.matches('details.v46-rocin') && (!ev.target.isConnected || ev.target.open === S633.calOpen)) return;
+    try { return orig.apply(this, arguments); } finally { S633.calOpen = typeof V462 !== 'undefined' && !!V462.calInOpen; }
+  };
+})();
+
+/* =====================================================================
+   v6.3.3 part 4: Model and Diagnostics cards.
+   C19 the "probability against what happened" charts; C20 Overfitting
+   Check; C24 Learning Curve.
+   ===================================================================== */
+
+/* ---------- C19: Training / Test Set predictions chart ---------- */
+function s633PredCounts(y, p, t) {
+  let n1 = 0, n0 = 0, miss = 0, fa = 0;
+  for (let i = 0; i < y.length; i++) { if (!Number.isFinite(p[i])) continue; if (y[i] === 1) { n1++; if (p[i] < t) miss++; } else if (y[i] === 0) { n0++; if (p[i] >= t) fa++; } }
+  return { n1, n0, miss, fa };
+}
+function s633PredMean(C, t, tgt) {
+  const say = (k, of, what, side) => k === 0 ? `none of the ${of} rows with ${what} got a probability ${side} the threshold` : `${k} of the ${of} rows with ${what} got a probability ${side} the threshold`;
+  return `At the threshold ${t.toFixed(2)}: ${say(C.miss, C.n1, s633Esc(tgt) + ' = 1', 'below')} (missed by the model); ${say(C.fa, C.n0, s633Esc(tgt) + ' = 0', 'at or above')} (false alarms). All the other rows are on the right side of the threshold.`;
+}
+(function () {
+  try {
+    const o = v45PredChart;
+    v45PredChart = function (containerId, y, out, isC) {
+      const r = o.apply(this, arguments);
+      try {
+        if (!isC || !y || !y.length || y.some(v => v !== 0 && v !== 1)) return r;
+        const id = containerId + 'Chart', ch = V45.predCharts[id], wrap = document.getElementById(id + 'Wrap');
+        if (!ch || !wrap) return r;
+        const st = globalState, isTrain = containerId === 'predTableTrain', setName = isTrain ? 'Training set' : 'Test Set';
+        const tgt = (typeof tgtLabel === 'function' ? tgtLabel(st) : '') || 'target';
+        const info = typeof timeOrderInfo === 'function' ? timeOrderInfo() : { ok: false };
+        const timed = info.ok || st.splitStrategy === 'time_series';
+        const ds = ch.data.datasets; if (ds.length < 3 || ds[1]._s633) return r;
+        const act = ds[1].data, prob = ds[0].data;
+        ds[0].label = 'Model probability of 1'; ds[0].borderWidth = 2.2; ds[0].pointStyle = 'line';
+        ds[1] = { _s633: true, label: `Actual 1 (${tgt} = 1)`, data: act.map(v => v === 1 ? 1 : null), type: 'scatter', showLine: false, pointStyle: 'triangle', pointRadius: 4, borderWidth: 1, borderColor: 'rgba(194,65,12,0.9)', backgroundColor: 'rgba(234,88,12,0.45)' };
+        ds.splice(2, 0, { _s633: true, label: `Actual 0 (${tgt} = 0)`, data: act.map(v => v === 0 ? 0 : null), type: 'scatter', showLine: false, pointStyle: 'circle', pointRadius: 2.6, borderWidth: 1, borderColor: 'rgba(71,85,105,0.75)', backgroundColor: 'rgba(148,163,184,0.35)' });
+        ds[3].pointStyle = 'line'; ds[3].borderWidth = 1.5;
+        ch.options.plugins.title.display = false;
+        ch.options.plugins.legend = { position: 'top', labels: { usePointStyle: true, padding: 16, generateLabels: c => Chart.defaults.plugins.legend.labels.generateLabels(c).map((l, k) => { const d = c.data.datasets[k]; if (d.pointStyle === 'line') { l.pointStyle = 'line'; l.lineDash = d.borderDash || []; l.lineWidth = 2.5; l.strokeStyle = d.borderColor; } return l; }) } };
+        ch.options.scales.y.min = -0.08; ch.options.scales.y.max = 1.08;
+        ch.options.scales.y.ticks.callback = v => (v >= -1e-9 && v <= 1 + 1e-9 && Math.abs(v * 5 - Math.round(v * 5)) < 1e-9) ? v : '';
+        if (!timed) { ch.options.scales.x.title.display = true; ch.options.scales.x.title.text = `${setName} rows, sorted by the model's probability (low → high)`; }
+        wrap.style.height = '300px';
+        let fr = wrap.closest('.s633-predframe');
+        if (!fr) {
+          fr = document.createElement('div'); fr.className = 'x63-frame s633-predframe';
+          fr.innerHTML = `<div class="x63-ftitle s633-pftitle"></div><div class="s633-pfsub"></div>`;
+          wrap.parentNode.insertBefore(fr, wrap); fr.appendChild(wrap);
+        }
+        fr.querySelector('.s633-pftitle').textContent = `${setName}: the model's probability against what happened`;
+        fr.querySelector('.s633-pfsub').innerHTML = timed
+          ? `The rows in time order. The blue line is the probability the model gives each row; the points show what really happened: orange triangles at the top are the 1s, grey circles at the bottom the 0s. A good model has its line high at the triangles and low at the circles, with the dashed threshold line between them.`
+          : `The rows are sorted by the probability the model gives them, lowest on the left. The blue line is that probability; the points show what really happened: orange triangles at the top are the 1s, grey circles at the bottom the 0s. A good model has the 1s on the right and the 0s on the left, with the dashed threshold line between them.`;
+        ch.update('none');
+        if (isTrain) {
+          const t = v45CurThreshold(), C = s633PredCounts(y, out, t);
+          try { x63PutBox(fr, 's633predTrain', x63SeeMean('', s633PredMean(C, t, tgt)), 'inside'); } catch (e) {}
+        }
+      } catch (e) { console.error('s633 pred chart', e); }
+      return r;
+    };
+  } catch (e) { console.error('s633 pred wrap', e); }
+})();
+(function () {
+  try {
+    const e = X63_A19.find(x => x.k === 'pred'); if (!e) return;
+    const o = e.fn;
+    e.fn = function () {
+      const r = o.apply(this, arguments);
+      try {
+        const st = globalState; if (!r || !st || !st.isClassification || !st.y_val || st.y_val.some(v => v !== 0 && v !== 1)) return r;
+        const fr = document.querySelector('#predTableValChartWrap') && document.querySelector('#predTableValChartWrap').closest('.s633-predframe'); if (!fr) return r;
+        const t = v45CurThreshold(), tgt = (typeof tgtLabel === 'function' ? tgtLabel(st) : '') || 'target';
+        const C = s633PredCounts(st.y_val, st.rawValOutputs, t);
+        return { anchor: fr, where: 'inside', see: '', mean: r.mean + ' ' + s633PredMean(C, t, tgt) };
+      } catch (err) { return r; }
+    };
+  } catch (e) {}
+})();
+/* the training box follows the threshold too */
+S633_FIX.push(function s633PredTrainBox() {
+  try {
+    const st = globalState; const fr = document.querySelector('#predTableTrainChartWrap') && document.querySelector('#predTableTrainChartWrap').closest('.s633-predframe');
+    if (!fr || !st || !st.isClassification || !st.y_train || !st.rawTrainOutputs) return;
+    const t = v45CurThreshold(), tgt = (typeof tgtLabel === 'function' ? tgtLabel(st) : '') || 'target';
+    const ch = V45.predCharts && V45.predCharts['predTableTrainChart']; if (!ch) return;
+    const C = s633PredCounts(st.y_train, st.rawTrainOutputs, t);
+    x63PutBox(fr, 's633predTrain', x63SeeMean('', s633PredMean(C, t, tgt)), 'inside');
+  } catch (e) {}
+});
+
+/* ---------- C20: Overfitting Check ---------- */
+function s633OfCell(tb, n, k) { const tr = Array.from(tb.tBodies[0] ? tb.tBodies[0].rows : []).find(r => r.cells[0] && r.cells[0].textContent.trim() === String(n)); return tr ? tr.cells[k] : null; }
+S633_FIX.push(function s633OfFix() {
+  const out = document.getElementById('x491OfOut'); if (!out) return;
+  const tb = out.querySelector('table.x491-of'); if (!tb) return;
+  const fr = tb.closest('.x63-frame');
+  // Run buttons in the rows not run yet
+  [6, 7].forEach(n => {
+    const c = s633OfCell(tb, n, 2); if (!c) return;
+    const notRun = /Not run yet/i.test(c.textContent);
+    let b = c.querySelector('.s633-runbtn');
+    if (notRun && !b) { b = document.createElement('button'); b.type = 'button'; b.className = 'btn-success s633-runbtn'; b.textContent = 'Run'; b.title = 'Runs checks 6 and 7 (refits the model on the CV folds)'; b.onclick = () => { try { x491OfRun67(); } catch (e) { console.error(e); } }; c.appendChild(b); }
+    if (!notRun && b) b.remove();
+  });
+  // the verdict legend under the table
+  if (fr && !fr.querySelector('.s633-oflegend')) {
+    const lg = document.createElement('div'); lg.className = 's633-oflegend';
+    lg.innerHTML = '<b>Verdicts:</b><span><span class="x491-of-badge x491-lv0">No sign</span> within the normal range</span><span><span class="x491-of-badge x491-lv1">Mild</span> worth a look, not a problem on its own</span><span><span class="x491-of-badge x491-lv2">Strong</span> clear sign of overfitting</span><span><span class="x491-of-badge x491-lvna">n/a</span> not run yet</span>';
+    const tc = tb.closest('.table-container'); if (tc) tc.insertAdjacentElement('afterend', lg);
+  }
+  // the cut-offs and the all-models table, closed underneath
+  const exp = fr && fr.querySelector(':scope > .x47-explain');
+  if (exp) { const d = s633More('How the verdicts are set (the cut-offs)', [], false); fr.insertAdjacentElement('afterend', d); d.querySelector('.s633-more-body').appendChild(exp); }
+  const frames = Array.from(out.querySelectorAll(':scope > .x63-frame'));
+  const all = frames.find(f => /ALL MODELS|All models/i.test((f.querySelector('.x63-ftitle') || {}).textContent || ''));
+  if (all) s633Wrap('All models: checks 1 to 5', all);
+  // the summary line points to the Run buttons
+  const v = out.querySelector('.x491-of-verdict > div');
+  if (v && /have not been run yet\.?$/.test(v.textContent.trim()) && !/press Run/.test(v.textContent)) v.insertAdjacentText('beforeend', ' Press Run in their rows.');
+});
+(function () {
+  try {
+    const e = X63_A19.find(x => x.k === 'of'); if (!e) return;
+    const o = e.fn;
+    e.fn = function () {
+      const r = o.apply(this, arguments);
+      try {
+        const out = document.getElementById('x491OfOut'); const tb = out && out.querySelector('table.x491-of'); if (!r || !tb) return r;
+        const txt = n => { const c = s633OfCell(tb, n, 2); return c ? c.textContent.replace(/\s+/g, ' ').replace(/\bRun$/, '').trim() : ''; };
+        const vEl = out.querySelector('.x491-of-verdict'), vm = vEl ? vEl.textContent.replace(/\s+/g, ' ').trim().match(/^(No sign|Mild|Strong)/i) : null, v = vm ? vm[1] : '';
+        const m1 = txt(1).match(/Training ([-\d.]+) · CV ([-\d.]+) gap ([-\d.]+)/), m2 = txt(2).match(/([-\d.]+) to ([-\d.]+)/), m4 = txt(4).match(/Test Set ([-\d.]+) · CV ([-\d.]+)(?: \(SE ([\d.]+)\))?/);
+        const t4 = txt(4), c5 = s633OfCell(tb, 5, 3), v4 = (s633OfCell(tb, 4, 3) || {}).textContent || '', v5 = c5 ? c5.textContent : '';
+        const parts = [];
+        parts.push(v === 'No sign' ? 'No sign of overfitting.' : v ? `${v} signs of overfitting.` : '');
+        if (m1) parts.push(`The model scores ${m1[1]} on its training rows and ${m1[2]} on the validation folds (gap ${m1[3]})${m2 ? `; the folds range from ${m2[1]} to ${m2[2]}` : ''}.`);
+        if (m4) parts.push(/No sign/i.test(v4) ? `On the Test Set it scores ${m4[1]}, as the cross-validation promised` : `On the Test Set it scores ${m4[1]}, clearly below what the cross-validation promised (${m4[2]})`);
+        if (m4) parts[parts.length - 1] += /No sign/i.test(v5) ? ', and it beats the naive forecast.' : /Strong/i.test(v5) ? ', and it does not beat the naive forecast.' : '.';
+        if (v && v !== 'No sign' && m4 && /No sign/i.test(v4)) parts.push('So the overfitting does not hurt it on new data.');
+        const nr = [6, 7].filter(n => /Not run yet/i.test(txt(n)));
+        if (nr.length) parts.push(`${nr.length === 2 ? 'Checks 6 (validation curve) and 7 (permutation test) have' : `Check ${nr[0]} has`} not been run yet: press Run in ${nr.length === 2 ? 'their rows' : 'its row'}.`);
+        r.mean = parts.filter(Boolean).join(' ');
+      } catch (err) {}
+      return r;
+    };
+  } catch (e) {}
+})();
+
+/* ---------- C24: Learning Curve ---------- */
+const S633LC = { lcFor: null, idx: null };
+const S633_T975 = [NaN, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086];
+function s633T975(df) { return df >= 1 && df <= 20 ? S633_T975[df] : (df > 20 ? 1.96 + 2.4 / df : NaN); }
+/* 95% interval of the CV mean, corrected for the overlapping folds (Nadeau and Bengio 2003) */
+function s633LcCI(p, nTrain, k) {
+  const v = (p.vaF || []).filter(Number.isFinite); const kk = v.length; if (kk < 2 || !Number.isFinite(p.va)) return [NaN, NaN];
+  const m = v.reduce((a, b) => a + b, 0) / kk, s2 = v.reduce((a, b) => a + (b - m) * (b - m), 0) / (kk - 1);
+  const nVal = nTrain / (k || kk), nFit = Math.max(1, p.n || nTrain);
+  const half = s633T975(kk - 1) * Math.sqrt((1 / kk + nVal / nFit) * s2);
+  return [p.va - half, p.va + half];
+}
+try {
+  Chart.register({
+    id: 's633lcgap',
+    afterDatasetsDraw(c) {
+      if (!c.canvas || c.canvas.id !== 'learningCurveChart' || !c.$s633gap) return;
+      const g = c.$s633gap, X = c.scales.x, Y = c.scales.y; if (!X || !Y || !Number.isFinite(g.tr) || !Number.isFinite(g.va)) return;
+      const x = X.getPixelForValue(g.i) - 14, y1 = Y.getPixelForValue(g.tr), y2 = Y.getPixelForValue(g.va), ctx = c.ctx;
+      const ink = getComputedStyle(document.body).getPropertyValue('--text').trim() || '#334155'; ctx.save(); ctx.strokeStyle = ink; ctx.fillStyle = ink; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x, y1 + 3); ctx.lineTo(x, y2 - 3); ctx.stroke();
+      const head = (yy, dir) => { ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x - 4, yy + 6 * dir); ctx.lineTo(x + 4, yy + 6 * dir); ctx.closePath(); ctx.fill(); };
+      head(y1 + 3, 1); head(y2 - 3, -1);
+      ctx.font = '600 12px ' + (Chart.defaults.font.family || 'sans-serif'); ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      const lab = `gap ${g.txt}`, tw = ctx.measureText(lab).width, top = Math.min(y1, y2), bot = Math.max(y1, y2);
+      // a short arrow: the label goes above both lines; it always gets a background so lines do not cross it
+      const ly = bot - top < 26 ? top - 14 : (y1 + y2) / 2;
+      let bg = '#ffffff'; try { bg = getComputedStyle(c.canvas.closest('.card') || document.body).backgroundColor || bg; if (/rgba?\(0, 0, 0, 0\)|transparent/.test(bg)) bg = getComputedStyle(document.body).getPropertyValue('--card').trim() || '#ffffff'; } catch (e) {}
+      ctx.fillStyle = bg; ctx.fillRect(x - 12 - tw, ly - 9, tw + 8, 18);
+      ctx.fillStyle = getComputedStyle(document.body).getPropertyValue('--text').trim() || '#334155';
+      ctx.fillText(lab, x - 8, ly);
+      ctx.restore();
+    }
+  });
+} catch (e) { console.error('s633 lc plugin', e); }
+function s633LcDiagram(i) {
+  const st = globalState, L = st && st.x491lc; const box = document.getElementById('s633LcDiagram'); if (!box || !L || !L.pts.length) return;
+  const p = L.pts[i == null || !L.pts[i] ? 0 : i];
+  const N = st.y_train.length, k = L.nFolds || 5, nVal = Math.round(N / k), nFit = N - nVal, used = Math.min(nFit, p.n), unused = Math.max(0, nFit - used);
+  box.innerHTML = `<div class="s633-lcd-top">${N} training rows</div>
+    <div class="s633-lcd-row"><div class="s633-lcd-box s633-lcd-val" style="flex:${nVal}">${nVal} rows of one fold<br><small>never used for training · the <b>brown</b> line is measured here</small></div>
+    <div class="s633-lcd-box s633-lcd-fit" style="flex:${nFit}"><div>${nFit} rows of the other folds: rows for training</div>
+      <div class="s633-lcd-in"><div class="s633-lcd-used" style="flex:${Math.max(used, 1)}">${used} used at ${Math.round(p.fr * 100)}%<br><small>the <b>blue</b> line is measured here</small></div>${unused ? `<div class="s633-lcd-unused" style="flex:${unused}">${unused} not used at ${Math.round(p.fr * 100)}%</div>` : ''}</div></div></div>
+    <div class="s633-lcd-foot">Hover a point of the chart to see its numbers.</div>`;
+}
+(function () {
+  try {
+    const oR = renderLearningCurve;
+    renderLearningCurve = function (X_train, y_train, X_val, y_val, modelType, isC, randFunc, bestParams) {
+      S633LC.lcFor = { id: modelType, kernel: (bestParams || {}).kernel || '' };
+      const r = oR.apply(this, arguments);
+      try { s633LcDecorate(); } catch (e) { console.error('s633 lc', e); }
+      return r;
+    };
+  } catch (e) { console.error('s633 lc wrap', e); }
+})();
+function s633LcDecorate() {
+  const ch = learningCurveChartInstance, st = globalState, L = st && st.x491lc; if (!ch || !L || !L.pts || !L.pts.length) return;
+  if (ch._s633 === L) return; ch._s633 = L;
+  const N = st.y_train.length, k = L.nFolds || 5;
+  const ci = L.pts.map(p => s633LcCI(p, N, k));
+  const ds = ch.data.datasets;
+  if (ds.length >= 4) {
+    ds[2].label = '95% confidence interval of the CV mean (corrected for overlapping folds)'; ds[2].data = ci.map(c => c[1]);
+    ds[3].data = ci.map(c => c[0]);
+  }
+  const nVal = Math.round(N / k), nFit = N - nVal;
+  ch.options.scales.x.title.text = `Rows used to fit the model (out of ${nFit}: each CV fold fits on ${k - 1}/${k} of the ${N} training rows)` + (st.splitStrategy === 'time_series' ? ', earliest history first' : '');
+  const last = L.pts.length - 1, b = L.pts[last];
+  let g = NaN, txt = '';
+  try { const E = { loss: L.better === 'min', fmt: v => v46FmtSel(v, L.isC, L.key) }; const v1 = x491V1(E, b.tr, b.va); g = v1.g; txt = L.better === 'min' ? `ratio ${Number.isFinite(v1.g) ? v1.g.toFixed(2) : ''}` : E.fmt(Math.abs(b.tr - b.va)); } catch (e) {}
+  ch.$s633gap = { i: last, tr: b.tr, va: b.va, txt };
+  ch.options.onHover = (e, els) => { const i = els && els.length ? els[0].index : null; if (i != null && i !== S633LC.idx) { S633LC.idx = i; s633LcDiagram(i); } };
+  ch.update('none');
+  const card = document.getElementById('learningCurveCard'); if (!card) return;
+  let how = document.getElementById('s633LcHow');
+  if (!how) {
+    how = document.createElement('div'); how.id = 's633LcHow'; how.className = 'x63-frame s633-lchow';
+    const cb = card.querySelector('.chart-container-box'); if (!cb) return;
+    cb.insertAdjacentElement('afterend', how);
+  }
+  const ex = L.pts[0];
+  how.innerHTML = `<div class="x63-ftitle">How it is built</div>
+    <p>Take one CV fold: its ${nVal} rows are kept aside and never used for training; the <b>brown</b> line is measured on them.</p>
+    <p>From the other ${nFit} rows, the model is trained on only ${ex ? ex.n : ''} (${ex ? Math.round(ex.fr * 100) : 10}%), then on ${L.pts[1] ? L.pts[1].n : ''} (${L.pts[1] ? Math.round(L.pts[1].fr * 100) : 25}%), and so on up to all ${nFit} (100%). Each time the <b>blue</b> line is the score on the rows it was trained on, the <b>brown</b> line the score on the same ${nVal} rows kept aside. So each point on the horizontal axis means: the model was trained on this many rows.</p>
+    <p>The same is done with each of the ${k} folds kept aside in turn, only so that the result does not depend on which rows happened to be kept aside; each point is the average of the ${k}.</p>
+    <div id="s633LcDiagram" class="s633-lcd"></div>`;
+  s633LcDiagram(S633LC.idx == null ? 0 : S633LC.idx);
+}
+/* the Overfitting Check row 1 uses the same training score as the Learning Curve at 100% (the mean over the fold models) */
+(function () {
+  try {
+    const oE = x491Engine;
+    x491Engine = function () {
+      const E = oE.apply(this, arguments);
+      try {
+        const st = globalState, L = st && st.x491lc;
+        if (E && E.sel && L && L.pts && L.pts.length && !E.isMC) {
+          const b = L.pts[L.pts.length - 1];
+          const same = L.key === E.key && (!st.showingEnsemble || ((typeof v46Selected === 'function' && v46Selected()) || {}).key === st.focusKey);
+          if (same && b.fr === 1 && Number.isFinite(b.tr)) { E.sel.trainFull = E.sel.train; E.sel.train = b.tr; E.sel.s633folds = true; }
+        }
+      } catch (e) {}
+      return E;
+    };
+  } catch (e) { console.error('s633 of engine', e); }
+})();
+S633_FIX.push(function s633OfRow1Note() {
+  const tb = document.querySelector('#x491OfOut table.x491-of'); if (!tb) return;
+  const c = s633OfCell(tb, 1, 1); if (!c || c.querySelector('.s633-r1n')) return;
+  const L = globalState && globalState.x491lc; if (!L) return;
+  const sp = document.createElement('span'); sp.className = 's633-r1n x491-xonly'; sp.style.cssText = 'display:block;margin-top:4px;font-size:12px;color:var(--muted);';
+  sp.textContent = `The training score is the mean over the ${L.nFolds} fold models of their score on the rows each learned from: the same as the Learning Curve at 100%.`;
+  c.appendChild(sp);
+});
+S633_FIX.push(function s633LcTitle() {
+  const h = document.querySelector('#learningCurveCard h3'); if (!h) return;
+  const t = Array.from(h.childNodes).find(n => n.nodeType === 3 && n.textContent.trim());
+  if (t && t.textContent !== 'Would more data help? (Learning curve) ') t.textContent = 'Would more data help? (Learning curve) ';
+});
+(function () {
+  try {
+    const e = X63_A19.find(x => x.k === 'lc'); if (!e) return;
+    const o = e.fn;
+    e.fn = function () {
+      const r = o.apply(this, arguments);
+      try {
+        const st = globalState, L = st && st.x491lc; if (!r || !L || !L.pts || L.pts.length < 2) return r;
+        const N = st.y_train.length, k = L.nFolds || 5, P = L.pts, a = P[0], b = P[P.length - 1], c = P[P.length - 2];
+        const f = v => v46FmtSel(v, L.isC, L.key);
+        const ci = s633LcCI(b, N, k);
+        const rel = Math.abs(b.va - c.va) / Math.max(1e-9, Math.abs(b.va));
+        const parts = [];
+        parts.push(rel > 0.01 ? `The brown line still ${(L.better === 'min' ? b.va < c.va : b.va > c.va) ? 'improves' : 'moves'} between the last two sizes (${f(c.va)} to ${f(b.va)}), so more data of the same kind would probably help.` : `The brown line has levelled off (${f(c.va)} at ${Math.round(c.fr * 100)}%, ${f(b.va)} at 100%), so more data of the same kind is unlikely to help much.`);
+        parts.push(`The gap between the lines goes from ${f(Math.abs(a.tr - a.va))} with ${a.n} rows to ${f(Math.abs(b.tr - b.va))} with ${b.n} rows.`);
+        let lv = NaN; try { lv = x491V1({ loss: L.better === 'min', fmt: f }, b.tr, b.va).v; } catch (err) {}
+        if (Number.isFinite(ci[0])) {
+          const inside = b.tr >= ci[0] && b.tr <= ci[1];
+          if (inside) parts.push('At 100% the training score lies inside the 95% confidence interval of the CV score: the gap is not significant, it could be chance: no sign of overfitting.');
+          else if (lv >= 2) parts.push('At 100% the training score lies outside the 95% confidence interval of the CV score: the gap is significant and large: the model fits its training rows clearly better than new rows (overfitting) (Strong, as in the Overfitting Check, row 1).');
+          else parts.push(`At 100% the training score lies outside the 95% confidence interval of the CV score: the gap is significant but small: possible mild overfitting${lv === 1 ? ' (Mild, as in the Overfitting Check, row 1)' : ''}. It matters only if the Test Set score is clearly below the CV score.`);
+        }
+        r.see = 'For each number of training rows on the horizontal axis: blue, the score on the rows the model was trained on; brown, the score on the rows it did not see (cross-validation), with its 95% confidence interval (shaded).';
+        r.mean = parts.join(' ');
+      } catch (err) {}
+      return r;
+    };
+  } catch (e) {}
+})();
+
+S633_FIX.push(function s633LcFix() { try { if (typeof learningCurveChartInstance !== 'undefined' && learningCurveChartInstance) s633LcDecorate(); } catch (e) { console.error('s633 lc fix', e); } });
+
+/* =====================================================================
+   v6.3.3 part 5 (C3): an interpretation box under every chart and results
+   table that had none. Each one says what the card shows for this run.
+   ===================================================================== */
+function s633LastBlock(c, sel) {
+  const a = c ? Array.from(c.querySelectorAll(sel)) : []; const e = a[a.length - 1]; if (!e) return null;
+  let b = e.closest('.x63-frame') || e.closest('.table-container') || e.closest('.chart-container-box') || e;
+  // a block that sits in a grid or a row of blocks: the box goes below the whole grid, full width
+  while (b.parentElement && b.parentElement !== c && /grid|flex/.test(getComputedStyle(b.parentElement).display) && b.parentElement.children.length > 1) b = b.parentElement;
+  return b;
+}
+function s633ChartBox(id) { const cv = document.getElementById(id); return cv ? (cv.closest('.x63-frame') || cv.closest('.chart-container-box') || cv.parentElement) : null; }
+
+A19('s633preview', () => {
+  const c = x63Card('v47PreviewCard'); const tb = c && c.querySelector('table'); if (!tb) return null;
+  const H = x63Head(tb), R = x63Rows(tb); if (!R.length) return null;
+  const iT = H.findIndex(h => /^Type/i.test(h)), iM = H.findIndex(h => /^Missing/i.test(h)); if (iT < 0) return null;
+  const cnt = {}; R.forEach(r => { const t = (r[iT] || '').toLowerCase().replace(/\s.*$/, ''); cnt[t] = (cnt[t] || 0) + 1; });
+  const types = Object.entries(cnt).map(([t, n]) => `${n} ${t}${n === 1 ? '' : (/y$/.test(t) ? '' : 's')}`);
+  const miss = iM >= 0 ? R.filter(r => x63Num(r[iM]) > 0).map(r => `${x63H(r[0])} (${x63H(r[iM])})`) : [];
+  const mean = `${R.length} column${R.length === 1 ? '' : 's'}: ${x63ListAnd(types)}. ` + (miss.length ? `Missing values in ${x63ListAnd(miss)}; how they are handled is set in Data Preprocessing.` : 'No column has missing values.') + ' Check that every column was read with the type you expect before modelling.';
+  const last = s633LastBlock(c, 'table');
+  return { anchor: last, see: 'One row per column: its type, missing values and range; then the first rows of the data as read.', mean };
+});
+
+A19('s633varsel', () => {
+  const c = x63Card('v45VarSelCard'); if (!c) return null;
+  const tb = Array.from(c.querySelectorAll('table')).find(t => /Selected by/i.test(t.textContent.slice(0, 300))); if (!tb) return null;
+  const rows = Array.from(tb.tBodies[0] ? tb.tBodies[0].rows : []).map(x63Cells).filter(r => r.length > 2 && /\d+ of \d+/.test(r[1] || ''));
+  if (!rows.length) return null;
+  const kept = rows.map(r => { const m = r[1].match(/(\d+) of (\d+)/); return { v: r[0], k: +m[1], n: +m[2] }; });
+  const n = kept[0].n, half = Math.ceil(n / 2);
+  const most = kept.filter(x => x.k >= half).map(x => `${x63H(x.v)} (${x.k} of ${x.n})`);
+  const none = kept.filter(x => x.k === 0).map(x => x63H(x.v));
+  const mean = (most.length ? `Kept by at least half of the ${n} methods: ${x63ListAnd(most)}. ` : `No predictor is kept by half of the ${n} methods. `) +
+    (none.length ? `Kept by none: ${x63ListAnd(none)}; these add little to the others. ` : '') +
+    'Predictors that most methods keep are the safe core; a predictor that only one method keeps is worth a second look before it is dropped or kept.';
+  return { anchor: tb.closest('.x63-frame') || tb.closest('.table-container') || tb, see: 'One row per candidate predictor: how many selection methods keep it, and the result of each method (run on the training rows only).', mean };
+});
+
+A19('s633station', () => {
+  const c = x63Card('tsStationarityCard'); if (!c) return null;
+  const tb = Array.from(c.querySelectorAll('table')).find(t => /^Variable\s*Order/i.test(x63Head(t).slice(0, 2).join(''))); if (!tb) return null;
+  const R = x63Rows(tb); if (!R.length) return null;
+  const by = {}; R.forEach(r => { const o = (r[1] || '').trim(); (by[o] = by[o] || []).push(x63H(r[0].replace(/\s*\(target\)/, ''))); });
+  const tg = R.find(r => /\(target\)/.test(r[0]));
+  const parts = Object.keys(by).sort().map(o => `${o}: ${x63ListAnd(by[o])}`);
+  const mean = `Order of integration of each series: ${parts.join('; ')}. ` + (tg ? `The target is ${x63H(tg[1])}${/I\(0\)/.test(tg[1]) ? ': stationary in levels, so it can be modelled as it is.' : ': it needs differencing (or a model that allows for a unit root) before a regression in levels can be trusted.'}` : '') +
+    ' Where the tests disagree the table says "Conflicting"; the order above follows the majority of the tests and the tests on the differenced series.';
+  return { anchor: tb.closest('.x63-frame') || tb.closest('.table-container') || tb, see: 'The unit-root tests (ADF, PP, DF-GLS: a small p-value rejects a unit root; KPSS: a small p-value rejects stationarity) on each series in levels and in differences, a test that allows for one structural break, the variance-ratio test and, last, the order of integration of each series.', mean };
+});
+
+A19('s633serial', () => {
+  const c = x63Card('tsSeriesCard'); const ch = x63Chart('tsAcfChart'); if (!c || !ch) return null;
+  const acf = ch.data.datasets.find(d => /^ACF/.test(d.label || '')), band = ch.data.datasets.find(d => /band/i.test(d.label || ''));
+  if (!acf) return null;
+  const v = (acf.data || []).map(x => typeof x === 'object' && x ? x.y : x).filter(x => x != null);
+  const b = band ? Math.abs(Number((band.data || []).map(x => typeof x === 'object' && x ? x.y : x).find(Number.isFinite))) : NaN;
+  const sel = c.querySelector('select'); const ser = sel ? sel.options[sel.selectedIndex].text : 'the series';
+  const out = Number.isFinite(b) ? v.filter(x => Math.abs(x) > b).length : NaN;
+  const cus = x63Chart('tsCusumChart');
+  let cusTxt = '';
+  if (cus) { const cs = cus.data.datasets.find(d => /^CUSUM/.test(d.label || '')), bd = cus.data.datasets.find(d => /bound/i.test(d.label || '')); if (cs && bd) { const cv = cs.data.map(x => typeof x === 'object' && x ? x.y : x), bv = bd.data.map(x => typeof x === 'object' && x ? x.y : x); const cross = cv.some((x, i) => Number.isFinite(x) && Number.isFinite(bv[i]) && Math.abs(x) > Math.abs(bv[i])); cusTxt = cross ? ' The CUSUM line leaves its 5% bounds: the mean of the series is not stable over the sample (a break or a drift).' : ' The CUSUM line stays inside its 5% bounds: no sign that the series changes over the sample.'; } }
+  const mean = `For ${x63H(ser)}, the autocorrelation at lag 1 is ${x63F(v[1] != null ? v[1] : v[0], 3)}` + (Number.isFinite(out) ? `; ${out} of the ${v.length} lags shown are outside the 95% band` : '') + `. ${out > 2 ? 'The series clearly depends on its own past: lags of it are useful predictors.' : 'Little dependence on its own past.'}${cusTxt}`;
+  return { anchor: c.querySelector('.s633-lbframe') || s633LastBlock(c, 'canvas'), see: 'For the chosen series: the autocorrelations (ACF) and partial autocorrelations (PACF) with their 95% band, the rolling mean and standard deviation, and the CUSUM test of stability.', mean };
+});
+
+A19('s633ccf', () => {
+  const c = x63Card('tsCcfCard'); const ch = x63Chart('tsCcfChart'); if (!c || !ch) return null;
+  const d = ch.data.datasets[0], band = ch.data.datasets.find(x => /band/i.test(x.label || ''));
+  const labs = ch.data.labels || [];
+  const v = (d.data || []).map(x => typeof x === 'object' && x ? x.y : x);
+  let bi = -1; v.forEach((x, i) => { if (Number.isFinite(x) && (bi < 0 || Math.abs(x) > Math.abs(v[bi]))) bi = i; });
+  if (bi < 0) return null;
+  const b = band ? Math.abs(Number((band.data || []).map(x => typeof x === 'object' && x ? x.y : x).find(Number.isFinite))) : NaN;
+  const lag = labs[bi] != null ? String(labs[bi]) : String(bi);
+  const name = (d.label || '').match(/corr\((.+?) at/); const pn = name ? name[1] : 'the predictor';
+  const out = Number.isFinite(b) ? v.filter(x => Math.abs(x) > b).length : NaN;
+  const mean = `The strongest correlation between ${x63H(pn)} and the target is ${x63F(v[bi], 3)}, at lag ${x63H(lag)}` + (Number.isFinite(out) ? `; ${out} of the ${v.length} lags are outside the 95% band` : '') + '. ' +
+    (/^-?\d+$/.test(lag) && +lag > 0 ? `A positive lag means the predictor's past moves with the target's present: it leads the target, so its lag ${lag} is a natural predictor.` : 'At lag 0 the two move together in the same period; that helps a forecast only if the predictor is known in advance.');
+  return { anchor: s633ChartBox('tsCcfChart'), see: 'The correlation between the chosen predictor k periods earlier and the target now, for each lag k, with the 95% band of no correlation.', mean };
+});
+
+A19('s633coint', () => {
+  const c = x63Card('tsCointCard'); if (!c) return null;
+  const T = Array.from(c.querySelectorAll('table')); const tp = T.find(t => /^Pair/.test(x63Head(t)[0] || '')); if (!tp) return null;
+  const R = x63Rows(tp); const iC = x63Head(tp).findIndex(h => /^Conclusion/.test(h));
+  const yes = R.filter(r => /^Cointegrated/i.test(r[iC] || '')).map(r => x63H(r[0]));
+  const tj = T.find(t => t !== tp && /Engle-Granger/i.test(t.textContent));
+  let joint = '';
+  if (tj) { const kv = {}; x63Rows(tj).forEach(r => { kv[r[0]] = r[1]; }); const pk = Object.keys(kv).find(k => /^p-value/i.test(k)); if (pk) { const p = x63Num(kv[pk]); joint = Number.isFinite(p) ? ` The joint test of the target with all the I(1) predictors ${p < 0.05 ? 'finds' : 'does not find'} cointegration (p ${x63P(p)}).` : ''; } }
+  const mean = `${yes.length} of the ${R.length} pairs are cointegrated at 5%${yes.length ? `: ${x63ListAnd(yes)}` : ''}.${joint} Where series are cointegrated, a regression in levels describes a real long-run relationship; where they are not, use differences.`;
+  return { anchor: s633LastBlock(c, 'table'), see: 'The Engle-Granger test of the target with each I(1) predictor (a small p-value means a long-run relationship), and the joint test with all of them.', mean };
+});
+
+A19('s633fc', () => {
+  const c = x63Card('fcChartCard'); const ch = x63Chart('fcChart'); if (!c || !ch) return null;
+  const ds = ch.data.datasets, A = ds.find(d => /^Actual/.test(d.label || '')), RW = ds.find(d => /^Random walk|naive/i.test(d.label || '')), M = ds.find(d => d !== A && d !== RW && !/interval/i.test(d.label || ''));
+  if (!A || !M) return null;
+  const val = x => typeof x === 'object' && x ? x.y : x;
+  const a = A.data.map(val), m = M.data.map(val), r = RW ? RW.data.map(val) : null;
+  let sm = 0, sr = 0, k = 0;
+  for (let i = 0; i < a.length; i++) { if (!Number.isFinite(a[i]) || !Number.isFinite(m[i]) || (r && !Number.isFinite(r[i]))) continue; sm += (a[i] - m[i]) ** 2; if (r) sr += (a[i] - r[i]) ** 2; k++; }
+  if (!k) return null;
+  const rm = Math.sqrt(sm / k), rr = r ? Math.sqrt(sr / k) : NaN;
+  const mean = `Over the ${k} Test Set periods the RMSE of ${x63H(M.label)} is ${x63F(rm, 4)}` + (Number.isFinite(rr) ? ` and that of the random walk ${x63F(rr, 4)}: the model is ${rm < rr ? `${x63Pct(1 - rm / rr)} better` : `${x63Pct(rm / rr - 1)} worse`} than the naive forecast.` : '.') + ' The Model tab tests whether the difference is significant (Diebold-Mariano).';
+  return { anchor: s633ChartBox('fcChart'), see: 'The actual values over the Test Set period, the model\'s forecasts and the random walk (the last value), which a useful model should beat.', mean };
+});
+
+A19('s633timeline', () => {
+  const c = x63Card('timelineCard'); const ch = x63Chart('timelineChart'); if (!c || !ch) return null;
+  const ds = ch.data.datasets, A = ds.find(d => /^Actual/.test(d.label || '')), F = ds.find(d => /^Fitted/.test(d.label || '')), P = ds.find(d => /^Predicted/.test(d.label || ''));
+  if (!A || !P) return null;
+  const val = x => typeof x === 'object' && x ? x.y : x;
+  const a = A.data.map(val), f = F ? F.data.map(val) : [], p = P.data.map(val);
+  const mae = (pr) => { let s = 0, k = 0, run = 0, best = 0, last = 0; for (let i = 0; i < a.length; i++) { if (!Number.isFinite(a[i]) || !Number.isFinite(pr[i])) continue; const e = a[i] - pr[i]; s += Math.abs(e); k++; const sg = Math.sign(e); if (sg && sg === last) run++; else run = 1; last = sg; best = Math.max(best, run); } return { m: k ? s / k : NaN, k, best }; };
+  const tr = mae(f), te = mae(p);
+  if (!te.k) return null;
+  const mean = `Mean absolute error: ${Number.isFinite(tr.m) ? `${x63F(tr.m, 4)} on the training period, ` : ''}${x63F(te.m, 4)} on the Test Set period.` + (Number.isFinite(tr.m) && te.m > 1.5 * tr.m ? ' The Test Set errors are clearly larger: the model fits its own sample better than new periods.' : '') +
+    ` The longest run of Test Set errors on the same side is ${te.best} period${te.best === 1 ? '' : 's'}${te.best >= 6 ? ': in that stretch the model misses systematically in one direction.' : '.'}`;
+  return { anchor: s633ChartBox('timelineChart'), see: 'The actual values over the whole sample, the model\'s fitted values on the training period and its predictions on the Test Set period.', mean };
+});
+
+/* estimation cards: Fit, the three panel estimators side by side, the unit effects */
+function s633EstCard(re) { return Array.from(document.querySelectorAll('#tabEst .card')).find(c => re.test((c.querySelector('h3') || {}).textContent || '')) || null; }
+A19('s633estfit', () => {
+  const c = s633EstCard(/^Fit\b/); const tb = c && c.querySelector('table'); if (!tb) return null;
+  const kv = {}; Array.from(tb.rows).forEach(r => { const x = x63Cells(r); if (x.length >= 2) kv[x[0]] = x[1]; });
+  const k = Object.keys(kv), r2 = k.find(x => /^R²|^R2|R-squared/i.test(x) && !/adj/i.test(x)), ra = k.find(x => /adj/i.test(x)), wr = k.find(x => /within/i.test(x));
+  const parts = [];
+  if (r2) parts.push(`R² ${x63H(kv[r2])}: the model explains about ${x63Pct(x63Num(kv[r2]), 0)} of the variation of the dependent variable in this sample`);
+  if (wr && wr !== r2) parts.push(`within R² ${x63H(kv[wr])} (the variation over time inside each unit)`);
+  if (ra) parts.push(`adjusted R² ${x63H(kv[ra])}, which charges for the number of variables`);
+  if (!parts.length) return null;
+  return { anchor: tb.closest('.table-container') || tb, see: 'Measures of how well the model fits the estimation sample.', mean: parts.join('; ') + '. A good fit in the sample is not evidence of forecast accuracy: for that, use the Machine Learning mode with a Test Set.' };
+});
+A19('s633estside', () => {
+  const c = s633EstCard(/^Pooled OLS, fixed and random effects side by side/); const tb = c && c.querySelector('table'); if (!tb) return null;
+  const H = x63Head(tb), R = x63Rows(tb); if (H.length < 3 || !R.length) return null;
+  const iP = H.findIndex(h => /Pooled/i.test(h)), iF = H.findIndex(h => /Fixed/i.test(h)), iR = H.findIndex(h => /Random/i.test(h)); if (iP < 0 || iF < 0) return null;
+  const diffs = R.filter(r => !/^(R|N|Obs|const|Intercept|F|Hausman)/i.test(r[0]) && Number.isFinite(x63Num(r[iP])) && Number.isFinite(x63Num(r[iF])))
+    .map(r => { const p = x63Num(r[iP]), f = x63Num(r[iF]); return { v: r[0], p, f, rel: Math.abs(f - p) / Math.max(1e-9, Math.abs(p)) }; });
+  if (!diffs.length) return null;
+  const big = diffs.filter(d => d.rel > 0.25).map(d => `${x63H(d.v)} (pooled ${x63F(d.p, 3)}, fixed ${x63F(d.f, 3)})`);
+  const mean = big.length ? `The coefficients change a lot once each unit gets its own effect: ${x63ListAnd(big)}. The unit effects are correlated with the variables, so the pooled estimates are biased; the tests in the Tests tab say whether fixed or random effects fit.` : 'The coefficients are close under the three estimators: the unit effects change little in this model. The tests in the Tests tab say which estimator to keep.';
+  return { anchor: tb.closest('.table-container') || tb, see: 'The same model estimated three ways: ignoring the units (pooled OLS), with a fixed effect for each unit, and with random unit effects; standard errors below the coefficients.', mean };
+});
+A19('s633esteff', () => {
+  const c = s633EstCard(/^Estimated unit effects/); if (!c) return null;
+  const tb = c.querySelector('table'); if (!tb) return null;
+  const R = x63Rows(tb).map(r => ({ u: r[0], v: x63Num(r[1]) })).filter(x => Number.isFinite(x.v)); if (R.length < 2) return null;
+  R.sort((a, b) => b.v - a.v);
+  const hi = R[0], lo = R[R.length - 1];
+  const mean = `The largest unit effect is ${x63H(hi.u)} (${x63F(hi.v, 3)}), the smallest ${x63H(lo.u)} (${x63F(lo.v, 3)}): a spread of ${x63F(hi.v - lo.v, 3)} in the dependent variable that the variables do not explain and that stays with each unit over time.`;
+  return { anchor: s633LastBlock(c, 'table, canvas'), see: 'The estimated effect of each unit: how far its level sits above or below the others once the variables are accounted for.', mean };
+});
+
+/* =====================================================================
+   C2: every table and chart of a card with two or more in its own frame,
+   with its title, the controls that change only it and its notes; the
+   settings that change the whole card in one strip at the top.
+   ===================================================================== */
+const S633_FR = {
+  title: 'h4, h5, .x49-sub, .x63-ftitle, .boot-title, .v462-costtitle, .v46-roctitle, .q53p-h, .x53-h',
+  note: '.v46-note:not(.x63-interp), .x53-note, .x47-explain, .x63-fnote, .v47-legend, .boot-note, .x62-note, .v45-note:not(.x63-interp), .x491-lcnote',
+  skip: '.x63-interp, .s633-sub, .s633-b, .v462-cardtag, .s633-more, details, .x63-frame, script, style'
+};
+function s633Vis(e) { return !!(e.offsetParent || e.getClientRects().length) && e.getBoundingClientRect().height > 2; }
+function s633CardItems(c) {
+  const tables = Array.from(c.querySelectorAll('table')).filter(t => !t.parentElement.closest('table') && s633Vis(t));
+  const charts = Array.from(c.querySelectorAll('canvas, svg')).filter(g => { if (!s633Vis(g) || g.closest('button, .x63-interp, .x47-ic, .s633-lcd')) return false; const r = g.getBoundingClientRect(); return r.width > 140 && r.height > 90; });
+  // an svg inside a chart box with a canvas counts once
+  return tables.concat(charts.filter(g => !(g.tagName === 'svg' && g.closest('.chart-container-box') && g.closest('.chart-container-box').querySelector('canvas'))));
+}
+function s633HasCtl(e) { if (!e.matches) return false; if (e.matches('select, input:not([type=hidden])')) return s633Vis(e); return Array.from(e.querySelectorAll('select, input:not([type=hidden])')).some(s633Vis); }
+function s633FrameCard(c) {
+  const items = s633CardItems(c);
+  if (items.length < 2) return false;
+  const loose = items.filter(e => !e.closest('.x63-frame'));
+  if (!loose.length) { s633Strip(c, items); Array.from(c.children).forEach(k => { if (!k.matches(S633_FR.skip) && s633CardItems(k).length >= 2) s633Strip(k, s633CardItems(k)); }); return false; }
+  let ch = false;
+  loose.forEach(item => {
+    if (item.closest('.x63-frame')) return;
+    let u = item;
+    while (u.parentElement && u.parentElement !== c) {
+      const p = u.parentElement;
+      if (p.matches('.x63-frame, .s633-more-body, details, .tab-panel, .card') || items.some(o => o !== item && p.contains(o))) break;
+      u = p;
+    }
+    if (u === c || u.matches(S633_FR.skip) || !u.parentElement) return;
+    const fr = document.createElement('div'); fr.className = 'x63-frame s633-autoframe';
+    u.parentElement.insertBefore(fr, u);
+    // the title and the controls just before it belong to it
+    const pre = [];
+    let p = fr.previousElementSibling;
+    while (p && !p.matches(S633_FR.skip) && !s633CardItems(p).length && (p.matches(S633_FR.title) || (s633HasCtl(p) && p.previousElementSibling && !p.previousElementSibling.matches('.s633-b, .s633-sub, .v462-cardtag')) || (p.matches('div, span, p') && p.textContent.trim().length < 90 && !p.querySelector('div') && /^[A-Z]/.test(p.textContent.trim())))) {
+      pre.unshift(p); if (p.matches(S633_FR.title)) break; p = p.previousElementSibling;
+      if (pre.length >= 3) break;
+    }
+    pre.forEach(x => { if (x.matches(S633_FR.title) || (x.matches('div, span, p') && !s633HasCtl(x))) x.classList.add('x63-ftitle'); fr.appendChild(x); });
+    fr.appendChild(u);
+    let n = fr.nextElementSibling;
+    while (n && n.matches(S633_FR.note) && !s633CardItems(n).length) { const nx = n.nextElementSibling; fr.appendChild(n); n = nx; }
+    ch = true;
+  });
+  s633Strip(c, items);
+  Array.from(c.children).forEach(k => { if (!k.matches(S633_FR.skip) && s633CardItems(k).length >= 2) s633Strip(k, s633CardItems(k)); });
+  return ch;
+}
+/* the settings before the first frame of the card: one labelled strip */
+function s633Strip(c, items) {
+  const first = Array.from(c.children).find(k => k.matches('.x63-frame') || items.some(i => k.contains(i)));
+  if (!first) return false;
+  const ctl = [];
+  let k = c.firstElementChild;
+  while (k && k !== first) { if (!k.matches(S633_FR.skip + ', h3, h4, h5, .card-header-flex, .s633-strip, ' + S633_FR.title) && (s633HasCtl(k) || k.matches(S633_FR.note) || k.matches('.v46-roclegend, .v462-key, .v46-rockey'))) ctl.push(k); k = k.nextElementSibling; }
+  if (!ctl.some(s633HasCtl)) return false;
+  let strip = c.querySelector(':scope > .s633-strip');
+  if (!strip) { strip = document.createElement('div'); strip.className = 'x63-frame s633-strip'; strip.innerHTML = '<div class="x63-ftitle">Settings of this card</div>'; c.insertBefore(strip, ctl[0]); }
+  ctl.forEach(x => strip.appendChild(x));
+  return true;
+}
+S633_FIX.push(function s633Frames() {
+  document.querySelectorAll('.tab-panel.active .card, .tab-panel .card').forEach(c => {
+    if (c.parentElement.closest('.card') || !s633Vis(c)) return;
+    try { s633FrameCard(c); } catch (e) { console.error('s633 frames ' + c.id, e); }
+  });
+});
+/* what is left after the frames: legends go to the top strip, trailing controls and notes into the last frame */
+S633_FIX.push(function s633FramesTail() {
+  document.querySelectorAll('.tab-panel .card').forEach(c => {
+    if (c.parentElement.closest('.card') || !s633Vis(c)) return;
+    const items = s633CardItems(c); if (items.length < 2) return;
+    // (the colour key of the confusion matrices serves both matrices and stays under them, with its interpretation)
+    // controls and notes after the last frame of a block
+    const blocks = [c].concat(Array.from(c.children).filter(k => !k.matches(S633_FR.skip) && s633CardItems(k).length >= 2));
+    blocks.forEach(bk => {
+      const kids = Array.from(bk.children); let lastF = null;
+      kids.forEach((k, i) => {
+        if (k.matches('.x63-frame:not(.s633-strip)')) {
+          // a heading just before a frame without a title is its title
+          const pv = kids[i - 1];
+          if (pv && pv.matches('h4, h5') && !pv.closest('.x63-frame') && !(k.firstElementChild && k.firstElementChild.matches('.x63-ftitle'))) { pv.classList.add('x63-ftitle'); k.insertBefore(pv, k.firstChild); }
+          lastF = k; return;
+        }
+        if (!lastF || k.matches('.x63-interp, .s633-more, details, .s633-strip, h3, .card-header-flex, .s633-b')) return;
+        if (s633CardItems(k).length) { lastF = null; return; }
+        const later = kids.slice(i + 1).some(x => x.matches('.x63-frame:not(.s633-strip)'));
+        if (k.matches(S633_FR.note) || (s633HasCtl(k) && !later)) lastF.appendChild(k);
+      });
+    });
+  });
+  // Variable Selection: "Use predictors selected by at least k of n methods" acts on the results table
+  const vs = document.getElementById('v45VarSelCard');
+  if (vs) { const tb = Array.from(vs.querySelectorAll('table')).find(t => /Selected by/i.test(t.textContent.slice(0, 300))); const fr = tb && tb.closest('.x63-frame'); if (fr) vs.querySelectorAll('select').forEach(s => { if (/selected by at least/i.test(s.textContent) && !fr.contains(s)) { let row = s; while (row.parentElement && row.parentElement !== vs && !row.parentElement.classList.contains('x63-frame') && !row.parentElement.querySelector('table')) row = row.parentElement; if (!row.querySelector('table, canvas')) fr.appendChild(row); } }); }
+  // Overfitting Check: the settings of checks 6 and 7 go with the checks
+  const run = document.querySelector('#x491OfOut > .x491-of-run'), f1 = document.querySelector('#x491OfOut > .x63-frame');
+  if (run && f1) f1.appendChild(run);
+  // Calibration: the table of bins is its own frame, with its caption as title
+  document.querySelectorAll('.v462-calbins').forEach(b => { if (!b.classList.contains('x63-frame')) { b.classList.add('x63-frame', 's633-subframe'); const cap = b.querySelector(':scope > .v462-cmcap'); if (cap) cap.classList.add('x63-ftitle'); } });
+});
+
+/* the benchmark block of the performance card: one frame titled by its heading, holding its two tables */
+S633_FIX.push(function s633BenchFrame() {
+  const bo = document.getElementById('benchmarkOutput'); if (!bo) return;
+  const h = bo.querySelector(':scope > h4');
+  if (!h) { bo.classList.remove('x63-frame', 's633-benchframe'); return; }
+  bo.classList.add('x63-frame', 's633-benchframe'); h.classList.add('x63-ftitle');
+  bo.querySelectorAll(':scope > .x63-frame').forEach(f => f.classList.add('s633-subframe'));
+});
+/* Serial dependence: the test results under the three charts (Ljung-Box, CUSUM) get a frame of their own, full width */
+S633_FIX.push(function s633LjungBox() {
+  const c = document.getElementById('tsSeriesCard'), cv = document.getElementById('tsAcfChart'); if (!c || !cv) return;
+  c.querySelectorAll('.boot-note').forEach(n => {
+    if (!/Ljung-Box/.test(n.textContent) || n.parentElement.classList.contains('s633-lbframe')) return;
+    const old = c.querySelector('.s633-lbframe'); if (old && !old.querySelector('.boot-note')) old.remove();
+    const fr = cv.closest('.x63-frame'); let grid = fr; while (grid && grid.parentElement !== c) grid = grid.parentElement;
+    const box = document.createElement('div'); box.className = 'x63-frame s633-lbframe';
+    box.innerHTML = '<div class="x63-ftitle">The tests on this series: Ljung-Box and CUSUM</div>';
+    (grid || n).insertAdjacentElement('afterend', box); box.appendChild(n);
+  });
+});
+
+/* Benchmark comparison: the box read the ratio from a column that is no longer the ratio (the table gained the
+   Training columns) and read the note row as a test. It now reads the last column (Test Set: model ÷ benchmark),
+   the test names from their bold names, and only rows that have a verdict. */
+(function () {
+  const e = X63_A19.find(x => x.k === 'bench'); if (!e) return;
+  e.fn = () => {
+    const bo = document.getElementById('benchmarkOutput'); if (!bo || !bo.querySelector('table')) return null;
+    const tests = bo.querySelector('table.x49-benchtests'), stat = bo.querySelector('table.v45-bench');
+    let mean = '';
+    if (stat) {
+      const tr = Array.from(stat.tBodies[0] ? stat.tBodies[0].rows : []).find(r => /^RMSE/.test((r.cells[0] || {}).textContent || ''));
+      if (tr) {
+        const cells = Array.from(tr.cells), ratio = x63Num(cells[cells.length - 1].textContent);
+        if (Number.isFinite(ratio)) mean += `On the Test Set the model's RMSE is ${x63F(ratio, 3)} times that of the benchmark: ${ratio < 1 ? `${x63Pct(1 - ratio)} smaller` : ratio > 1 ? `${x63Pct(ratio - 1)} larger` : 'the same'}. `;
+      }
+    }
+    if (tests) {
+      const H = x63Head(tests), iV = H.findIndex(h => /^Verdict/.test(h)), iP = H.findIndex(h => /^p-value/.test(h));
+      const parts = Array.from(tests.tBodies[0] ? tests.tBodies[0].rows : []).filter(r => r.cells.length > 2 && r.querySelector('td b')).map(r => {
+        const nm = r.querySelector('td b').textContent.trim(), v = (r.cells[iV] || {}).textContent || '', p = iP >= 0 ? (r.cells[iP] || {}).textContent || '' : '';
+        return `${x63H(nm)}: ${x63H(v.trim())}${p.trim() ? ` (p ${x63H(p.trim())})` : ''}`;
+      });
+      if (parts.length) mean += parts.join('; ') + '.';
+    }
+    if (!mean) return null;
+    const fr = (tests || stat).closest('.x63-frame') || (tests || stat);
+    return { anchor: fr, where: fr.classList.contains('x63-frame') ? 'inside' : null, see: 'The model against a naive benchmark on the same rows: error measures side by side and their ratio, then tests of equal predictive accuracy.', mean };
+  };
+})();
+
+/* v6.3.3: What's new */
+(function () {
+  try {
+    if (typeof Q51_NEWS === 'undefined' || Q51_NEWS.some(n => n[0] === '6.3.3')) return;
+    Q51_NEWS.unshift(['6.3.3', 'December 2026', [
+      ['<b>Every card clearly separate:</b> a strong frame, a large gap between cards and a title band with a larger title (21 px) and a subtitle that says what the card shows or checks, and why. Main table or chart and its interpretation open; method details, the same test on the CV folds and robustness checks closed underneath. In every style, light and dark.', 'style', 1],
+      ['<b>Every table and chart in its own frame</b>, with its title, the controls that change only it and its notes; the settings of the whole card in one strip at the top. An interpretation box under every chart and results table that had none (Data Preview, Variable Selection, the time-series cards, Test Set forecasts, actual vs predicted, the estimation cards).', 'style', 1],
+      ['<b>"Is the model selected by CV really better?" is now three cards:</b> is the chosen model better than each of the others (its own Test Set score in the title, the negative advantages explained); does any model really beat the naive forecast (Reality Check and SPA, explained step by step with a worked example); which models are as good as the best one (Model Confidence Set, with one consistent count of the models in the set).', 'search', 1],
+      ['<b>Diagnostics:</b> the Overfitting Check has a verdict legend, Run buttons in the rows not run yet and a conclusion; the Learning Curve is now "Would more data help?", with a 95% confidence interval of the CV score (corrected for overlapping folds), the gap marked on the chart, a diagram of how it is built and the same training score as the Overfitting Check; the "probability against what happened" charts have clear points, a legend and the missed 1s and false alarms; the second ROC card is gone in classification.', 'pct', 1],
+      ['<b>Fixes:</b> moving the threshold no longer shakes the page; help texts never cover their "?", at any text size; each column of "Thresholds, costs and calibration" has its own help and the costs in force are stated; the curve of the model in the confusion matrix always stays on the ROC chart; the tuning path explains when there is no diamond and its legend shows the real symbols; the Descriptive Statistics counts no longer count the header row; the Variables box says target, predictors and identifiers; the duplicate Class Scatter card is gone.', 'pref', 1],
+      ['<b>Views:</b> only AutoML and Expert; "Learn ML step by step" on the welcome screen opens Expert with Guide me. Sessions saved in Core open in Expert.', 'views', 1],
+      ['<b>Example datasets grouped</b> by what the target is: classification with 2 classes, 3 or more classes, several outputs, regression, time series and panel. New example <b>Bank red flags</b> (simulated): 300 banks, five 0/1 red flags, opens ready for one ANN with five output nodes.', 'search', 1],
+      ['<b>Left panel:</b> clicking the step button of the part already open closes the panel again.', 'pref', 1],
+      ['<b>Styles:</b> Space and EMEF Lab are back.', 'style', 1]
+    ]]);
+  } catch (e) { console.error('s633 news', e); }
+})();
+
+/* ===== 4Cast Lab v6.3.3: example datasets grouped by task type, and an example for the ANN with several outputs ===== */
+
+/* ---------- Bank red flags (simulated): 300 banks, 2019-2023, five 0/1 flags ----------
+   Teaching data, made up (no real bank). The predictors describe the bank in the year; the five flags are the
+   supervisor's red flags for the next year. A hidden "weakness" of each bank and a shared shock make the flags
+   come together (a bank often has more than one), which is why one network with five outputs makes sense.
+   Small banks report no liquidity ratio from 2020 on (as under a simplified capital framework): their
+   Flag_Liquidity is missing, and the ANN skips that output for those rows (masked loss). */
+function s633BankData() {
+  let a = 20261223 >>> 0;
+  const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const N = () => { let u = 0, v = 0; while (u === 0) u = rnd(); while (v === 0) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const clip = (x, lo, hi) => Math.min(hi, Math.max(lo, x)), r = (x, d) => Number(x.toFixed(d));
+  const sig = z => 1 / (1 + Math.exp(-z)), bern = p => (rnd() < p ? 1 : 0);
+  const years = [2019, 2020, 2021, 2022, 2023], shock = [0, 0.7, 0.25, 0.1, 0.35];
+  const rows = [];
+  for (let i = 1; i <= 300; i++) {
+    const weak = N(), size = N(), re = clip(35 + 6 * N() + 4 * weak, 5, 80), style = N();
+    for (let k = 0; k < years.length; k++) {
+      const d = 0.75 * weak + shock[k] + 0.3 * N();
+      const assets = Math.exp(0.4 + 1.3 * size + 0.05 * k);
+      const eq = clip(10.5 - 1.1 * d + 1.1 * N(), 4, 20);
+      const liq = clip(22 - 3 * d - 2 * style + 5 * N(), 3, 60);
+      const ltd = clip(85 + 7 * d + 6 * style + 9 * N(), 40, 160);
+      const whole = clip(12 + 3.5 * d + 3 * style + 5 * N(), 0, 60);
+      const npl = clip(Math.exp(0.8 + 0.45 * d + 0.35 * N()), 0.2, 30);
+      const reL = clip(re + 3 * N(), 5, 85);
+      const lg = clip(6 + 2.5 * weak - 3 * shock[k] + 6 * N(), -25, 40);
+      const roa = clip(1.0 - 0.35 * d + 0.35 * N(), -3, 3);
+      const cti = clip(58 + 6 * d + 8 * N(), 30, 110);
+      const u = 0.45 * N() + 0.3 * d;                    // what next year brings, shared by the five flags
+      // each flag: a smooth part plus a threshold or a combination (the kind of shape a network can pick up)
+      const f = {
+        Flag_Capital: bern(sig(-2.3 - 0.75 * (eq - 10.5) + 0.05 * (lg - 6) + (eq < 8.5 && lg > 8 ? 1.6 : 0) + u)),
+        Flag_Liquidity: bern(sig(-2.2 - 0.16 * (liq - 22) + 0.06 * (whole - 12) + 0.03 * (ltd - 85) + (liq < 12 ? 1.3 : 0) + u)),
+        Flag_AssetQuality: bern(sig(-2.2 + 2.0 * Math.log(npl / 2.2) + 0.04 * (reL - 35) + u)),
+        Flag_Earnings: bern(sig(-2.1 - 2.4 * (roa - 1) + 0.05 * (cti - 58) + (roa < 0 ? 1.0 : 0) + u)),
+        Flag_Concentration: bern(sig(-2.8 + 0.15 * (reL - 35) + 0.08 * (lg - 6) + (reL > 48 && lg > 9 ? 2.0 : 0) + 0.5 * u))
+      };
+      if (k >= 1 && assets < 0.6) f.Flag_Liquidity = null;
+      rows.push(Object.assign({
+        Bank_ID: 'B' + String(i).padStart(3, '0'), Year: years[k],
+        Total_Assets_bn: r(assets, 2), Equity_to_Assets: r(eq, 2), Liquid_Assets: r(liq, 1), Loans_to_Deposits: r(ltd, 1),
+        Wholesale_Funding: r(whole, 1), NPL_Ratio: r(npl, 2), Real_Estate_Loans: r(reL, 1), Loan_Growth: r(lg, 1),
+        ROA: r(roa, 2), Cost_to_Income: r(cti, 1)
+      }, f));
+    }
+  }
+  return rows;
+}
+const S633_BANK_FLAGS = ['Flag_Capital', 'Flag_Liquidity', 'Flag_AssetQuality', 'Flag_Earnings', 'Flag_Concentration'];
+
+/* after the example is loaded: the task type "several outputs" with the five flags ticked */
+(function () {
+  try {
+    const oD = handleDatasetChange;
+    handleDatasetChange = function () {
+      const r = oD.apply(this, arguments);
+      const sel = document.getElementById('datasetSelect');
+      if (sel && sel.value === 'preset_bankflags') setTimeout(() => {
+        try { x62RestoreState({ on: true, targets: S633_BANK_FLAGS.slice(), cut: {}, rule: 'manual', cost: {}, compare: true }); } catch (e) { console.error('s633 bank flags', e); }
+      }, 400);
+      return r;
+    };
+  } catch (e) { console.error('s633 bank hook', e); }
+  try {
+    if (typeof V41_DATASET_NOTES !== 'undefined') V41_DATASET_NOTES.preset_bankflags = 'Simulated teaching data: 300 banks over 2019-2023 (1,500 bank-years), made up for teaching (no real bank). Ten ratios describe each bank in the year; <b>five 0/1 targets</b> are the supervisor\'s red flags for the next year: Flag_Capital, Flag_Liquidity, Flag_AssetQuality, Flag_Earnings, Flag_Concentration. A bank can have several flags at once. It opens as <b>Classification, several outputs</b>: one ANN with five output nodes. Small banks report no liquidity ratio from 2020, so their Flag_Liquidity is missing and that output is skipped for those rows.';
+  } catch (e) {}
+})();
+
+/* ---------- the list of example datasets, grouped by what the target is ---------- */
+const S633_DS_GROUPS = [
+  ['CLASSIFICATION: 2 CLASSES', [['synthetic_2d', 'Visual 2D Synthetic'], ['preset_credit', 'Credit Default'], ['preset_fraud', 'Card fraud, 600 transactions (synthetic)']]],
+  ['CLASSIFICATION: 3 OR MORE CLASSES', [['preset_rating', 'Credit Rating, 3 classes'], ['preset_iris', 'Iris flowers, 3 species (also for clustering)']]],
+  ['CLASSIFICATION: SEVERAL OUTPUTS (ANN)', [['preset_bankflags', 'Bank red flags, 300 banks 2019-2023, 5 flags (simulated)']]],
+  ['REGRESSION', [['preset_housing', 'Housing Prices'], ['preset_wage', 'Wages, 1,000 workers (simulated)']]],
+  ['REGRESSION: TIME SERIES AND PANEL', [['preset_macro', 'Macro, monthly 2000-2023 (time series, simulated)'], ['preset_grunfeld', 'Grunfeld investment, 10 firms 1935-1954 (panel)'], ['preset_minwage', 'Minimum wage, 120 regions 2001-2014 (difference-in-differences, simulated)']]]
+];
+function s633GroupDatasets() {
+  const sel = document.getElementById('datasetSelect'); if (!sel || S633.dsBusy) return;
+  const known = new Set(S633_DS_GROUPS.flatMap(g => g[1].map(x => x[0])));
+  const ours = Array.from(sel.querySelectorAll('optgroup.s633-dsg'));
+  const loose = Array.from(sel.querySelectorAll('option')).filter(o => known.has(o.value) && !(o.parentElement.classList && o.parentElement.classList.contains('s633-dsg')));
+  ours.forEach(g => { const L = (S633_DS_GROUPS[+g.dataset.i] || [])[0]; if (L && g.label !== L) g.label = L; });
+  const og0 = sel.querySelector('optgroup.s633-dsother'); if (og0 && og0.label !== 'OTHER EXAMPLES') og0.label = 'OTHER EXAMPLES';
+  const strays = ours.flatMap(g => Array.from(g.children).filter(o => !known.has(o.value)));
+  if (ours.length === S633_DS_GROUPS.length && !loose.length && !strays.length && sel.querySelector('option[value="preset_bankflags"]')) return;
+  S633.dsBusy = true;
+  try {
+    const val = sel.value;
+    const oldGroups = Array.from(sel.querySelectorAll('optgroup:not(.s633-dsg)')).filter(g => Array.from(g.children).some(o => known.has(o.value)));
+    const first = oldGroups[0] || sel.firstElementChild;
+    S633_DS_GROUPS.forEach(([label, items], gi) => {
+      let g = sel.querySelector(`optgroup.s633-dsg[data-i="${gi}"]`);
+      if (!g) { g = document.createElement('optgroup'); g.className = 's633-dsg'; g.dataset.i = gi; g.label = label; sel.insertBefore(g, first); }
+      items.forEach(([v, text]) => {
+        let o = sel.querySelector(`option[value="${v}"]`);
+        if (!o) { o = document.createElement('option'); o.value = v; }
+        o.textContent = text; g.appendChild(o);
+      });
+    });
+    // an example added later into one of our groups, that the list above does not know, goes to "Other examples"
+    if (strays.length) {
+      let og = sel.querySelector('optgroup.s633-dsother');
+      if (!og) { og = document.createElement('optgroup'); og.className = 's633-dsother'; og.label = 'OTHER EXAMPLES'; const last = sel.querySelector(`optgroup.s633-dsg[data-i="${S633_DS_GROUPS.length - 1}"]`); last.insertAdjacentElement('afterend', og); }
+      strays.forEach(o => og.appendChild(o));
+    }
+    // what is left in the old groups (any example not listed above) stays, in one group after ours
+    oldGroups.forEach(g => { if (!g.children.length) g.remove(); else g.label = 'OTHER EXAMPLES'; });
+    if (val && sel.querySelector(`option[value="${val}"]`)) sel.value = val;
+  } finally { S633.dsBusy = false; }
+}
+(function () {
+  try {
+    s633GroupDatasets();
+    if (typeof x47SetSourceOption === 'function') { const oS = x47SetSourceOption; x47SetSourceOption = function () { const r = oS.apply(this, arguments); try { s633GroupDatasets(); } catch (e) {} return r; }; }
+    const sel = document.getElementById('datasetSelect');
+    if (sel) new MutationObserver(() => { if (!S633.dsBusy) setTimeout(s633GroupDatasets, 0); }).observe(sel, { childList: true, subtree: true });
+  } catch (e) { console.error('s633 datasets', e); }
+})();
+
+/* subtitles of the cards of a run with several outputs (C15, C17) */
+(function () {
+  try {
+    Object.assign(S633_SUB, {
+      x62SetCard: '<b>What it shows:</b> every setting of this run with several outputs: the target columns, the network, the data, the split and the cutoffs. Everything needed to repeat the run.',
+      x62NetCard: '<b>What it shows:</b> the network (the inputs, the hidden layer shared by all the outputs, one output node per target column) and how its error fell while it learned.',
+      x62MetricsCard: '<b>What it shows:</b> how good the network is for each output and on average: on the cross-validation folds, on the training rows and on the Test Set, next to two naive benchmarks.',
+      x62CmpCard: '<b>What we check:</b> is one network for all the outputs better than one model per output? <b>How:</b> each output is also fitted with its own ANN and with a Logistic Regression, on the same folds and the same Test Set.',
+      x62CmCard: '<b>What it shows:</b> for each output, how many Test Set rows were classified right and how many wrong at its cutoff.',
+      x62PredCard: '<b>What it shows:</b> every row with the actual value, the probability and the predicted answer of each output. Useful for finding the cases the network gets wrong.',
+      x62RocCard: '<b>What it shows:</b> the ROC curve of each output on the Test Set: how well the network ranks the 1s above the 0s, whatever the cutoff.',
+      x62CalCard: '<b>What we check:</b> are the probabilities right? Of the rows given about 70%, are about 70% really 1? <b>How:</b> the rows of each output are grouped by their probability and compared with what happened.',
+      x62BootCard: '<b>What it shows:</b> how much each score could change by chance. <b>How:</b> the Test Set rows are resampled many times with the network fixed; the interval holds the middle 95% of the scores.',
+      x62ImpCard: '<b>What it shows:</b> which predictors the network relies on, for each output and on average: how much worse it gets when one predictor is scrambled.',
+      x62PdpCard: '<b>What it shows:</b> how the probability of an output changes, on average and row by row, as one predictor changes while the others stay as they are.',
+      x62ShapCard: '<b>What it shows:</b> for one output, how much each predictor pushes the probability up or down, row by row and on average.',
+      x62FcCard: '<b>What it shows:</b> the probability and the yes/no answer of every output for rows whose targets are not known yet: the latest rows, or a new file.'
+    });
+  } catch (e) { console.error('s633 x62 subtitles', e); }
+})();
+
+/* Left panel: a click on the step button of the part already open closes the panel again
+   (a click on a step button of a closed panel opens it, as before; another step button switches to that part) */
+document.addEventListener('click', ev => {
+  try {
+    const b = ev.target && ev.target.closest && ev.target.closest('#leftPanel .x47-gtab'); if (!b) return;
+    if (typeof X47 === 'undefined' || !X47.lp || X47.lp.closed) return;
+    if (+b.dataset.g !== X47.lp.g) return;
+    ev.stopImmediatePropagation(); ev.preventDefault();
+    x47SetClosed(true);
+  } catch (e) { console.error('s633 panel toggle', e); }
+}, true);
+
 
 </script>
 </body>
