@@ -9542,7 +9542,7 @@ function withLightCharts(fn) {
    Either can be printed alone or the two combined into one document.
    =================================================================== */
 
-const APP_VERSION = '6.3.3';
+const APP_VERSION = '6.3.4';
 let currentReportHTML = '';
 let currentReportTitle = '';
 
@@ -13649,7 +13649,7 @@ function drawBootHistogram(canvasId, sum, metricName, method) {
   const c99 = bootInterval(sum, 0.99, method);
 
   const ciPlugin = {
-    id: 'bootCiLines_' + canvasId,
+    id: 'bootCiLines_' + canvasId, s634v: c95,
     afterDatasetsDraw(chart) {
       const { ctx, chartArea, scales } = chart;
       if (!chartArea || !scales.x) return;
@@ -44108,7 +44108,7 @@ try {
 
 </script>
 <script id="x51-layer">
-const X51_BOOT = "# 4Cast Lab v5.0: the Python side of the Python tab (runs inside Pyodide; also testable in CPython)\nimport sys, io, ast, json, base64, traceback, inspect, re, time, types, builtins\n\n_X51_HAVE = {}\nfor _m in (\"numpy\", \"pandas\", \"matplotlib\", \"scipy\", \"sklearn\", \"statsmodels\"):\n    try:\n        __import__(_m)\n        _X51_HAVE[_m] = sys.modules[_m].__version__\n    except Exception:\n        pass\nif \"matplotlib\" in _X51_HAVE:\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as _x51_plt\nelse:\n    _x51_plt = None\n\n_x51_post = None            # set by the host: a function(dict) that sends a message to 4Cast Lab\n_x51_ns = {\"__name__\": \"__main__\", \"__builtins__\": builtins}\n_x51_ready_names = set()\n_x51_out = []               # rich outputs of the current run\n\n\ndef _x51_send(kind, **kw):\n    d = {\"type\": kind}\n    d.update(kw)\n    if _x51_post is not None:\n        _x51_post(json.dumps(d, default=str))\n    else:\n        _x51_out.append(d)\n\n\n# ---------- rich display ----------\ndef _x51_table_payload(obj):\n    try:\n        import pandas as pd\n        import numpy as np\n        if isinstance(obj, pd.Series):\n            obj = obj.to_frame()\n        if isinstance(obj, np.ndarray) and obj.ndim <= 2:\n            obj = pd.DataFrame(obj)\n        if isinstance(obj, pd.DataFrame):\n            html = obj.to_html(max_rows=60, max_cols=30, border=0, classes=\"x51-df\", float_format=lambda v: f\"{v:.6g}\")\n            csv = obj.head(20000).to_csv(index=True)\n            return {\"html\": html, \"csv\": csv, \"shape\": list(obj.shape)}\n    except Exception:\n        pass\n    return None\n\n\ndef display(*objs):\n    \"\"\"Show objects in the output: tables for DataFrames, text for the rest.\"\"\"\n    for obj in objs:\n        t = _x51_table_payload(obj)\n        if t is not None:\n            _x51_send(\"table\", **t)\n        elif hasattr(obj, \"_repr_html_\") and not isinstance(obj, type):\n            try:\n                _x51_send(\"html\", html=obj._repr_html_())\n                continue\n            except Exception:\n                pass\n            _x51_send(\"text\", text=repr(obj))\n        else:\n            _x51_send(\"text\", text=repr(obj))\n\n\ndef _x51_flush_figures():\n    if _x51_plt is None:\n        return\n    for num in list(_x51_plt.get_fignums()):\n        fig = _x51_plt.figure(num)\n        buf = io.BytesIO()\n        fig.savefig(buf, format=\"png\", dpi=110, bbox_inches=\"tight\")\n        _x51_send(\"image\", png=base64.b64encode(buf.getvalue()).decode(\"ascii\"))\n    _x51_plt.close(\"all\")\n\n\nif _x51_plt is not None:\n    def _x51_show(*a, **k):\n        _x51_flush_figures()\n    _x51_plt.show = _x51_show\n\n\n# ---------- 4Cast Lab -> Python: the ready objects ----------\ndef _x51_set_ctx(js):\n    c = json.loads(js)\n    names = []\n    try:\n        import pandas as pd\n        import numpy as np\n    except Exception:\n        pd = np = None\n    d = c.get(\"data\")\n    if d:\n        if pd is not None:\n            df = pd.DataFrame(d[\"rows\"], columns=d[\"columns\"])\n        else:\n            df = [dict(zip(d[\"columns\"], r)) for r in d[\"rows\"]]\n        _x51_ns[\"df\"] = df\n        names.append(\"df\")\n    r = c.get(\"run\")\n    for k in (\"train_rows\", \"test_rows\", \"X_train\", \"X_test\", \"y_train\", \"y_test\", \"pred_test\", \"oof\", \"settings\"):\n        _x51_ns[k] = None\n    if r:\n        _x51_ns[\"train_rows\"] = list(r[\"train_rows\"])\n        _x51_ns[\"test_rows\"] = list(r[\"test_rows\"])\n        f = r[\"features\"]\n        if pd is not None:\n            _x51_ns[\"X_train\"] = pd.DataFrame(r[\"X_train\"], columns=f)\n            _x51_ns[\"X_test\"] = pd.DataFrame(r[\"X_test\"], columns=f)\n            _x51_ns[\"y_train\"] = pd.Series(r[\"y_train\"], name=r[\"target\"])\n            _x51_ns[\"y_test\"] = pd.Series(r[\"y_test\"], name=r[\"target\"])\n            p = r.get(\"pred_test\")\n            if p is not None:\n                _x51_ns[\"pred_test\"] = np.array(p, dtype=float)\n            o = r.get(\"oof\")\n            if o:\n                _x51_ns[\"oof\"] = pd.DataFrame({\"row\": o[\"idx\"], \"y\": o[\"y\"], \"pred\": o[\"p\"]})\n        else:\n            _x51_ns[\"X_train\"], _x51_ns[\"X_test\"] = r[\"X_train\"], r[\"X_test\"]\n            _x51_ns[\"y_train\"], _x51_ns[\"y_test\"] = r[\"y_train\"], r[\"y_test\"]\n            _x51_ns[\"pred_test\"] = r.get(\"pred_test\")\n            _x51_ns[\"oof\"] = r.get(\"oof\")\n        _x51_ns[\"settings\"] = r.get(\"settings\", {})\n        names += [\"train_rows\", \"test_rows\", \"X_train\", \"X_test\", \"y_train\", \"y_test\", \"pred_test\", \"oof\", \"settings\"]\n    e = c.get(\"est\")\n    for k in (\"y\", \"X\", \"est\"):\n        _x51_ns[k] = None\n    if e:\n        rows = e.get(\"rows\")\n        if pd is not None:\n            if e.get(\"Y\"):\n                _x51_ns[\"y\"] = pd.DataFrame(e[\"Y\"][\"rows\"], columns=e[\"Y\"][\"columns\"], index=rows)\n            else:\n                _x51_ns[\"y\"] = pd.Series(e[\"y\"][\"values\"], name=e[\"y\"][\"name\"], index=rows, dtype=float)\n            if e.get(\"X\"):\n                _x51_ns[\"X\"] = pd.DataFrame(e[\"X\"][\"rows\"], columns=e[\"X\"][\"columns\"], index=rows)\n        else:\n            _x51_ns[\"y\"] = e[\"Y\"][\"rows\"] if e.get(\"Y\") else e[\"y\"][\"values\"]\n            _x51_ns[\"X\"] = e[\"X\"][\"rows\"] if e.get(\"X\") else None\n        _x51_ns[\"est\"] = e.get(\"est\", {})\n        _x51_ns[\"settings\"] = e.get(\"settings\", {})\n        names += [\"y\"] + ([\"X\"] if e.get(\"X\") else []) + [\"est\", \"settings\"]\n    _x51_ns[\"display\"] = display\n    _x51_ns[\"send_to_app\"] = send_to_app\n    _x51_ready_names.clear()\n    _x51_ready_names.update(names)\n    return json.dumps(names)\n\n\n# ---------- Python -> 4Cast Lab ----------\ndef send_to_app(data, name=\"python_data\"):\n    \"\"\"Load a DataFrame built here as the dataset of 4Cast Lab (4Cast Lab asks before replacing).\"\"\"\n    try:\n        import pandas as pd\n        if not isinstance(data, pd.DataFrame):\n            data = pd.DataFrame(data)\n        csv = data.to_csv(index=False)\n        shape = list(data.shape)\n    except Exception:\n        raise TypeError(\"send_to_app needs a pandas DataFrame\")\n    _x51_send(\"send_to_app\", csv=csv, name=str(name), shape=shape)\n    print(f\"Sent {shape[0]} rows x {shape[1]} columns to 4Cast Lab: confirm in the window that opens.\")\n\n\n# ---------- errors in plain words ----------\ndef _x51_plain(e):\n    n = type(e).__name__\n    m = str(e)\n    if isinstance(e, ModuleNotFoundError):\n        return f\"The package '{getattr(e, 'name', '') or m}' is not loaded. Use Add package, or check the name.\"\n    if isinstance(e, NameError):\n        mm = re.search(r\"name '([^']+)'\", m)\n        return f\"'{mm.group(1) if mm else m}' is used before it is defined: run the cell that creates it first, or check the spelling.\"\n    if isinstance(e, IndentationError):\n        return \"The indentation (spaces at the start of the line) does not match the lines around it.\"\n    if isinstance(e, SyntaxError):\n        return \"Python could not read this line: check brackets, quotes, colons and indentation.\"\n    if isinstance(e, KeyError):\n        return f\"No column or key named {m}: check the name (it is case-sensitive).\"\n    if isinstance(e, IndexError):\n        return \"A position is outside the list, array or table: it has fewer elements than the code expects.\"\n    if isinstance(e, AttributeError):\n        return f\"This object has no such method or attribute: {m}\"\n    if isinstance(e, ZeroDivisionError):\n        return \"A division by zero.\"\n    if isinstance(e, (ValueError, TypeError)):\n        return f\"A value or its type does not fit what the function expects ({n}).\"\n    if isinstance(e, MemoryError):\n        return \"Out of memory: Python in the browser has less memory than a desktop Python.\"\n    return f\"{n}: the code stopped with an error.\"\n\n\ndef _x51_error(e, offset, code=\"\"):\n    src = code.split(\"\\n\")\n    tb = traceback.extract_tb(e.__traceback__)\n    user = [f for f in tb if f.filename == \"<cell>\"]\n    line = None\n    if isinstance(e, SyntaxError) and getattr(e, \"filename\", None) == \"<cell>\":\n        line = e.lineno\n    elif user:\n        line = user[-1].lineno\n    # the frames from the first line of the user's code onwards (no internal frames)\n    first = next((i for i, f in enumerate(tb) if f.filename == \"<cell>\"), None)\n    keep = [] if first is None or isinstance(e, SyntaxError) else tb[first:]\n    lines = [\"Traceback (most recent call last):\\n\"] if keep else []\n    for f in keep:\n        if f.filename == \"<cell>\":\n            txt = src[f.lineno - 1].strip() if 0 < f.lineno <= len(src) else \"\"\n            lines.append(f\"  Line {f.lineno + offset}\\n    {txt}\\n\")\n        else:\n            lines.append(f'  File \"{f.filename}\", line {f.lineno}, in {f.name}\\n    {(f.line or \"\").strip()}\\n')\n    if isinstance(e, SyntaxError) and e.lineno:\n        e2 = SyntaxError(e.msg, (\"<cell>\", e.lineno + offset, e.offset, e.text, getattr(e, \"end_lineno\", None), getattr(e, \"end_offset\", None)))\n        lines += traceback.format_exception_only(SyntaxError, e2)\n    else:\n        lines += traceback.format_exception_only(type(e), e)\n    return {\"etype\": type(e).__name__, \"msg\": str(e), \"line\": (line + offset) if line else None, \"plain\": _x51_plain(e), \"tb\": \"\".join(lines)}\n\n\n# ---------- running code ----------\ndef _x51_split_last(code):\n    tree = ast.parse(code, filename=\"<cell>\", mode=\"exec\")\n    last = None\n    if tree.body and isinstance(tree.body[-1], ast.Expr):\n        last = ast.Expression(tree.body.pop().value)\n    return tree, last\n\n\nasync def _x51_run(code, offset=0):\n    t0 = time.time()\n    try:\n        try:\n            from pyodide.code import eval_code_async\n            res = await eval_code_async(code, globals=_x51_ns, filename=\"<cell>\")\n        except ImportError:\n            tree, last = _x51_split_last(code)\n            exec(compile(tree, \"<cell>\", \"exec\"), _x51_ns)\n            res = eval(compile(last, \"<cell>\", \"eval\"), _x51_ns) if last is not None else None\n        if res is not None:\n            display(res)\n        _x51_flush_figures()\n        return json.dumps({\"ok\": True, \"secs\": time.time() - t0})\n    except BaseException as e:\n        try:\n            _x51_flush_figures()\n        except Exception:\n            pass\n        d = _x51_error(e, offset, code)\n        d.update({\"ok\": False, \"secs\": time.time() - t0})\n        return json.dumps(d)\n\n\n# ---------- Variables, Help, completion ----------\ndef _x51_size(v):\n    try:\n        if hasattr(v, \"shape\"):\n            return \" \u00d7 \".join(str(s) for s in v.shape) or \"1\"\n        if isinstance(v, (list, tuple, dict, set, str)):\n            return str(len(v))\n    except Exception:\n        pass\n    return \"1\"\n\n\ndef _x51_vars():\n    out = []\n    for k, v in list(_x51_ns.items()):\n        if k.startswith(\"_\") or isinstance(v, (types.ModuleType, types.FunctionType, types.BuiltinFunctionType, type)) or k in (\"display\", \"send_to_app\") or (v is None and k in (\"train_rows\", \"test_rows\", \"X_train\", \"X_test\", \"y_train\", \"y_test\", \"pred_test\", \"oof\", \"settings\", \"y\", \"X\", \"est\")):\n            continue\n        try:\n            if hasattr(v, \"columns\") and hasattr(v, \"shape\"):\n                val = \"Columns: \" + \", \".join(map(str, list(v.columns)[:12])) + (\" \u2026\" if len(v.columns) > 12 else \"\")\n            else:\n                val = repr(v)\n        except Exception:\n            val = \"?\"\n        out.append({\"name\": k, \"type\": type(v).__name__, \"size\": _x51_size(v), \"value\": val[:160], \"ready\": k in _x51_ready_names,\n                    \"table\": hasattr(v, \"shape\") or isinstance(v, (list, tuple, dict))})\n    out.sort(key=lambda d: (not d[\"ready\"], d[\"name\"].lower()))\n    return json.dumps(out)\n\n\ndef _x51_view(name):\n    v = _x51_ns.get(name)\n    t = _x51_table_payload(v)\n    if t is None:\n        try:\n            import pandas as pd\n            if isinstance(v, dict):\n                t = _x51_table_payload(pd.Series(v, name=name))\n            elif isinstance(v, (list, tuple)):\n                t = _x51_table_payload(pd.Series(list(v), name=name))\n        except Exception:\n            pass\n    if t is None:\n        t = {\"html\": \"<pre>\" + repr(v)[:20000].replace(\"&\", \"&amp;\").replace(\"<\", \"&lt;\") + \"</pre>\", \"csv\": None, \"shape\": None}\n    return json.dumps(t)\n\n\ndef _x51_help(expr):\n    expr = expr.strip()\n    if not re.match(r\"^[A-Za-z_][\\w.]*$\", expr):\n        return json.dumps(None)\n    try:\n        obj = eval(expr, _x51_ns)\n    except Exception:\n        return json.dumps(None)\n    try:\n        sig = str(inspect.signature(obj))\n    except Exception:\n        sig = \"\"\n    doc = inspect.getdoc(obj) or \"\"\n    return json.dumps({\"name\": expr, \"sig\": sig, \"doc\": doc[:6000], \"type\": type(obj).__name__})\n\n\ndef _x51_complete(text):\n    import rlcompleter\n    m = re.search(r\"[A-Za-z_][\\w.]*$\", text)\n    if not m:\n        return json.dumps({\"from\": len(text), \"items\": []})\n    tok = m.group(0)\n    c = rlcompleter.Completer(_x51_ns)\n    items, i = [], 0\n    while i < 200:\n        try:\n            s = c.complete(tok, i)\n        except Exception:\n            s = None\n        if s is None:\n            break\n        if not s.split(\".\")[-1].startswith(\"__\") or tok.split(\".\")[-1].startswith(\"__\"):\n            items.append(s.rstrip(\"(\"))\n        i += 1\n    return json.dumps({\"from\": len(text) - len(tok), \"items\": sorted(set(items), key=lambda s: (s.lower(), s))[:80]})\n\n\ndef _x51_versions():\n    return json.dumps({\"python\": sys.version.split()[0], **_X51_HAVE})\n";
+const X51_BOOT = "# 4Cast Lab v5.0: the Python side of the Python tab (runs inside Pyodide; also testable in CPython)\nimport sys, io, ast, json, base64, traceback, inspect, re, time, types, builtins\n\n_X51_HAVE = {}\nfor _m in (\"numpy\", \"pandas\", \"matplotlib\", \"scipy\", \"sklearn\", \"statsmodels\"):\n    try:\n        __import__(_m)\n        _X51_HAVE[_m] = sys.modules[_m].__version__\n    except Exception:\n        pass\nif \"matplotlib\" in _X51_HAVE:\n    import matplotlib\n    matplotlib.use(\"Agg\")\n    import matplotlib.pyplot as _x51_plt\nelse:\n    _x51_plt = None\n\n_x51_post = None            # set by the host: a function(dict) that sends a message to 4Cast Lab\n_x51_ns = {\"__name__\": \"__main__\", \"__builtins__\": builtins}\n_x51_ready_names = set()\n_x51_out = []               # rich outputs of the current run\n\n\ndef _x51_send(kind, **kw):\n    d = {\"type\": kind}\n    d.update(kw)\n    if _x51_post is not None:\n        _x51_post(json.dumps(d, default=str))\n    else:\n        _x51_out.append(d)\n\n\n# ---------- rich display ----------\ndef _x51_table_payload(obj):\n    try:\n        import pandas as pd\n        import numpy as np\n        if isinstance(obj, pd.Series):\n            obj = obj.to_frame()\n        if isinstance(obj, np.ndarray) and obj.ndim <= 2:\n            obj = pd.DataFrame(obj)\n        if isinstance(obj, pd.DataFrame):\n            html = obj.to_html(max_rows=60, max_cols=30, border=0, classes=\"x51-df\", float_format=lambda v: f\"{v:.6g}\")\n            csv = obj.head(20000).to_csv(index=True)\n            return {\"html\": html, \"csv\": csv, \"shape\": list(obj.shape)}\n    except Exception:\n        pass\n    return None\n\n\ndef display(*objs):\n    \"\"\"Show objects in the output: tables for DataFrames, text for the rest.\"\"\"\n    for obj in objs:\n        t = _x51_table_payload(obj)\n        if t is not None:\n            _x51_send(\"table\", **t)\n        elif hasattr(obj, \"_repr_html_\") and not isinstance(obj, type):\n            try:\n                _x51_send(\"html\", html=obj._repr_html_())\n                continue\n            except Exception:\n                pass\n            _x51_send(\"text\", text=repr(obj))\n        else:\n            _x51_send(\"text\", text=repr(obj))\n\n\ndef _x51_flush_figures():\n    if _x51_plt is None:\n        return\n    for num in list(_x51_plt.get_fignums()):\n        fig = _x51_plt.figure(num)\n        buf = io.BytesIO()\n        fig.savefig(buf, format=\"png\", dpi=110, bbox_inches=\"tight\")\n        _x51_send(\"image\", png=base64.b64encode(buf.getvalue()).decode(\"ascii\"))\n    _x51_plt.close(\"all\")\n\n\nif _x51_plt is not None:\n    def _x51_show(*a, **k):\n        _x51_flush_figures()\n    _x51_plt.show = _x51_show\n\n\n# ---------- 4Cast Lab -> Python: the ready objects ----------\ndef _x51_set_ctx(js):\n    c = json.loads(js)\n    names = []\n    try:\n        import pandas as pd\n        import numpy as np\n    except Exception:\n        pd = np = None\n    d = c.get(\"data\")\n    if d:\n        if pd is not None:\n            df = pd.DataFrame(d[\"rows\"], columns=d[\"columns\"])\n        else:\n            df = [dict(zip(d[\"columns\"], r)) for r in d[\"rows\"]]\n        _x51_ns[\"df\"] = df\n        names.append(\"df\")\n    r = c.get(\"run\")\n    for k in (\"train_rows\", \"test_rows\", \"X_train\", \"X_test\", \"y_train\", \"y_test\", \"pred_test\", \"oof\", \"settings\"):\n        _x51_ns[k] = None\n    if r:\n        _x51_ns[\"train_rows\"] = list(r[\"train_rows\"])\n        _x51_ns[\"test_rows\"] = list(r[\"test_rows\"])\n        f = r[\"features\"]\n        if pd is not None:\n            _x51_ns[\"X_train\"] = pd.DataFrame(r[\"X_train\"], columns=f)\n            _x51_ns[\"X_test\"] = pd.DataFrame(r[\"X_test\"], columns=f)\n            _x51_ns[\"y_train\"] = pd.Series(r[\"y_train\"], name=r[\"target\"])\n            _x51_ns[\"y_test\"] = pd.Series(r[\"y_test\"], name=r[\"target\"])\n            p = r.get(\"pred_test\")\n            if p is not None:\n                _x51_ns[\"pred_test\"] = np.array(p, dtype=float)\n            o = r.get(\"oof\")\n            if o:\n                _x51_ns[\"oof\"] = pd.DataFrame({\"row\": o[\"idx\"], \"y\": o[\"y\"], \"pred\": o[\"p\"]})\n        else:\n            _x51_ns[\"X_train\"], _x51_ns[\"X_test\"] = r[\"X_train\"], r[\"X_test\"]\n            _x51_ns[\"y_train\"], _x51_ns[\"y_test\"] = r[\"y_train\"], r[\"y_test\"]\n            _x51_ns[\"pred_test\"] = r.get(\"pred_test\")\n            _x51_ns[\"oof\"] = r.get(\"oof\")\n        _x51_ns[\"settings\"] = r.get(\"settings\", {})\n        names += [\"train_rows\", \"test_rows\", \"X_train\", \"X_test\", \"y_train\", \"y_test\", \"pred_test\", \"oof\", \"settings\"]\n    e = c.get(\"est\")\n    for k in (\"y\", \"X\", \"est\"):\n        _x51_ns[k] = None\n    if e:\n        rows = e.get(\"rows\")\n        if pd is not None:\n            if e.get(\"Y\"):\n                _x51_ns[\"y\"] = pd.DataFrame(e[\"Y\"][\"rows\"], columns=e[\"Y\"][\"columns\"], index=rows)\n            else:\n                _x51_ns[\"y\"] = pd.Series(e[\"y\"][\"values\"], name=e[\"y\"][\"name\"], index=rows, dtype=float)\n            if e.get(\"X\"):\n                _x51_ns[\"X\"] = pd.DataFrame(e[\"X\"][\"rows\"], columns=e[\"X\"][\"columns\"], index=rows)\n        else:\n            _x51_ns[\"y\"] = e[\"Y\"][\"rows\"] if e.get(\"Y\") else e[\"y\"][\"values\"]\n            _x51_ns[\"X\"] = e[\"X\"][\"rows\"] if e.get(\"X\") else None\n        _x51_ns[\"est\"] = e.get(\"est\", {})\n        _x51_ns[\"settings\"] = e.get(\"settings\", {})\n        names += [\"y\"] + ([\"X\"] if e.get(\"X\") else []) + [\"est\", \"settings\"]\n    _x51_ns[\"display\"] = display\n    _x51_ns[\"send_to_app\"] = send_to_app\n    _x51_ready_names.clear()\n    _x51_ready_names.update(names)\n    return json.dumps(names)\n\n\n# ---------- Python -> 4Cast Lab ----------\ndef send_to_app(data, name=\"python_data\"):\n    \"\"\"Load a DataFrame built here as the dataset of 4Cast Lab (4Cast Lab asks before replacing).\"\"\"\n    try:\n        import pandas as pd\n        if not isinstance(data, pd.DataFrame):\n            data = pd.DataFrame(data)\n        csv = data.to_csv(index=False)\n        shape = list(data.shape)\n    except Exception:\n        raise TypeError(\"send_to_app needs a pandas DataFrame\")\n    _x51_send(\"send_to_app\", csv=csv, name=str(name), shape=shape)\n    print(f\"Sent {shape[0]} rows x {shape[1]} columns to 4Cast Lab: confirm in the window that opens.\")\n\n\n# ---------- errors in plain words ----------\ndef _x51_plain(e):\n    n = type(e).__name__\n    m = str(e)\n    if isinstance(e, ModuleNotFoundError):\n        return f\"The package '{getattr(e, 'name', '') or m}' is not loaded. Use Add package, or check the name.\"\n    if isinstance(e, NameError):\n        mm = re.search(r\"name '([^']+)'\", m)\n        return f\"'{mm.group(1) if mm else m}' is used before it is defined: run the cell that creates it first, or check the spelling.\"\n    if isinstance(e, FileNotFoundError):\n        return \"Python here runs in the browser and cannot read files from your computer. Load the data with Upload data (they are then ready as df), or press Add file and use the name of the file only, without a folder.\"\n    if isinstance(e, IndentationError):\n        return \"The indentation (spaces at the start of the line) does not match the lines around it.\"\n    if isinstance(e, SyntaxError):\n        return \"Python could not read this line: check brackets, quotes, colons and indentation.\"\n    if isinstance(e, KeyError):\n        return f\"No column or key named {m}: check the name (it is case-sensitive).\"\n    if isinstance(e, IndexError):\n        return \"A position is outside the list, array or table: it has fewer elements than the code expects.\"\n    if isinstance(e, AttributeError):\n        return f\"This object has no such method or attribute: {m}\"\n    if isinstance(e, ZeroDivisionError):\n        return \"A division by zero.\"\n    if isinstance(e, (ValueError, TypeError)):\n        return f\"A value or its type does not fit what the function expects ({n}).\"\n    if isinstance(e, MemoryError):\n        return \"Out of memory: Python in the browser has less memory than a desktop Python.\"\n    return f\"{n}: the code stopped with an error.\"\n\n\ndef _x51_error(e, offset, code=\"\"):\n    src = code.split(\"\\n\")\n    tb = traceback.extract_tb(e.__traceback__)\n    user = [f for f in tb if f.filename == \"<cell>\"]\n    line = None\n    if isinstance(e, SyntaxError) and getattr(e, \"filename\", None) == \"<cell>\":\n        line = e.lineno\n    elif user:\n        line = user[-1].lineno\n    # the frames from the first line of the user's code onwards (no internal frames)\n    first = next((i for i, f in enumerate(tb) if f.filename == \"<cell>\"), None)\n    keep = [] if first is None or isinstance(e, SyntaxError) else tb[first:]\n    lines = [\"Traceback (most recent call last):\\n\"] if keep else []\n    for f in keep:\n        if f.filename == \"<cell>\":\n            txt = src[f.lineno - 1].strip() if 0 < f.lineno <= len(src) else \"\"\n            lines.append(f\"  Line {f.lineno + offset}\\n    {txt}\\n\")\n        else:\n            lines.append(f'  File \"{f.filename}\", line {f.lineno}, in {f.name}\\n    {(f.line or \"\").strip()}\\n')\n    if isinstance(e, SyntaxError) and e.lineno:\n        e2 = SyntaxError(e.msg, (\"<cell>\", e.lineno + offset, e.offset, e.text, getattr(e, \"end_lineno\", None), getattr(e, \"end_offset\", None)))\n        lines += traceback.format_exception_only(SyntaxError, e2)\n    else:\n        lines += traceback.format_exception_only(type(e), e)\n    return {\"etype\": type(e).__name__, \"msg\": str(e), \"line\": (line + offset) if line else None, \"plain\": _x51_plain(e), \"tb\": \"\".join(lines)}\n\n\n# ---------- running code ----------\ndef _x51_split_last(code):\n    tree = ast.parse(code, filename=\"<cell>\", mode=\"exec\")\n    last = None\n    if tree.body and isinstance(tree.body[-1], ast.Expr):\n        last = ast.Expression(tree.body.pop().value)\n    return tree, last\n\n\nasync def _x51_run(code, offset=0):\n    t0 = time.time()\n    try:\n        try:\n            from pyodide.code import eval_code_async\n            res = await eval_code_async(code, globals=_x51_ns, filename=\"<cell>\")\n        except ImportError:\n            tree, last = _x51_split_last(code)\n            exec(compile(tree, \"<cell>\", \"exec\"), _x51_ns)\n            res = eval(compile(last, \"<cell>\", \"eval\"), _x51_ns) if last is not None else None\n        if res is not None:\n            display(res)\n        _x51_flush_figures()\n        return json.dumps({\"ok\": True, \"secs\": time.time() - t0})\n    except BaseException as e:\n        try:\n            _x51_flush_figures()\n        except Exception:\n            pass\n        d = _x51_error(e, offset, code)\n        d.update({\"ok\": False, \"secs\": time.time() - t0})\n        return json.dumps(d)\n\n\n# ---------- Variables, Help, completion ----------\ndef _x51_size(v):\n    try:\n        if hasattr(v, \"shape\"):\n            return \" \u00d7 \".join(str(s) for s in v.shape) or \"1\"\n        if isinstance(v, (list, tuple, dict, set, str)):\n            return str(len(v))\n    except Exception:\n        pass\n    return \"1\"\n\n\ndef _x51_vars():\n    out = []\n    for k, v in list(_x51_ns.items()):\n        if k.startswith(\"_\") or isinstance(v, (types.ModuleType, types.FunctionType, types.BuiltinFunctionType, type)) or k in (\"display\", \"send_to_app\") or (v is None and k in (\"train_rows\", \"test_rows\", \"X_train\", \"X_test\", \"y_train\", \"y_test\", \"pred_test\", \"oof\", \"settings\", \"y\", \"X\", \"est\")):\n            continue\n        try:\n            if hasattr(v, \"columns\") and hasattr(v, \"shape\"):\n                val = \"Columns: \" + \", \".join(map(str, list(v.columns)[:12])) + (\" \u2026\" if len(v.columns) > 12 else \"\")\n            else:\n                val = repr(v)\n        except Exception:\n            val = \"?\"\n        out.append({\"name\": k, \"type\": type(v).__name__, \"size\": _x51_size(v), \"value\": val[:160], \"ready\": k in _x51_ready_names,\n                    \"table\": hasattr(v, \"shape\") or isinstance(v, (list, tuple, dict))})\n    out.sort(key=lambda d: (not d[\"ready\"], d[\"name\"].lower()))\n    return json.dumps(out)\n\n\ndef _x51_view(name):\n    v = _x51_ns.get(name)\n    t = _x51_table_payload(v)\n    if t is None:\n        try:\n            import pandas as pd\n            if isinstance(v, dict):\n                t = _x51_table_payload(pd.Series(v, name=name))\n            elif isinstance(v, (list, tuple)):\n                t = _x51_table_payload(pd.Series(list(v), name=name))\n        except Exception:\n            pass\n    if t is None:\n        t = {\"html\": \"<pre>\" + repr(v)[:20000].replace(\"&\", \"&amp;\").replace(\"<\", \"&lt;\") + \"</pre>\", \"csv\": None, \"shape\": None}\n    return json.dumps(t)\n\n\ndef _x51_help(expr):\n    expr = expr.strip()\n    if not re.match(r\"^[A-Za-z_][\\w.]*$\", expr):\n        return json.dumps(None)\n    try:\n        obj = eval(expr, _x51_ns)\n    except Exception:\n        return json.dumps(None)\n    try:\n        sig = str(inspect.signature(obj))\n    except Exception:\n        sig = \"\"\n    doc = inspect.getdoc(obj) or \"\"\n    return json.dumps({\"name\": expr, \"sig\": sig, \"doc\": doc[:6000], \"type\": type(obj).__name__})\n\n\ndef _x51_complete(text):\n    import rlcompleter\n    m = re.search(r\"[A-Za-z_][\\w.]*$\", text)\n    if not m:\n        return json.dumps({\"from\": len(text), \"items\": []})\n    tok = m.group(0)\n    c = rlcompleter.Completer(_x51_ns)\n    items, i = [], 0\n    while i < 200:\n        try:\n            s = c.complete(tok, i)\n        except Exception:\n            s = None\n        if s is None:\n            break\n        if not s.split(\".\")[-1].startswith(\"__\") or tok.split(\".\")[-1].startswith(\"__\"):\n            items.append(s.rstrip(\"(\"))\n        i += 1\n    return json.dumps({\"from\": len(text) - len(tok), \"items\": sorted(set(items), key=lambda s: (s.lower(), s))[:80]})\n\n\ndef _x51_versions():\n    return json.dumps({\"python\": sys.version.split()[0], **_X51_HAVE})\n";
 /* =====================================================================
    4Cast Lab v5.0 (layer x51), part A: Python (Pyodide) in a Web Worker
    Pyodide (CPython compiled to WebAssembly) is downloaded from the CDN the
@@ -69147,7 +69147,7 @@ function x63DrawBee(featureNames) {
       const lab = `Mean |SHAP| (${X63SH.exact ? 'exact' : 'approximate, SE shown'}; ${X63SH.n} Test Set rows, background ${X63SH.nB} training rows)`;
       ch.data.datasets[0].label = lab;
       const seOf = name => { const d = X63PI.byDummy ? X63PI.byDummy.findIndex(x => x.feature === name) : -1; return d >= 0 && X63SH.se ? X63SH.se[d] : NaN; };
-      ch.options.plugins = ch.options.plugins || {}; ch.options.plugins.tooltip = { callbacks: { label: c => { const s = seOf(c.label); return `mean |SHAP| ${Number(c.parsed.x !== undefined && Number.isFinite(c.parsed.x) ? c.parsed.x : c.parsed.y).toFixed(4)}${Number.isFinite(s) ? ` (SE ${s.toFixed(4)})` : ''}`; } } };
+      const x633o = ch.config._config.options; x633o.plugins = x633o.plugins || {}; x633o.plugins.tooltip = { callbacks: { label: c => { const s = seOf(c.label); return `mean |SHAP| ${Number(c.parsed.x !== undefined && Number.isFinite(c.parsed.x) ? c.parsed.x : c.parsed.y).toFixed(4)}${Number.isFinite(s) ? ` (SE ${s.toFixed(4)})` : ''}`; } } };
       ch.update('none');
     } catch (e) {}
     return r;
@@ -72418,6 +72418,445 @@ window.s632BarImage = function (copy) {
 })();
 
 </script>
+<script type="text/plain" id="s634py-help">
+# =====================================================================
+# Charts: Python's own results, and everything you ran in 4Cast Lab
+# =====================================================================
+# In the Python Workbench and in Spyder the charts go to Plots. In a plain Python they open as windows at the end.
+SAVE_CHARTS = False      # True: also save every chart as a PNG in the folder 4CastLab_charts
+import os
+import textwrap
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+plt.rcParams.update({"figure.max_open_warning": 0, "font.size": 10, "axes.grid": True, "grid.alpha": 0.25,
+                     "axes.spines.top": False, "axes.spines.right": False, "axes.titlesize": 11})
+_COL = ["#1D4E89", "#D9731A", "#2A9D8F", "#B5342B", "#7B5EA7", "#8C6D31", "#3B8EA5", "#C2557F", "#5C7C2E", "#666666"]
+_FIG_NO = [0]
+
+
+def finish(fig, title, source):
+    """Title, layout and display of one figure. source: whose numbers they are."""
+    fig.suptitle(title, fontsize=13, fontweight="bold")
+    fig.text(0.995, 0.005, source, ha="right", va="bottom", fontsize=7.5, color="#777777")
+    try:
+        fig.tight_layout(rect=(0, 0.015, 1, 0.98))
+    except Exception:
+        pass
+    _FIG_NO[0] += 1
+    if SAVE_CHARTS:
+        os.makedirs("4CastLab_charts", exist_ok=True)
+        fig.savefig(os.path.join("4CastLab_charts", f"{_FIG_NO[0]:02d}.png"), dpi=130, bbox_inches="tight")
+    plt.show(block=False)
+
+
+def app_charts(card, *charts):
+    """Draws the charts of one card of 4Cast Lab with the numbers 4Cast Lab computed."""
+    n = len(charts)
+    cols = 1 if n == 1 else 2 if n <= 4 else 3
+    rows = -(-n // cols)
+    fig, axes = plt.subplots(rows, cols, figsize=(8.6 if cols == 1 else 5.4 * cols, 4.7 if n == 1 else 3.5 * rows + 0.6), squeeze=False)
+    for ax in axes.flat[n:]:
+        ax.set_visible(False)
+    for ax, c in zip(axes.flat, charts):
+        try:
+            _draw(ax, c)
+        except Exception as ex:
+            ax.set_title(f"{c.get('title', '')} (not drawn: {ex})", fontsize=8)
+    finish(fig, card, "numbers from 4Cast Lab")
+
+
+def _arr(v):
+    return np.array([np.nan if a is None else a for a in v], float)
+
+
+def _draw(ax, c):
+    labels, S, hor = c.get("labels"), c["series"], c.get("horizontal", False)
+    right, prev = {}, None
+    bars = [s for s in S if s["kind"] == "bar"]
+    nb = 1 if c.get("stacked") else max(1, len(bars))
+    base = {}
+    for i, s in enumerate(S):
+        a = ax
+        if s.get("axis"):
+            if s["axis"] not in right:
+                right[s["axis"]] = ax.twinx()
+                right[s["axis"]].grid(False)
+                right[s["axis"]].set_ylabel(c.get("ylabel2", ""))
+            a = right[s["axis"]]
+        y = _arr(s["y"])
+        x = _arr(s["x"]) if s.get("x") is not None else np.arange(len(y), dtype=float)
+        col = s.get("color") or _COL[i % len(_COL)]
+        name = s.get("name") or None
+        if name in c.get("quiet", ()):
+            name = None
+        if s["kind"] == "bar":
+            if hor and s.get("x") is not None:                  # a horizontal bar: the value is x
+                x, y = np.arange(len(x), dtype=float), x
+            k = bars.index(s)
+            d = np.diff(np.unique(x))
+            step = d.min() if len(d) else (s.get("width") or 1.0)
+            w = 0.82 * step / nb
+            pos = x + (k - (nb - 1) / 2) * w
+            bc = s.get("colors") or col
+            if hor:
+                a.barh(pos, y, height=w, color=bc, label=name)
+                if s.get("lo"):
+                    a.hlines(pos, _arr(s["lo"]), _arr(s["hi"]), color="black", lw=1.4)
+            else:
+                b0 = base.get(s.get("axis"), np.zeros(len(y))) if c.get("stacked") else 0
+                a.bar(pos, y, width=w, bottom=b0, color=bc, label=name, alpha=0.4 if s.get("axis") else 0.9)
+                if s.get("lo"):
+                    a.vlines(pos, _arr(s["lo"]), _arr(s["hi"]), color="black", lw=1.4)
+                if c.get("stacked"):
+                    base[s.get("axis")] = b0 + np.nan_to_num(y)
+        elif s["kind"] == "scatter":
+            if s.get("c") is not None:
+                p = a.scatter(x, y, c=_arr(s["c"]), cmap="coolwarm", s=14, alpha=0.8)
+                if i == 0:
+                    cb = a.figure.colorbar(p, ax=a, pad=0.02)
+                    cb.set_label("value of the feature (low to high)", fontsize=8)
+            else:
+                a.scatter(x, y, s=s.get("size", 16), color=s.get("colors") or col, label=name, alpha=0.75, marker=s.get("marker", "o"))
+        else:
+            a.plot(x, y, color=col, lw=s.get("lw", 1.8), ls="--" if s.get("dash") else "-", marker="o" if s.get("points") and len(y) < 60 else None,
+                   ms=4, label=name, alpha=s.get("alpha", 1.0), drawstyle="steps-post" if s.get("step") else "default")
+            if s.get("fill") == "prev" and prev is not None and len(prev[1]) == len(y):
+                a.fill_between(x, prev[1], y, color=col, alpha=0.15, lw=0)
+        prev = (x, y)
+    if labels is not None:
+        k = max(1, int(np.ceil(len(labels) / (30 if hor else 12))))
+        t = np.arange(0, len(labels), k)
+        if hor:
+            ax.set_yticks(t)
+            ax.set_yticklabels([str(labels[j])[:34] for j in t])
+            ax.invert_yaxis()
+        else:
+            wide = max([len(str(labels[j])) for j in t] or [0])
+            long = wide > 7 or (wide > 4 and len([q for q in ax.figure.axes if q.get_visible()]) > 1)
+            ax.set_xticks(t)
+            ax.set_xticklabels([str(labels[j])[:26] for j in t], rotation=35 if long else 0, ha="right" if long else "center")
+    for side in ("x", "y"):
+        if c.get(side + "ticks"):
+            v, tx = c[side + "ticks"]
+            getattr(ax, f"set_{side}ticks")(v)
+            getattr(ax, f"set_{side}ticklabels")(tx)
+        if c.get(side + "log"):
+            getattr(ax, f"set_{side}scale")("log")
+        if c.get(side + "lim"):
+            getattr(ax, f"set_{side}lim")(*c[side + "lim"])
+    ax.set_xlabel(c.get("xlabel", ""))
+    ax.set_ylabel(c.get("ylabel", ""))
+    if c.get("title"):
+        ax.set_title(textwrap.fill(c["title"], 78 if len(ax.figure.axes) < 2 else 48))
+    for v in c.get("vlines", ()):                           # the 95% interval
+        ax.axvline(v, color="#B5342B", ls="--", lw=1.4)
+    H = [ax.get_legend_handles_labels()] + [r.get_legend_handles_labels() for r in right.values()]
+    h, l = sum([z[0] for z in H], []), sum([z[1] for z in H], [])
+    if 1 < len(h) <= 16:
+        ax.legend(h, l, fontsize=7.5, framealpha=0.85)
+
+
+def app_table(card, header, rows):
+    """Prints one table of 4Cast Lab (as a table in the Python Workbench and in a notebook)."""
+    print("\n" + card)
+    seen, H = {}, []
+    for h in header:
+        seen[h] = seen.get(h, 0) + 1
+        H.append(h if seen[h] == 1 else f"{h} ({seen[h]})")
+    t = pd.DataFrame(rows, columns=H)
+    try:
+        display(t)
+    except NameError:
+        with pd.option_context("display.max_rows", 80, "display.max_columns", 30, "display.width", 200, "display.max_colwidth", 60):
+            print(t.to_string(index=False))
+
+
+def app_heatmap(card, rows, cols, values, corr=True):
+    v = np.array([_arr(r) for r in values])
+    n = max(len(rows), len(cols))
+    fig, ax = plt.subplots(figsize=(min(14, 3.2 + 0.75 * len(cols)), min(12, 2.4 + 0.5 * len(rows))))
+    im = ax.imshow(v, cmap="RdBu", vmin=-1, vmax=1, aspect="auto") if corr else ax.imshow(v, cmap="Blues", aspect="auto")
+    lo, hi = np.nanmin(v), np.nanmax(v)
+    ax.grid(False)
+    ax.set_xticks(range(len(cols)))
+    ax.set_xticklabels([c[:22] for c in cols], rotation=40, ha="right")
+    ax.set_yticks(range(len(rows)))
+    ax.set_yticklabels([r[:22] for r in rows])
+    if n <= 16:
+        for i in range(v.shape[0]):
+            for j in range(v.shape[1]):
+                if np.isfinite(v[i, j]):
+                    ax.text(j, i, f"{v[i, j]:.2f}" if abs(v[i, j]) < 1000 else f"{v[i, j]:,.0f}", ha="center", va="center", fontsize=8, color="white" if (abs(v[i, j]) > 0.6 if corr else v[i, j] > lo + 0.65 * (hi - lo)) else "black")
+    fig.colorbar(im)
+    finish(fig, card, "numbers from 4Cast Lab")
+</script>
+<script type="text/plain" id="s634py-own">
+# ---- charts of Python's own results ----
+# Each chart uses the numbers this script computed above; where 4Cast Lab has the same number, it is drawn next to it.
+_G = globals()
+_M = {"auc": "AUC", "f1": "F1", "acc": "accuracy", "bal": "balanced accuracy", "brier": "Brier score", "logloss": "log loss", "rmse": "RMSE", "mae": "MAE", "mape": "MAPE (%)"}
+
+
+def own(title, need, f):
+    """Draws one figure if the script has computed what it needs."""
+    if any(k not in _G for k in need.split()):
+        return
+    try:
+        f(title)
+    except Exception as ex:
+        plt.close("all")
+        print(f"({title}: not drawn: {ex})")
+
+
+def _roc(y, p):
+    o = np.argsort(-np.asarray(p, float), kind="stable")
+    ps, ys = np.asarray(p, float)[o], np.asarray(y)[o]
+    last = np.r_[np.where(np.diff(ps) != 0)[0], len(ps) - 1]
+    tp, fp = np.cumsum(ys == 1)[last], np.cumsum(ys != 1)[last]
+    return np.r_[0, fp / max(1, (ys != 1).sum())], np.r_[0, tp / max(1, (ys == 1).sum())]
+
+
+def _fig_cls(title):
+    fig, ax = plt.subplots(2, 2, figsize=(11, 8.4))
+    fpr, tpr = _roc(y_va, p_va)
+    a = ax[0, 0]
+    a.plot(fpr, tpr, color=_COL[0], lw=2, label=f"AUC {roc_auc_score(y_va, p_va):.3f}")
+    a.plot([0, 1], [0, 1], "--", color="#999999", lw=1, label="chance")
+    a.set(title="ROC curve", xlabel="false positive rate (1 - specificity)", ylabel="true positive rate (sensitivity)")
+    a.legend()
+    a = ax[0, 1]
+    o = np.argsort(-p_va, kind="stable")
+    tp = np.cumsum(y_va[o] == 1)
+    a.plot(tp / max(1, tp[-1]), tp / np.arange(1, len(tp) + 1), color=_COL[1], lw=2)
+    a.axhline(np.mean(y_va == 1), ls="--", color="#999999", lw=1)
+    a.set(title="Precision-recall curve (dashed: share of 1s)", xlabel="recall (sensitivity)", ylabel="precision", ylim=(0, 1.03))
+    a = ax[1, 0]
+    d_ = (p_va >= thr).astype(int)
+    M = np.array([[np.sum((y_va == i) & (d_ == j)) for j in (0, 1)] for i in (0, 1)])
+    a.imshow(M, cmap="Blues", vmin=0, vmax=M.max() * 1.25)
+    a.grid(False)
+    for i in (0, 1):
+        for j in (0, 1):
+            a.text(j, i, f"{M[i, j]}\n{100 * M[i, j] / max(1, M[i].sum()):.1f}% of actual {i}", ha="center", va="center",
+                   color="white" if M[i, j] > 0.7 * M.max() else "black")
+    a.set(title=f"Confusion matrix (threshold {thr:.2f})", xticks=[0, 1], yticks=[0, 1], xlabel="predicted", ylabel="actual")
+    a = ax[1, 1]
+    b = np.linspace(0, 1, 21)
+    a.hist([p_va[y_va == 0], p_va[y_va == 1]], bins=b, color=[_COL[0], _COL[1]], label=["actual 0", "actual 1"], stacked=True)
+    a.axvline(thr, color="black", ls="--", lw=1, label="threshold")
+    a.set(title="Predicted probabilities", xlabel="predicted probability of 1", ylabel="rows")
+    a.legend()
+    finish(fig, title, "computed by Python")
+
+
+def _fig_reg(title):
+    fig, ax = plt.subplots(2, 2, figsize=(11, 8.4))
+    e_tr, e_va = y_tr - p_tr, y_va - p_va
+    a = ax[0, 0]
+    a.scatter(y_va, p_va, s=18, color=_COL[0], alpha=0.75)
+    r_ = [min(y_va.min(), p_va.min()), max(y_va.max(), p_va.max())]
+    a.plot(r_, r_, "--", color="#999999", lw=1)
+    a.set(title="Predicted against actual (dashed: perfect)", xlabel="actual", ylabel="predicted")
+    a = ax[0, 1]
+    a.scatter(p_tr, e_tr, s=12, color="#B9C4D0", label="training set")
+    a.scatter(p_va, e_va, s=18, color=_COL[1], label="Test Set")
+    a.axhline(0, color="#666666", lw=1)
+    a.set(title="Residuals against fitted values", xlabel="fitted value", ylabel="residual (actual - predicted)")
+    a.legend()
+    a = ax[1, 0]
+    a.plot(y_va, color=_COL[0], lw=1.6, label="actual")
+    a.plot(p_va, color=_COL[1], lw=1.6, label="predicted")
+    a.set(title="Test Set rows in order", xlabel="row of the Test Set", ylabel=TARGET)
+    a.legend()
+    a = ax[1, 1]
+    a.hist(e_va, bins=min(30, max(8, len(e_va) // 5)), color=_COL[2])
+    a.axvline(0, color="#666666", lw=1)
+    a.set(title="Test Set errors", xlabel="actual - predicted", ylabel="rows")
+    finish(fig, title, "computed by Python")
+
+
+def _fig_models(title):
+    nm_ = [t[0] for t in TRAIN_ALL if t[0] in preds]
+    first = ["AUC", "Brier"] if IS_CLASSIFICATION else ["RMSE", "MAE"]
+    fig, ax = plt.subplots(1, 3 if IS_CLASSIFICATION else 2, figsize=(16 if IS_CLASSIFICATION else 12, 5))
+    app_ = {t[0]: t[2] for t in TRAIN_ALL}
+    for a, k in zip(ax, first):
+        v = [metrics(y_va, np.asarray(preds[n], float))[k] for n in nm_]
+        a.barh(range(len(nm_)), v, color=_COL[0], label="Python")
+        a.plot([np.nan if app_[n].get(k) is None else app_[n][k] for n in nm_], range(len(nm_)), "D", color=_COL[1], ms=6, label="4Cast Lab")
+        a.set_yticks(range(len(nm_)))
+        a.set_yticklabels(nm_)
+        a.invert_yaxis()
+        a.set_title(f"{k} on the Test Set ({'higher' if k == 'AUC' else 'lower'} is better)")
+        a.legend(loc="lower right", fontsize=8)
+    if IS_CLASSIFICATION:
+        for i, n in enumerate(nm_):
+            fpr, tpr = _roc(y_va, preds[n])
+            ax[2].plot(fpr, tpr, lw=1.5, color=plt.cm.tab10(i % 10), label=n)
+        ax[2].plot([0, 1], [0, 1], "--", color="#999999", lw=1)
+        ax[2].set(title="ROC curves on the Test Set", xlabel="false positive rate", ylabel="true positive rate")
+        ax[2].legend(fontsize=7.5)
+    finish(fig, title, "bars and curves: Python; diamonds: 4Cast Lab")
+
+
+def _fig_cv(title):
+    fig, a = plt.subplots(figsize=(9, 0.42 * len(cv_all) + 1.8))
+    sg = -1 if SEL_METRIC in ("logloss", "brier", "rmse", "mae", "mape") else 1
+    a.barh(range(len(cv_all)), [sg * s for _, s in cv_all], color=_COL[2], label="Python")
+    a.plot([np.nan if APP_CV.get(n) is None else sg * APP_CV[n] for n, _ in cv_all], range(len(cv_all)), "D", color=_COL[1], ms=6, label="4Cast Lab")
+    a.set_yticks(range(len(cv_all)))
+    a.set_yticklabels([n for n, _ in cv_all])
+    a.invert_yaxis()
+    a.set_xlabel(f"mean CV {_M.get(SEL_METRIC, SEL_METRIC)} ({'lower' if sg < 0 else 'higher'} is better)")
+    a.legend(fontsize=8)
+    finish(fig, title, "bars: Python; diamonds: 4Cast Lab")
+
+
+def _fig_boot(title):
+    ex_ = [k for k in BOOT_EXPERIMENTS if reps.get(k)]
+    if not ex_:
+        return
+    ms_ = list(reps[ex_[0]][0])
+    words = {"train": "training set resampled, model refitted", "val": "Test Set resampled, model fixed", "refit": "model refitted, Test Set fixed"}
+    fig, ax = plt.subplots(len(ex_), len(ms_), figsize=(4.4 * len(ms_), 3.1 * len(ex_) + 0.5), squeeze=False)
+    for i, k in enumerate(ex_):
+        for j, m_ in enumerate(ms_):
+            v = np.array([r[m_] for r in reps[k]], float)
+            v = v[np.isfinite(v)]
+            a = ax[i, j]
+            a.hist(v, bins=25, color=_COL[0], alpha=0.85)
+            for q_ in np.quantile(v, [0.025, 0.975]):
+                a.axvline(q_, color=_COL[1], ls="--", lw=1.4)
+            a.set_title(f"{m_}: {words.get(k, k)}", fontsize=9)
+    finish(fig, title, "computed by Python; dashed: 95% interval")
+
+
+def _fig_imp(title):
+    P = [("permutation (" + lab + ")", PERM_IMP, 0), ("impurity", mdi, 1), ("|correlation| with the target", np.abs(corr), 2)]
+    if _G.get("shap_v") is not None:
+        P.append(("mean |SHAP|", shap_v, 3))
+    keep = np.argsort(PERM_IMP)[::-1][:20]
+    fig, ax = plt.subplots(1, len(P), figsize=(4.6 * len(P), 0.36 * len(keep) + 2.2))
+    for a, (t, v, k) in zip(ax, P):
+        v = np.asarray(v, float)
+        a.barh(range(len(keep)), v[keep], color=_COL[k])
+        a.plot([abs(APP_RANK.get(FEATURES[i], (np.nan,) * 4)[k]) if k == 2 else APP_RANK.get(FEATURES[i], (np.nan,) * 4)[k] for i in keep], range(len(keep)), "D", color="black", ms=5)
+        a.set_yticks(range(len(keep)))
+        a.set_yticklabels([FEATURES[i][:24] for i in keep])
+        a.invert_yaxis()
+        a.set_title(t, fontsize=9.5)
+    finish(fig, title, "bars: Python; diamonds: 4Cast Lab")
+
+
+def _fig_lc(title):
+    L = np.array(LC_PY, float)
+    A = np.array([[r[1], r[2]] for r in APP_LC], float)
+    fig, a = plt.subplots(figsize=(8.6, 4.7))
+    for j, (n, c_) in enumerate([("training rows", _COL[0]), ("cross-validation", _COL[1])]):
+        a.plot(100 * L[:, 0], L[:, j + 1], "-", color=c_, lw=2, label=f"{n}, Python")
+        a.plot(100 * L[:, 0], A[:, j], "o", mfc="none", mec=c_, ms=9, label=f"{n}, 4Cast Lab")
+    a.set(xlabel="share of the rows used to fit the model (%)", ylabel=_M.get(SEL_METRIC, SEL_METRIC))
+    a.legend(fontsize=8)
+    finish(fig, title, "lines: Python; circles: 4Cast Lab")
+
+
+def _fig_vc(title):
+    fig, a = plt.subplots(figsize=(8.6, 4.7))
+    x = np.arange(len(VC_PY))
+    for j, (n, c_, ap) in enumerate([("training rows", _COL[0], APP_VC_TRAIN), ("cross-validation", _COL[1], APP_VC_CV)]):
+        a.plot(x, [r[j + 1] for r in VC_PY], "-", color=c_, lw=2, label=f"{n}, Python")
+        a.plot(x, [np.nan if r[j + 3] is None else r[j + 3] for r in VC_PY], "o", mfc="none", mec=c_, ms=9, label=f"{n}, 4Cast Lab")
+    a.set_xticks(x)
+    a.set_xticklabels([str(r[0]) for r in VC_PY], rotation=30)
+    a.set(xlabel="value of the hyperparameter", ylabel=_M.get(SEL_METRIC, SEL_METRIC))
+    a.legend(fontsize=8)
+    finish(fig, title, "lines: Python; circles: 4Cast Lab")
+
+
+def _fig_perm(title):
+    fig, a = plt.subplots(figsize=(8.6, 4.4))
+    a.hist(ok, bins=25, color="#B9C4D0", label="shuffled targets")
+    a.axvline(real, color=_COL[1], lw=2.2, label=f"the real target ({real:.4g})")
+    a.set(title=f"p = {p_py:.4f}", xlabel=f"CV {_M.get(SEL_METRIC, SEL_METRIC)}", ylabel="shuffles")
+    a.legend()
+    finish(fig, title, "computed by Python")
+
+
+if IS_CLASSIFICATION:
+    own("The model on the Test Set", "y_va p_va thr", _fig_cls)
+else:
+    own("The model on the Test Set", "y_va p_va y_tr p_tr", _fig_reg)
+own("Train All Models & Compare", "TRAIN_ALL preds metrics", _fig_models)
+own("Model selection by CV (training set)", "cv_all APP_CV", _fig_cv)
+own("Bootstrap", "reps BOOT_EXPERIMENTS", _fig_boot)
+own("Feature importance", "PERM_IMP mdi corr APP_RANK", _fig_imp)
+own("Learning curve", "LC_PY APP_LC", _fig_lc)
+own("Validation curve", "VC_PY APP_VC_TRAIN", _fig_vc)
+own("Permutation test: does the model learn anything?", "ok real p_py PERM_B", _fig_perm)
+</script>
+<script type="text/plain" id="s634py-pat">
+# ---- charts of the Patterns tab ----
+import matplotlib.pyplot as plt
+from scipy.cluster.hierarchy import dendrogram
+
+
+def _pc2(Z):
+    q = PCA(n_components=min(2, Z.shape[1])).fit(Z)
+    t = q.transform(Z)
+    return q, t if t.shape[1] == 2 else np.c_[t, np.zeros(len(t))]
+
+
+if "KM" in globals():
+    X, Z = matrix(KM["names"], KM["std"], KM["mean"], KM["sd"])
+    lb = KMeans(n_clusters=KM["k"], init=np.array(KM["init"]), n_init=1, algorithm="lloyd").fit(Z).labels_
+    q, t = _pc2(Z)
+    fig, ax = plt.subplots(1, 2, figsize=(12, 4.8))
+    ks = [e["k"] for e in KM["elbow"]]
+    ax[0].plot(ks, [e["inertia"] for e in KM["elbow"]], "o-", color="#1D4E89", label="within-group sum of squares")
+    a2 = ax[0].twinx()
+    a2.plot(ks, [e["sil"] for e in KM["elbow"]], "s--", color="#D9731A", label="silhouette (right)")
+    ax[0].set(title="Number of groups", xlabel="k", ylabel="sum of squares")
+    a2.set_ylabel("silhouette")
+    for g in range(KM["k"]):
+        ax[1].scatter(t[lb == g, 0], t[lb == g, 1], s=16, alpha=0.75, label=f"group {g + 1} ({np.sum(lb == g)})")
+    ax[1].set(title="The groups on the first two principal components", xlabel="PC1", ylabel="PC2")
+    ax[1].legend(fontsize=8)
+    fig.suptitle(f"k-means, k = {KM['k']}", fontweight="bold")
+    fig.tight_layout()
+    plt.show(block=False)
+
+if "HC" in globals():
+    X, Z = matrix(HC["names"], HC["std"], HC["mean"], HC["sd"])
+    Zs = Z[HC["sample"]] if HC["sample"] else Z
+    Lk = linkage(Zs, method=HC["link"], metric="euclidean")
+    fig, ax = plt.subplots(figsize=(10, 4.8))
+    cut = Lk[-HC["k"] + 1, 2] if HC["k"] > 1 else 0
+    dendrogram(Lk, ax=ax, no_labels=len(Zs) > 60, truncate_mode="lastp" if len(Zs) > 200 else None, p=60, color_threshold=cut * 0.9999)
+    ax.set(title=f"Hierarchical clustering ({HC['link']}), cut into {HC['k']} groups", ylabel="height of the merge")
+    fig.tight_layout()
+    plt.show(block=False)
+
+if "PC" in globals():
+    X, Z = matrix(PC["names"], PC["std"], PC["mean"], PC["sd"])
+    q, t = _pc2(Z)
+    r = np.array(PC["ratio"], float)
+    fig, ax = plt.subplots(1, 2, figsize=(12, 4.8))
+    ax[0].bar(range(1, len(r) + 1), 100 * r, color="#1D4E89")
+    ax[0].plot(range(1, len(r) + 1), 100 * np.cumsum(r), "o-", color="#D9731A")
+    ax[0].set(title="Share of the variance (line: cumulative)", xlabel="component", ylabel="%", xticks=range(1, len(r) + 1))
+    ax[1].scatter(t[:, 0], t[:, 1], s=12, alpha=0.45, color="#7C93AB")
+    if q.components_.shape[0] == 2:
+        s_ = 0.8 * np.abs(t).max(0)
+        for j, n in enumerate(PC["names"][:20]):
+            u = q.components_[:, j] * s_
+            ax[1].annotate("", xy=u, xytext=(0, 0), arrowprops=dict(arrowstyle="->", color="#B5342B"))
+            ax[1].text(u[0] * 1.08, u[1] * 1.08, n[:18], color="#B5342B", fontsize=8)
+    ax[1].set(title="Rows and variables on the first two components", xlabel="PC1", ylabel="PC2")
+    fig.suptitle("Principal components", fontweight="bold")
+    fig.tight_layout()
+    plt.show(block=False)
+</script>
 <style id="s633-style">
 /* =====================================================================
    4Cast Lab v6.3.3 (layer s633), Perry 22 Dec 2026, spec "after v6.3.2":
@@ -72595,6 +73034,42 @@ html[data-v462style="space"] .card { background-image:none !important; }
 html[data-v462style="emef"] body.dark .mode-switch button.active,
 html[data-v462style="emef"] body.dark .mode-switch button.active * { color: #142038 !important; }
 html[data-v462style="emef"] body.dark .mode-switch button.active .x47-ms-ic circle { fill: #E8EEF8 !important; }
+
+/* ===== 4Cast Lab v6.3.4 (Perry, 23 Dec 2026, spec "v6.3.4") ===== */
+/* D2: button text readable on hover (low specificity: buttons with their own hover colours keep them) */
+body:not(.dark) .feat-tools button:hover, body:not(.dark) .feat-tools button:hover * { color: var(--text, #1e293b) !important; }
+:where(html[data-v462style="ink"] body:not(.dark)) button:hover { color: #1F1D1A; }
+html[data-v462style="white"] body:not(.dark) .btn-chart-dl:hover { background: #EEF2FA !important; color: #0B1220 !important; }
+:where(html:is([data-v462style="white"], [data-v462style="quant"], [data-v462style="carbon"]) body.dark) button:hover { color: #0B1220; }
+html:is([data-v462style="white"], [data-v462style="quant"], [data-v462style="carbon"]) body.dark :is(.x47-trainbtn, .btn-success):hover { color: #0B1220 !important; }
+
+/* D5: numbers in tables in the font of the text, with digits of equal width */
+html:not([data-v462style="spec"]):not([data-v462style="dos"]) body :is(td, th, td.s62-num, .metrics-table td, .q66 .q66-num, .q66 .q66-stars, .x63-thrtbl td:last-child, .x63-thrtbl th:last-child) { font-family: inherit !important; font-variant-numeric: tabular-nums; }
+
+/* D8: the Model Confidence Set shows all its rows */
+html body #s633McsCard .table-container { max-height: none !important; height: auto !important; }
+
+/* D10: DOS, the corner cell of the correlation matrix */
+html[data-v462style="dos"] body:not(.dark) .heatmap-table :is(.hm-header-top, .hm-header-left) { background: #C0C0C0 !important; color: #000000 !important; }
+
+/* D7: the number of the card */
+html body .tab-panel .card.card [data-s634n]::before { content: attr(data-s634n); display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 28px; height: 28px; padding: 0 7px; margin-right: 10px; border-radius: 14px; background: var(--accent); color: var(--on-accent, #fff); font: 700 15px/1 "IBM Plex Sans", "Segoe UI", sans-serif; letter-spacing: 0; vertical-align: middle; flex: none; }
+
+/* D4: notes, warnings and lists at the size of the main text */
+html body .tab-panel .card :is(.leakage-hint, .v452-guess-line, .x49-dropline, .x47-explain, .v47-note, .v452-vs-note, .boot-note, .q52-descbar, .x63-vifnote, .feat-hint, .v452-subtitle, .v45-help-line, .v45-xsnote, .v462-muot-note, .x47-note-key, .x49-cvnote, .v46-note, .s632-note, .x49-test-title, .x49-snoopctl, .x63-cmsub2, .x63-fsub, .x63-warn, .x63-cmlegend, .q52-cmpbar, .x491-of-run, .v46-warn, .v462-costnote, .v46-rockey, .v462-cmnote, .x491-lcnote, .x63-fnote, .x63-beelg, .s632-catlg, .x53-banner, .x53-na, .x53-intro, .x53-ctrl, .x53-note, .q53p-banner, .q53p-sum, .s633-pfsub, .s633-lchow p, .s633-oflegend, .est-muted, .v48-panelnote, .s633-ftsub):not(table *) { font-size: 14px !important; line-height: 1.5; }
+html body .tab-panel .card :is(div, p, ul, ol):is([style*="font-size:10px"], [style*="font-size: 10px"],[style*="font-size:10.5px"], [style*="font-size: 10.5px"],[style*="font-size:11px"], [style*="font-size: 11px"],[style*="font-size:11.5px"], [style*="font-size: 11.5px"],[style*="font-size:12px"], [style*="font-size: 12px"],[style*="font-size:12.5px"], [style*="font-size: 12.5px"],[style*="font-size:13px"], [style*="font-size: 13px"],[style*="font-size:13.5px"], [style*="font-size: 13.5px"]):not(table *):not(.s633-lcd *):not(svg *):not(.x63-interp *):not(button *) { font-size: 14px !important; }
+html body .tab-panel .card :is(ul, ol) li:not(table *):not(.x63-interp *) { font-size: 14px; }
+
+/* D6: the sentence of the Model Confidence Set stands once, in its interpretation */
+#s633McsCard .s633-mcsline { display: none !important; }
+
+/* D12, D13, D16 */
+.x51-wrap .CodeMirror { zoom: var(--s634-iz, 1); font-size: var(--s634-fs, 13px) !important; }
+.s634-reshead { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-bottom: 1px solid var(--border); background: var(--surface, var(--card)); font-size: 12.5px; }
+.s634-reshead b { font-size: 13px; }
+.s634-reshead .x51-mute { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.x51-right.s634-big .x51-pane, .x51-right.s634-big .x51-hsplit { display: none; }
+#s634Hints { position: absolute; left: 0; top: 0; z-index: 300; }
 
 </style>
 <script id="s633-layer">
@@ -72897,8 +73372,9 @@ function s633McsLine(R) {
   const closeN = names.filter((n, i) => close[i]), hvN = names.filter((n, i) => hv[i]);
   let s = `${nIn} of the ${nb} models are in the ${lvl}% set. `;
   if (bestI >= 0) s += bestI === sel ? `The best on these rows is <b>${s633Esc(names[bestI])}</b>, which is also the model selected by CV. ` : `The best on these rows is <b>${s633Esc(names[bestI])}</b>. `;
-  if (closeN.length) s += `${closeN.length === 1 ? 'The only model really close to it is' : 'The models really close to it are'} ${and(L(closeN))}${sel >= 0 && close[sel] ? (closeN.length === 1 ? ', the one selected by CV' : ' (one of them selected by CV)') : ''}. `;
-  else s += 'No other model is really close to it. ';
+  if (closeN.length) s += `${closeN.length === 1 ? 'The only model really close to it is' : 'The models really close to it are'} ${and(L(closeN))}${sel >= 0 && close[sel] ? (closeN.length === 1 ? ', the one selected by CV' : '') : ''}. `;
+  if (closeN.length > 1 && sel >= 0 && close[sel]) s += `<b>${s633Esc(names[sel])}</b>, the model selected by CV, is one of them. `;
+  if (!closeN.length) s += 'No other model is really close to it. ';
   if (hvN.length) s += `The other ${hvN.length === 1 ? 'one' : hvN.length} (${and(L(hvN))}) ${hvN.length === 1 ? 'is' : 'are'} in only because ${hvN.length === 1 ? 'its' : 'their'} losses vary too much from row to row to tell ${hvN.length === 1 ? 'it' : 'them'} apart, not because ${hvN.length === 1 ? 'it is' : 'they are'} close to the best: mean loss more than twice the best. `;
   if (sel >= 0 && !inSet[sel]) s += `The model selected by CV, <b>${s633Esc(names[sel])}</b>, is not in the set: on these rows it is worse than the best. `;
   return s.trim();
@@ -72927,7 +73403,7 @@ function s633McsLine(R) {
             n.classList.add('s633-mcs');
             const ts = n.querySelectorAll(':scope > .x49-test-title');
             const t = ts[0];
-            if (t) { const selEl = t.querySelector('select'); t.innerHTML = `<b>${where === 'cv' ? 'On the out-of-fold predictions of the training set' : 'On the Test Set'}:</b><span>the models in the set with</span>`; if (selEl) t.appendChild(selEl); t.insertAdjacentHTML('beforeend', '<span>confidence</span>'); }
+            if (t) { const selEl = t.querySelector('select'); t.innerHTML = `<b>${where === 'cv' ? 'On the out-of-fold predictions of the training set' : 'On the Test Set'}:</b><span>&nbsp;the models in the set with&nbsp;</span>`; if (selEl) t.appendChild(selEl); t.insertAdjacentHTML('beforeend', '<span>&nbsp;confidence</span>'); }
             if (ts[1] && R.mcs) { ts[1].innerHTML = s633McsLine(R); ts[1].classList.add('s633-mcsline'); }
             n.querySelectorAll('.x49-tag').forEach(x => x.remove());
             n.querySelectorAll(':scope > .v46-note').forEach(x => x.classList.add('s633-mcsnote'));
@@ -72985,12 +73461,13 @@ function s633EvalShell(id, title, slots) {
   return c;
 }
 function s633Slot(c, k) { return c.querySelector(`.s633-slot[data-slot="${k}"]`); }
+function s634TestOnly(n) { return `<b>This test uses only the Test Set: the ${Number.isFinite(n) ? n + ' ' : ''}rows the models never saw.</b>`; }
 function s633EvalFix() {
   const c1 = document.getElementById('v46EvalCard'); if (!c1) return;
   const E = V46.eval;
   const nb = (ensembleResultsData || []).length;
-  const c2 = s633EvalShell('s633RcCard', 'Does any model really beat the naive forecast?', [['ctl'], ['rc'], ['rccv', 'The same test on the CV folds'], ['rob', 'Robustness: the same tests on the log loss']]);
-  const c3 = s633EvalShell('s633McsCard', 'Which models are as good as the best one?', [['mcs'], ['warn'], ['mcsnotes', 'Method details'], ['mcscv', 'The same test on the CV folds']]);
+  const c2 = s633EvalShell('s633RcCard', 'Does any model really beat the naive forecast?', [['ctl'], ['rc'], ['rccv', 'The same test on the CV folds of the training set'], ['rob', 'Robustness: the same tests on the log loss']]);
+  const c3 = s633EvalShell('s633McsCard', 'Which models are as good as the best one?', [['mcs'], ['warn'], ['mcsnotes', 'Method details'], ['mcscv', 'The same test on the CV folds of the training set']]);
   if (c1.nextElementSibling !== c2) c1.insertAdjacentElement('afterend', c2);
   if (c2.nextElementSibling !== c3) c2.insertAdjacentElement('afterend', c3);
   const snoop = document.getElementById('x49Snoop');
@@ -73008,7 +73485,8 @@ function s633EvalFix() {
       if (!sp) { Array.from(h.childNodes).forEach(n => { if (n.nodeType === 3) n.remove(); }); sp = document.createElement('span'); sp.className = 's633-ttl'; h.insertBefore(sp, h.firstChild); const tg = document.createElement('span'); tg.className = 'x49-tag s633-tag'; tg.textContent = 'TEST'; h.insertBefore(tg, sp); sp.insertAdjacentText('beforebegin', ' '); }
       if (sp.innerHTML !== want) sp.innerHTML = want;
     }
-    const sub = `<b>What we check:</b> CV picked ${s633Esc(E.selLabel)} as the best model on the training set. Is it really better than each other model on the Test Set, or is the difference just noise? <b>How:</b> each row compares the two models on the same ${E.n} Test Set rows (${s633Esc((typeof x49MainTest === 'function' ? x49MainTest(E).title : 'paired test'))} for the ${s633Esc(E.short)}).`;
+    const n3 = ((c3.querySelector('[data-s634n]') || {}).dataset || {}).s634n;
+    const sub = `${s634TestOnly(E.n)} Is the model CV picked (${s633Esc(E.selLabel)}) better than each other model, one by one? Only this model is compared, with each of the others and with the naive forecast. It does not say which model is the best overall: ${n3 ? `card ${n3}` : 'the card'} "Which models are as good as the best one?" does. <b>How:</b> ${s633Esc((typeof x49MainTest === 'function' ? x49MainTest(E).title : 'paired test'))} for the ${s633Esc(E.short)}, on the same Test Set rows.`;
     if (c1.dataset.s633sub !== sub) c1.dataset.s633sub = sub;
     // the frame title of the main test, with the chosen model's own score
     const fr = c1.querySelector('#v46EvalOutput > .x49-test > .x49-test-title');
@@ -73022,13 +73500,14 @@ function s633EvalFix() {
     const note = out && Array.from(out.children).find(n => n.classList.contains('v46-note') && /^\s*Test:/.test(n.textContent));
     if (note) s633Wrap('Method details', note);
     const cvd = out && out.querySelector(':scope > details.v46-cvcmp > summary');
-    if (cvd && !cvd.dataset.s633) { const hb = cvd.querySelector('.v41-help'); cvd.textContent = 'The same test on the CV folds (corrected resampled t-test) '; if (hb) cvd.appendChild(hb); cvd.dataset.s633 = '1'; }
+    if (cvd && !cvd.dataset.s633) { const hb = cvd.querySelector('.v41-help'); cvd.textContent = 'The same test on the CV folds of the training set (corrected resampled t-test) '; if (hb) cvd.appendChild(hb); cvd.dataset.s633 = '1'; }
   }
   const tl2 = c2.querySelector('.s633-ttl'), want2 = `Does any model really beat the naive forecast, allowing for all ${nb} models tried?`;
   if (tl2 && tl2.textContent !== want2) tl2.textContent = want2;
-  const sub2 = `<b>What we check:</b> with ${nb} models tried, the best one can look good just by luck. Does at least one model really beat the naive forecast${E && E.isC ? ' (the same probability, the share of 1s in the training set, for every row)' : ''}, once we allow for having picked the best of ${nb}? <b>How:</b> it works like a t-test, with the bootstrap of the Test Set rows in place of the formula.`;
+  const nT = E && E.n;
+  const sub2 = `${s634TestOnly(nT)} Does at least one of the ${nb} models really beat the naive forecast${E && E.isC ? ' (the share of 1s in the training set, the same for every row)' : ''}, or does it only look so by luck because we tried ${nb}? The answer is yes or no for the models as a group; it names no model. <b>How:</b> White's Reality Check and Hansen's SPA test (bootstrap of the Test Set rows).`;
   if (c2.dataset.s633sub !== sub2) c2.dataset.s633sub = sub2;
-  const sub3 = '<b>What we check:</b> which models the data cannot tell apart from the best one. The set keeps every model that is not clearly worse; a model left out is worse than the best. <b>How:</b> the worst model is removed step by step until the models left cannot be told apart (Model Confidence Set, bootstrap of the Test Set rows).';
+  const sub3 = `${s634TestOnly(nT)} Which models are as good as the best one? All the models are compared with each other, without the naive forecast; the best may not be the model CV picked. A model left out is clearly worse than the best. <b>How:</b> Model Confidence Set (bootstrap of the Test Set rows).`;
   if (c3.dataset.s633sub !== sub3) c3.dataset.s633sub = sub3;
   if (!on) return;
   // move the freshly drawn pieces
@@ -73093,7 +73572,7 @@ function s633EvalUnsplit() {
       const lvl = Math.round(X49S.level * 100), cut = (1 - X49S.level).toFixed(2);
       const nb = (ensembleResultsData || []).length;
       const see = `<b>How it works.</b> Start with all ${nb} models. Test whether they are all equally good. If not, remove the worst one. Repeat until the models left cannot be told apart: those models are the set. The ${lvl}% means that the set contains the truly best model with ${lvl}% probability. ` +
-        `<b>How to read the table.</b> Each row: a model, its mean loss on the Test Set (lower is better) and its MCS p-value. A p-value of ${cut} or more means the model stays in the set; below ${cut} it was removed. "in (high variance)": the model was not removed only because its losses vary too much from row to row, not because it is close to the best.`;
+        `<b>How to read the table.</b> Each row: a model, its mean loss on the Test Set (lower is better) and its MCS p-value. A p-value of ${cut} or more means the model stays in the set; below ${cut} it was removed. The rows are in the order of the MCS p-value.${/high variance/i.test(t.textContent) ? ' "in (high variance)": the model was not removed only because its losses vary too much from row to row, not because it is close to the best.' : ''}`;
       const line = fr.querySelector('.s633-mcsline');
       return { anchor: fr, where: 'inside', see, mean: line ? line.innerHTML : '' };
     };
@@ -73132,7 +73611,7 @@ S633_FIX.push(function s633McsWarn() {
       if (!tb || !tb.tBodies[0]) return [];
       let rows = Array.from(tb.tBodies[0].rows);
       const hasHead = tb.tHead && tb.tHead.rows.length;
-      if (!hasHead && rows.length && rows[0] === tb.rows[0]) rows = rows.slice(1);   // x63Head reads this row as the header
+      if (!hasHead && rows.length && rows[0] === tb.rows[0] && rows[0].querySelector('th') && !rows[0].querySelector('td')) rows = rows.slice(1);   // a header row in the body (all its cells are th)
       return rows.map(x63Cells);
     };
   } catch (e) { console.error('s633 rows', e); }
@@ -73559,7 +74038,7 @@ function s633LcDecorate() {
   ch.options.scales.x.title.text = `Rows used to fit the model (out of ${nFit}: each CV fold fits on ${k - 1}/${k} of the ${N} training rows)` + (st.splitStrategy === 'time_series' ? ', earliest history first' : '');
   const last = L.pts.length - 1, b = L.pts[last];
   let g = NaN, txt = '';
-  try { const E = { loss: L.better === 'min', fmt: v => v46FmtSel(v, L.isC, L.key) }; const v1 = x491V1(E, b.tr, b.va); g = v1.g; txt = L.better === 'min' ? `ratio ${Number.isFinite(v1.g) ? v1.g.toFixed(2) : ''}` : E.fmt(Math.abs(b.tr - b.va)); } catch (e) {}
+  try { const E = { loss: L.better === 'min', fmt: v => v46FmtSel(v, L.isC, L.key) }; const v1 = x491V1(E, b.tr, b.va); g = v1.g; txt = E.fmt(Math.abs(b.tr - b.va));   /* v6.3.4: the same measure as the text, for losses too */ } catch (e) {}
   ch.$s633gap = { i: last, tr: b.tr, va: b.va, txt };
   ch.options.onHover = (e, els) => { const i = els && els.length ? els[0].index : null; if (i != null && i !== S633LC.idx) { S633LC.idx = i; s633LcDiagram(i); } };
   ch.update('none');
@@ -73972,6 +74451,24 @@ S633_FIX.push(function s633LjungBox() {
   } catch (e) { console.error('s633 news', e); }
 })();
 
+/* v6.3.4: What's new */
+(function () {
+  try {
+    if (typeof Q51_NEWS === 'undefined' || Q51_NEWS.some(n => n[0] === '6.3.4')) return;
+    Q51_NEWS.unshift(['6.3.4', 'December 2026', [
+      ['<b>The exported Python script draws the charts:</b> the ones Python computes itself, next to the numbers of 4Cast Lab, and every other chart and table you ran, tab by tab.', null, 1],
+      ['<b>Python Workbench:</b> the cursor is where you type at every text size; the panes reach the bottom of the window; what your code prints is under <b>Results</b> (cls or Ctrl+L clears it); <b>Add file</b> gives the code a file of your computer.', null, 1],
+      ['<b>Search</b> opens the place itself: Export Python script, the Estimation settings, the preferences.', null],
+      ['<b>Cards are numbered</b> in every tab (1, 2, 3, ...), so you know where you are.', 'style', 1],
+      ['<b>The three comparison tests say clearly what each one does:</b> each subtitle starts with the set it uses (the Test Set), then the question, what is compared and what it does not say.', 'pct', 1],
+      ['<b>Interpretations added</b> to the RFECV chart, the validation curve, the table "All models: checks 1 to 5" and the two comparison tests on the CV folds.', 'search', 1],
+      ['<b>Easier to read:</b> notes and warnings at the size of the main text; numbers in tables in the font of the text, still lined up; the Model Confidence Set shows all its rows; button text stays readable under the mouse.', 'style', 1],
+      ['<b>Cross-sectional data:</b> the time index card is shown only when the rows have a time order, and an identifier is never taken as the time index.', 'pref', 1],
+      ['<b>Fixes:</b> the gap on the learning curve and in its text use the same measure in regression; the SHAP chart follows a change of window size.', 'pref', 1]
+    ]]);
+  } catch (e) { console.error('s634 news', e); }
+})();
+
 /* ===== 4Cast Lab v6.3.3: example datasets grouped by task type, and an example for the ANN with several outputs ===== */
 
 /* ---------- Bank red flags (simulated): 300 banks, 2019-2023, five 0/1 flags ----------
@@ -74125,6 +74622,638 @@ document.addEventListener('click', ev => {
     x47SetClosed(true);
   } catch (e) { console.error('s633 panel toggle', e); }
 }, true);
+
+/* ===== 4Cast Lab v6.3.3: an interpretation under the charts and tables that still had none (C3) =====
+   RFECV chart (Variable Selection); Validation curve and "All models: checks 1 to 5" (Overfitting Check);
+   "The same test on the CV folds" (card 1 of the comparison tests); the Model Confidence Set on the CV folds. */
+
+(function () {
+  /* keep what the charts were drawn from */
+  try { const o = v452RfecvChart; v452RfecvChart = function (R) { S633.rfecv = R && R.rfecv ? { rf: R.rfecv, isC: !!R.isC } : null; return o.apply(this, arguments); }; } catch (e) {}
+  try { const o = x491VcDraw; x491VcDraw = function (E, vc) { S633.vc = vc || null; return o.apply(this, arguments); }; } catch (e) {}
+})();
+const s633Fmt = v => Number.isFinite(v) ? (Math.abs(v) >= 100 ? v.toFixed(1) : Math.abs(v) >= 1 ? v.toFixed(3) : v.toFixed(4)) : 'n/a';
+
+/* RFECV: cross-validated error against the number of predictors */
+A19('s633rfecv', () => {
+  const cv = document.getElementById('v452RfecvChart'); const D = S633.rfecv; if (!cv || !cv.offsetParent || !D || !D.rf.se) return null;
+  const m = D.rf.curve, se = D.rf.se, P = m.length, best = D.rf.size - 1, one = (D.rf.size1se || D.rf.size) - 1, nm = D.isC ? 'log loss' : 'MSE';
+  const within = m.map((v, i) => v <= m[best] + se[best]);
+  let a = best; while (a > 0 && within[a - 1]) a--;
+  let z = best; while (z < P - 1 && within[z + 1]) z++;
+  const tail = m[P - 1] - m[best];
+  let mean = `With 1 predictor the cross-validated ${nm} is ${s633Fmt(m[0])}; it is lowest, ${s633Fmt(m[best])}, with ${best + 1} predictors (the orange point): RFECV keeps the top ${best + 1} of the ranking. `;
+  mean += one < best
+    ? `With only ${one + 1} predictors (the blue point) the error is ${s633Fmt(m[one])}, within one standard error of the lowest: a model with ${one + 1} predictors does about as well with ${best - one} fewer variables (the one-standard-error rule prefers it). `
+    : 'No smaller model comes within one standard error of the lowest, so the one-standard-error rule keeps the same size. ';
+  if (best < P - 1) mean += tail > se[best] ? `Adding predictors beyond ${best + 1} makes the error worse (up to ${s633Fmt(m[P - 1])} with all ${P}): the extra ones add noise. ` : `Beyond ${best + 1} the curve is flat (${s633Fmt(m[P - 1])} with all ${P}): the extra predictors neither help nor hurt. `;
+  if (z > a) mean += `Sizes ${a + 1} to ${z + 1} all lie within one standard error of the lowest point, so the data cannot tell them apart.`;
+  const fr = cv.closest('.x63-frame') || cv.parentElement;
+  return { anchor: fr, see: `The model refitted with the best 1, 2, 3, … predictors in the order RFE ranks them, and its ${nm} on the validation folds (lower is better). The shaded band is ±1 standard error over the folds.`, mean };
+});
+
+/* Overfitting Check: the validation curve */
+A19('s633vc', () => {
+  const cv = document.getElementById('x491VcChart'); const vc = S633.vc; if (!cv || !cv.offsetParent || !vc || !vc.vals) return null;
+  const tr = vc.tr, va = vc.va, n = va.length, idx = va.map((v, i) => i).filter(i => Number.isFinite(va[i]) && Number.isFinite(tr[i]));
+  if (!idx.length) return null;
+  const hi = idx.reduce((s, i) => s + tr[i] - va[i], 0) > 0;     // higher is better when the training score sits above CV
+  const lab = i => v45FmtParam(vc.hp, vc.vals[i]);
+  const bi = idx.reduce((b, i) => (hi ? va[i] > va[b] : va[i] < va[b]) ? i : b, idx[0]);
+  const onGrid = Number.isInteger(vc.chosenIdx) && vc.chosenIdx >= 0 && vc.chosenIdx < n, ci = onGrid ? vc.chosenIdx : bi;
+  const gap = i => Math.abs(tr[i] - va[i]), f = idx[0], l = idx[idx.length - 1];
+  const sd = Number.isFinite(vc.vaSd[bi]) ? vc.vaSd[bi] : 0;
+  const near = idx.filter(i => Math.abs(va[i] - va[bi]) <= sd);
+  let mean = `The CV score is best at ${x63H(vc.label)} = ${x63H(lab(bi))} (${s633Fmt(va[bi])}); ${onGrid ? `the tuning chose ${x63H(lab(ci))} (the diamond, CV ${s633Fmt(va[ci])})` : `the tuning chose ${x63H(String(vc.chosenTxt || 'another value'))}, which is not one of the values drawn, so there is no diamond`}. `;
+  mean += `The gap between training and CV goes from ${s633Fmt(gap(f))} at ${x63H(lab(f))} to ${s633Fmt(gap(l))} at ${x63H(lab(l))}`;
+  mean += gap(l) > 1.5 * gap(f) + 1e-9 ? ': towards that end the model fits its own rows more and more closely without doing better on new rows (overfitting grows). ' : gap(f) > 1.5 * gap(l) + 1e-9 ? ': it narrows towards that end. ' : ': it changes little. ';
+  if (near.length > 1) mean += `The values ${x63ListAnd(near.map(i => x63H(lab(i))))} are within one SD of the best CV score, so they cannot be told apart.`;
+  const fr = cv.closest('.x63-frame') || cv.closest('.x491-vcwrap') || cv.parentElement;
+  return { anchor: fr, see: `The model refitted with each value of ${x63H(vc.label)} (its other settings kept): one line is its score on the rows it learned from (Training), the other on the validation folds (CV), with ±1 SD over the folds. A widening gap between the two lines is overfitting.`, mean };
+});
+
+/* Overfitting Check: "All models: checks 1 to 5" */
+A19('s633ofall', () => {
+  const t = Array.from(document.querySelectorAll('#tabDiag table')).find(x => /^Model\s*1 Gap/i.test(x63Head(x).slice(0, 2).join(' ')) && x63Head(x).length >= 5);
+  if (!t) return null;
+  const H = x63Head(t), R = x63Rows(t).filter(r => r.length >= H.length - 1); if (!R.length) return null;
+  const strong = [], mild = [], clean = [];
+  R.forEach(r => {
+    const s = H.slice(1).map((h, j) => /Strong/i.test(r[j + 1] || '') ? h.replace(/^\d+\s*/, '') : null).filter(Boolean);
+    const m = H.slice(1).map((h, j) => /Mild/i.test(r[j + 1] || '') ? h.replace(/^\d+\s*/, '') : null).filter(Boolean);
+    const nm = x63H(r[0].replace(/\s*selected by CV.*$/i, ''));
+    if (s.length) strong.push(`${nm} (${x63ListAnd(s.map(x63H))})`); else if (m.length) mild.push(`${nm} (${x63ListAnd(m.map(x63H))})`); else clean.push(nm);
+  });
+  let mean = '';
+  if (strong.length) mean += `Strong signs of overfitting: ${x63ListAnd(strong)}. `;
+  if (mild.length) mean += `Mild signs only: ${x63ListAnd(mild)}. `;
+  if (clean.length) mean += `No sign in any check: ${x63ListAnd(clean)}. `;
+  mean += 'Mild signs on the training rows matter only if the model also does clearly worse on the Test Set than in CV (check 4).';
+  const fr = t.closest('.x63-frame') || t.closest('.table-container') || t;
+  return { anchor: fr, see: 'Checks 1 to 5 of the card for every model, not only the one selected by CV: one row per model, one column per check, with its verdict.', mean };
+});
+
+/* Comparison card 1: the same test on the CV folds */
+A19('s633cvcmp', () => {
+  const t = Array.from(document.querySelectorAll('#tabModel table')).find(x => /^Compared with/i.test(x63Head(x)[0] || '') && /\(CV\)/.test(x63Head(x).join(' ')));
+  if (!t) return null;
+  const H = x63Head(t), iV = H.findIndex(h => /^Verdict/.test(h)), iA = H.findIndex(h => /^Advantage/.test(h)); if (iV < 0) return null;
+  const R = x63Rows(t), sel = (S633_SELNAME() || 'the model chosen by CV');
+  const better = R.filter(r => /better/i.test(r[iV]) && r[iV].indexOf(sel) === 0).map(r => x63H(r[0]));
+  const worse = R.filter(r => /better/i.test(r[iV]) && r[iV].indexOf(sel) !== 0).map(r => x63H(r[0]));
+  const tied = R.filter(r => /tied/i.test(r[iV])).map(r => x63H(r[0]));
+  let mean = better.length ? `On the CV folds ${x63H(sel)} is clearly better than ${x63ListAnd(better)}. ` : `On the CV folds ${x63H(sel)} is not clearly better than any other model. `;
+  if (worse.length) mean += `${x63ListAnd(worse)} ${worse.length > 1 ? 'are' : 'is'} clearly better than it on the folds. `;
+  if (tied.length) mean += `Tied with ${x63ListAnd(tied)}: the differences are within what the fold-to-fold noise allows (Holm-adjusted p-value above 0.05). `;
+  mean += 'This is the same question as the Test Set table above, asked on the training rows; when the two agree, the answer is solid.';
+  const host = t.closest('details') || t.closest('.x63-frame');
+  return { anchor: host, where: 'inside', see: 'Each row: another model against the model chosen by CV on the same validation folds, with the corrected resampled t-test (it allows for the folds sharing training rows) and the p-value adjusted for making several comparisons.', mean };
+});
+
+/* Model Confidence Set on the out-of-fold predictions */
+A19('s633mcscv', () => {
+  const c = document.getElementById('s633McsCard'); if (!c) return null;
+  const t = Array.from(c.querySelectorAll('table')).find(x => /out-of-fold/i.test(((x.closest('.x63-frame') || x).querySelector('.x63-ftitle, .x49-sub, b') || {}).textContent || '') || /out-of-fold/i.test((x.closest('.x63-frame') || x).textContent.slice(0, 160)));
+  if (!t) return null;
+  const H = x63Head(t), iIn = H.findIndex(h => /^In the/.test(h)), lvl = (H[iIn] || '').match(/\d+%/); if (iIn < 0) return null;
+  const R = x63Rows(t), inn = R.filter(r => /^in/i.test(r[iIn] || '')), out = R.filter(r => /^out/i.test(r[iIn] || ''));
+  const nm = r => x63H(r[0].replace(/\s*selected by CV/i, ''));
+  const best = R.slice().sort((a, b) => x63Num(a[1]) - x63Num(b[1]))[0];
+  const hv = inn.filter(r => /variance/i.test(r[iIn]));
+  let mean = `On the out-of-fold predictions ${inn.length} of the ${R.length} models are in the ${lvl ? lvl[0] : ''} set; the lowest mean loss is ${nm(best)}'s (${x63H(best[1])}). `;
+  if (hv.length) mean += `${x63ListAnd(hv.map(nm))} ${hv.length > 1 ? 'are' : 'is'} in only because ${hv.length > 1 ? 'their' : 'its'} losses vary too much to tell. `;
+  if (out.length) mean += `Out: ${x63ListAnd(out.map(nm))}, clearly worse than the best. `;
+  mean += 'The same question as on the Test Set above, on the training rows; models that are in both sets are the safe choices.';
+  const fr = t.closest('.x63-frame') || t;
+  return { anchor: fr, see: 'The Model Confidence Set computed on the out-of-fold predictions of the training set (each row predicted by the model that did not see it), instead of the Test Set.', mean };
+});
+
+/* the name of the model chosen by CV, as the comparison tables write it */
+function S633_SELNAME() { try { const E = V46.eval; return E && E.selLabel ? E.selLabel : ''; } catch (e) { return ''; } }
+
+/* ===== 4Cast Lab v6.3.4 (Perry, 23 Dec 2026, spec "v6.3.4") ===== */
+/* D3: the time index card only when the rows have a time order; an identifier is never the time index */
+try { if (V45_TS_CARDS.indexOf('tsIntegrityCard') < 0) V45_TS_CARDS.push('tsIntegrityCard'); } catch (e) { console.error('s634 ts', e); }
+const S634_TIMENAME = /(^|[^a-z])(date|dates|datetime|time|timestamp|year|yr|month|quarter|qtr|week|day|period)([^a-z]|$)|ημερ|χρον|χρόν|ετος|έτος|μηνας|μήνας|τριμ/i;
+(function () {
+  try {
+    const o = setupTimeIndexSelect;
+    setupTimeIndexSelect = function () {
+      const r = o.apply(this, arguments);
+      const sel = document.getElementById('tsTimeCol');
+      if (sel && sel.value) {
+        let d = false; try { d = columnIsDate(rawData, sel.value); } catch (e) {}
+        const nm = sel.value.replace(/([a-z])([A-Z])/g, '$1_$2');
+        if (!d && !S634_TIMENAME.test(nm)) sel.value = '';
+      }
+      return r;
+    };
+  } catch (e) { console.error('s634 time index', e); }
+})();
+/* D7: every card shown in the tab gets its number, in the order on the page */
+const S634 = { t: 0, seen: new WeakSet() };
+function s634Number() {
+  S634.t = 0;
+  const P = document.querySelector('.tab-panel.active'); if (!P) return;
+  const L = [];
+  P.querySelectorAll('.card').forEach(c => {
+    if (c.parentElement.closest('.card')) return;
+    if (!S634.seen.has(c)) { S634.seen.add(c); S634.mo.observe(c, { attributes: true, attributeFilter: ['style', 'class', 'hidden'] }); }
+    const h = c.querySelector(':scope > h3.s633-b, :scope > h4.s633-b, :scope > .v462-muot-title.s633-b, :scope > .s633-b > h3'); if (!h) return;
+    const r = c.getBoundingClientRect(), on = c.offsetParent !== null && r.height > 4 && getComputedStyle(c).visibility !== 'hidden';
+    if (!on) { if (h.dataset.s634n) delete h.dataset.s634n; return; }
+    L.push([r.top, r.left, h]);
+  });
+  L.sort((a, b) => Math.abs(a[0] - b[0]) > 3 ? a[0] - b[0] : a[1] - b[1]);
+  let ch = false;
+  L.forEach((x, i) => { const n = String(i + 1); if (x[2].dataset.s634n !== n) { x[2].dataset.s634n = n; ch = true; } });
+  if (ch && P.id === 'tabModel') s633Soon();        // a subtitle names another card by its number
+}
+function s634Soon() { if (!S634.t) S634.t = setTimeout(s634Number, 80); }
+S634.mo = new MutationObserver(s634Soon);
+(function () { const o = s633MarkAll; s633MarkAll = function () { const r = o.apply(this, arguments); s634Soon(); return r; }; })();
+
+/* ===== 4Cast Lab v6.3.4 (Perry, 24 Dec 2026): D12 to D18, the Python Workbench and the exported script ===== */
+
+/* ---------- D17: the exported script draws the charts, and repeats every chart and table that was run ---------- */
+/* a colour as #rrggbb, or null when it cannot be read on a white page */
+const S634C = { cache: {} };
+function s634Col(v) {
+  if (typeof v !== 'string' || !v) return null;
+  if (v in S634C.cache) return S634C.cache[v];
+  const c = S634C.ctx || (S634C.ctx = document.createElement('canvas').getContext('2d'));
+  c.fillStyle = '#010203'; c.fillStyle = v;
+  const s = String(c.fillStyle); let r, g, b, a = 1;
+  let m = /^#([0-9a-f]{6})$/i.exec(s);
+  if (m) { r = parseInt(m[1].slice(0, 2), 16); g = parseInt(m[1].slice(2, 4), 16); b = parseInt(m[1].slice(4), 16); }
+  else { m = /rgba?\(([^)]+)\)/.exec(s); if (m) [r, g, b, a = 1] = m[1].split(',').map(Number); }
+  let out = null;
+  if (r !== undefined && a > 0.04 && !(r === 1 && g === 2 && b === 3) && 0.299 * r + 0.587 * g + 0.114 * b < 205) out = '#' + [r, g, b].map(x => Math.round(x).toString(16).padStart(2, '0')).join('');
+  return (S634C.cache[v] = out);
+}
+function s634Num(v) { return v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? 'None' : String(+Number(v).toPrecision(7)); }
+/* a Python list of numbers or strings, broken into lines of about 110 characters */
+function s634List(a, str) {
+  const L = []; let cur = '';
+  a.forEach((v, i) => {
+    const t = (str ? v45Py(String(v === null || v === undefined ? '' : v)) : s634Num(v)) + (i < a.length - 1 ? ', ' : '');
+    if (cur.length + t.length > 110) { L.push(cur.trimEnd()); cur = ''; }
+    cur += t;
+  });
+  L.push(cur);
+  return '[' + L.join('\n        ') + ']';
+}
+function s634Txt(t) { return Array.isArray(t) ? t.map(x => String(x)).join(' ') : (t === null || t === undefined || typeof t === 'object' || typeof t === 'function' ? '' : String(t)).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim(); }
+/* shown in its own tab, whatever tab is open now */
+function s634On(el) {
+  for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+    if (e.classList.contains('tab-panel') || e === document.body) return true;
+    if (e.classList.contains('table-container') || e.tagName === 'DETAILS') continue;
+    if (getComputedStyle(e).display === 'none') return false;
+  }
+  return false;
+}
+function s634ChartPy(ch) {
+  const type = ch.config._config.type || 'line', o = ch.config._config.options || {}, ds = ch.data.datasets || [];
+  const hor = (o.indexAxis || 'x') === 'y';
+  const labs = ch.data.labels && ch.data.labels.length ? ch.data.labels.map(s634Txt) : null;
+  const xy = d => d.data && d.data.some(q => q && typeof q === 'object' && !Array.isArray(q));
+  const S = [];
+  let useLabels = false, over = 0;
+  ds.forEach((d, i) => {
+    const D = Array.from(d.data || []); if (!D.length) return;
+    const meta = ch.getDatasetMeta ? ch.getDatasetMeta(i) : null;
+    if (d.hidden === true && !(meta && meta.hidden === false)) return;
+    const kind = d.type || type;
+    if (!/^(line|scatter|bar|bubble)$/.test(kind)) return;
+    let idx = D.map((_, j) => j); const LIM = 4000;
+    if (D.length > LIM) { const st = D.length / LIM; idx = Array.from({ length: LIM }, (_, j) => Math.floor(j * st)); over = Math.max(over, D.length); }
+    const pts = xy(d), f = [];
+    const nm = s634Txt(d.label);
+    const lineOn = kind === 'line' || (kind === 'scatter' && d.showLine);
+    const k = kind === 'bar' ? 'bar' : lineOn ? 'line' : 'scatter';
+    f.push(`name=${v45Py(nm)}`, `kind="${k}"`);
+    if (pts) {
+      const isCat = D.some(q => q && typeof q.x === 'string');
+      if (isCat) { const cat = labs || []; f.push('x=' + s634List(idx.map(j => { const q = D[j]; const z = q ? cat.indexOf(q.x) : -1; return z >= 0 ? z : j; }))); if (labs) useLabels = true; }
+      else f.push('x=' + s634List(idx.map(j => D[j] ? D[j].x : null)));
+      f.push('y=' + s634List(idx.map(j => D[j] ? D[j].y : null)));
+    } else {
+      if (labs) useLabels = true;
+      if (idx.length !== D.length) f.push('x=' + s634List(idx));
+      f.push('y=' + s634List(idx.map(j => Array.isArray(D[j]) ? D[j][1] : D[j])));
+    }
+    const bg = d.backgroundColor, bd = d.borderColor;
+    const c = k === 'line' ? s634Col(bd) || s634Col(bg) : s634Col(bg) || s634Col(bd) || s634Col(d.pointBackgroundColor);
+    if (c) f.push(`color="${c}"`);
+    if (ch.canvas.id === 'permCiChart') {     // the 95% intervals are drawn by the chart itself, from the ranking
+      try {
+        const isC = !!(globalState && globalState.isClassification), kk = x63PiK(isC, X63PI.metric || (isC ? 'acc' : 'mse')), R = [...globalRankingData].filter(r => Number.isFinite(r.perm)).sort((a, b) => b.perm - a.perm);
+        if (R.length === D.length) f.push('lo=' + s634List(R.map(r => r.permLo * kk)), 'hi=' + s634List(R.map(r => r.permHi * kk)));
+      } catch (e) { console.error('s634 perm', e); }
+    }
+    if (pts && D[0] && Number.isFinite(D[0].t) && ch.canvas.id === 'beeswarmChart') f.push('c=' + s634List(idx.map(j => D[j] ? D[j].t : null)));
+    else if (Array.isArray(bg) && bg.length === D.length && D.length <= 400 && k !== 'line') { const cs = bg.map(s634Col); if (cs.every(Boolean) && new Set(cs).size > 1) f.push('colors=' + s634List(cs, true)); }
+    if (k === 'line') {
+      if (Array.isArray(d.borderDash) && d.borderDash.length) f.push('dash=True');
+      if (d.stepped) f.push('step=True');
+      if (Number(d.borderWidth) < 1.5 || ds.length > 20) f.push('lw=0.9', 'alpha=0.55');
+      const pr = d.pointRadius; if (pr === undefined ? kind === 'line' && type !== 'scatter' : Array.isArray(pr) ? pr.some(z => z > 1) : Number(pr) > 1) f.push('points=True');
+      if (d.fill === '-1' || (typeof d.fill === 'number' && d.fill === i - 1) || (d.fill && d.fill.target === '-1')) f.push('fill="prev"');
+    } else if (k === 'scatter') {
+      const ps = ({ triangle: '^', rect: 's', rectRot: 'D', cross: '+', crossRot: 'x', star: '*' })[d.pointStyle]; if (ps) f.push(`marker="${ps}"`);
+      const pr = Array.isArray(d.pointRadius) ? d.pointRadius[0] : d.pointRadius; if (Number(pr) >= 6) f.push('size=60');
+    }
+    const ax = hor ? d.xAxisID : d.yAxisID; if (ax && !/^[xy]$/.test(ax)) f.push(`axis=${v45Py(ax)}`);
+    S.push('dict(' + f.join(', ') + ')');
+  });
+  if (!S.length) return null;
+  const sc = o.scales || {}, get = k => { try { return sc[k] || {}; } catch (e) { return {}; } };
+  const ttl = k => { const t = get(k).title; return t && t.display !== false ? s634Txt(t.text) : ''; };
+  const p = [];
+  const T = o.plugins && o.plugins.title; if (T && T.display && s634Txt(T.text)) p.push(`title=${v45Py(s634Txt(T.text).slice(0, 260))}`);
+  p.push(`xlabel=${v45Py(ttl('x').slice(0, 110))}`, `ylabel=${v45Py(ttl('y').slice(0, 110))}`);
+  const sec = Object.keys(sc).find(k => !/^[xy]$/.test(k)); if (sec && ttl(sec)) p.push(`ylabel2=${v45Py(ttl(sec))}`);
+  if (hor) p.push('horizontal=True');
+  try { const pl = (ch.config._config.plugins || []).find(x => x && Array.isArray(x.s634v)); if (pl && pl.s634v.every(Number.isFinite)) p.push(`vlines=[${pl.s634v.map(s634Num).join(', ')}]`); } catch (e) {}
+  if (get('x').stacked || get('y').stacked) p.push('stacked=True');
+  ['x', 'y'].forEach(k => {
+    const s = get(k);
+    if (s.type === 'logarithmic') p.push(`${k}log=True`);
+    if (s.type !== 'category' && Number.isFinite(s.min) && Number.isFinite(s.max)) p.push(`${k}lim=(${s634Num(s.reverse ? s.max : s.min)}, ${s634Num(s.reverse ? s.min : s.max)})`);
+    // names on a numeric axis (the features of the beeswarm)
+    try {
+      if (!s.ticks || typeof s.ticks.callback !== 'function' || !ch.scales[k] || /category/.test(ch.scales[k].type)) return;
+      let tk = ch.scales[k].ticks.map(t => [t.value, s634Txt(t.label)]);
+      if (ch.canvas.id === 'beeswarmChart' && k === 'y') tk = ds.map(d => { const v = Array.from(d.data).map(q => q.y); return [Math.round(v.reduce((a, b) => a + b, 0) / v.length), s634Txt(d.label)]; });
+      tk = tk.filter(t => t[1]);
+      if (tk.length && tk.some(t => /[^\d.,\s%eE+\-−kMB$€]/.test(t[1]))) p.push(`${k}ticks=(${s634List(tk.map(t => t[0]))}, ${s634List(tk.map(t => t[1]), true)})`);
+    } catch (e) {}
+  });
+  if (useLabels && labs) p.push('labels=' + s634List(labs, true));
+  return { py: `dict(${p.join(', ')},\n     series=[\n        ${S.join(',\n        ')}])`, over };
+}
+function s634Matrix(tb) {
+  const out = [];
+  const txt = n => { let t = ''; n.childNodes.forEach(q => { if (q.nodeType === 3) t += q.nodeValue; else if (q.nodeType === 1 && !/^(SVG|STYLE|SCRIPT)$/i.test(q.tagName)) { const s = txt(q); t += /^(SUB|SUP|I|EM)$/.test(q.tagName) ? s : ' ' + s + ' '; } }); return t; };
+  Array.from(tb.rows).forEach(r => {
+    const row = [];
+    Array.from(r.cells).forEach(c => {
+      const k = c.cloneNode(true); k.querySelectorAll('.v41-sort, .v41-help, .info-hint, button, .sort-btn, .x47-ic').forEach(x => x.remove());
+      row.push(txt(k).replace(/[⧉]/g, '').replace(/\s+/g, ' ').replace(/ ([,.;:)])/g, '$1').trim());
+      for (let j = 1; j < (c.colSpan || 1); j++) row.push('');
+    });
+    out.push(row);
+  });
+  return out;
+}
+/* the same text as in the Copy button, without the hidden parts; the header is every row of the head */
+function s634TablePy(tb, title) {
+  let m = s634Matrix(tb).filter(r => r.some(x => x));
+  if (m.length < 2) return '';
+  const W = Math.max.apply(null, m.map(r => r.length)); if (W < 2) return '';
+  m = m.map(r => r.concat(Array(W - r.length).fill('')));
+  let hn = tb.tHead ? Math.min(m.length - 1, tb.tHead.rows.length) : (Array.from(tb.rows[0].cells).every(c => c.tagName === 'TH') ? 1 : 0);
+  let head = Array.from({ length: W }, (_, j) => { let s = []; for (let i = 0; i < hn; i++) if (m[i][j] && s.indexOf(m[i][j]) < 0) s.push(m[i][j]); return s.join(' ') || (hn ? '' : W === 2 ? ['', 'value'][j] : 'column ' + (j + 1)); });
+  let body = m.slice(hn), cut = '';
+  if (tb.classList.contains('heatmap-table') && body.length === W - 1 && W >= 3) {
+    const V = body.map(r => r.slice(1).map(x => { const q = String(x).replace('−', '-').replace(/,/g, ''), v = /^-?[\d.]+(e[-+]?\d+)?\s*[kKMB]?$/.test(q) ? parseFloat(q) : NaN; return v * (/k$/i.test(q) ? 1e3 : /M$/.test(q) ? 1e6 : /B$/.test(q) ? 1e9 : 1); }));
+    if (V.every(r => r.every(Number.isFinite))) return `app_heatmap(${v45Py(title)}, ${s634List(body.map(r => r[0]), true)}, ${s634List(head.slice(1), true)}, [\n${V.map(r => '    ' + s634List(r)).join(',\n')}]${V.every((r, i) => r.length === V.length && Math.abs(r[i] - 1) < 1e-6) ? '' : ', corr=False'})\n`;
+  }
+  if (body.length > 1000) { cut = `   # the first 1,000 of ${body.length} rows`; body = body.slice(0, 1000); }
+  return `app_table(${v45Py(title)}, ${s634List(head, true)}, [${cut}\n${body.map(r => '    ' + s634List(r, true)).join(',\n')}])\n`;
+}
+/* charts that the script draws from its own numbers */
+const S634_OWN = { rocRegChart: '', learningCurveChart: 'LC_PY', x491VcChart: 'VC_PY', v45RocChart: 'preds', residualChart: '' };
+function s634AppPy(skip) {
+  const tabs = Array.from(document.querySelectorAll('.tab-panel')).filter(t => !/tab(Python|Reports|Glossary|About|Auto)/i.test(t.id) && document.querySelector(`.tab-btn[data-tab="${t.id}"]`));
+  let out = '', nC = 0, nT = 0;
+  tabs.forEach(tab => {
+    const btn = document.querySelector(`.tab-btn[data-tab="${tab.id}"]`);
+    if (btn.style.display === 'none' || getComputedStyle(btn).display === 'none') return;
+    let py = '';
+    const cards = Array.from(tab.querySelectorAll('.card')).filter(c => !c.parentElement.closest('.card'));
+    cards.forEach(card => {
+      if (!s634On(card) || /^(v41RunHistoryCard)$/.test(card.id)) return;
+      const h = card.querySelector('h2, h3, h4');
+      const cc = h ? h.cloneNode(true) : null; if (cc) cc.querySelectorAll('button, .v41-help, .info-hint, .s633-chip, small').forEach(x => x.remove());
+      const title = (cc ? cc.textContent : 'Results').replace(/[?⧉]/g, '').replace(/\bCopy\b/, '').replace(/\s+/g, ' ').trim() || 'Results';
+      const list = [], seen = new Set();
+      card.querySelectorAll('canvas').forEach(cv => {
+        const ch = Chart.getChart(cv); if (!ch || !s634On(cv) || /^s632(Boot|Thr)/.test(cv.id) || skip.has(cv.id)) return;
+        let r = null; try { r = s634ChartPy(ch); } catch (e) { console.error('s634 chart', cv.id, e); }
+        if (!r) return;
+        if (!/title=/.test(r.py.slice(0, 200))) {   // a small heading above one of several charts
+          const f = cv.closest('.boot-fig, .est-irf-cell, figure'); const t = f ? f.querySelector('h4, h5, .boot-fig-head, .ts-sub, figcaption, b') : null;
+          if (t) r.py = r.py.replace('dict(', `dict(title=${v45Py(s634Txt((k => { k.querySelectorAll('button, .v41-help, .info-hint').forEach(x => x.remove()); return k.textContent; })(t.cloneNode(true))).replace(/[?⧉]/g, '').slice(0, 90))}, `);
+        }
+        list.push(r);
+      });
+      for (let i = 0; i < list.length; i += 9) {
+        const part = list.slice(i, i + 9), ov = Math.max.apply(null, part.map(z => z.over));
+        py += (ov ? `# Of ${ov.toLocaleString('en-US')} points, 4,000 evenly spaced ones are drawn.\n` : '') + `app_charts(${v45Py(title + (list.length > 9 ? ` (${i / 9 + 1})` : ''))},\n    ${part.map(z => z.py).join(',\n    ')})\n`;
+        nC += part.length;
+      }
+      card.querySelectorAll('table').forEach(tb => {
+        if (!s634On(tb) || tb.parentElement.closest('table') || tb.closest('.s633-pop, .v41-pop')) return;
+        let t = title;
+        const box = tb.closest('details'); const sm = box && card.contains(box) ? box.querySelector('summary') : null;
+        if (sm) { const s = s634Txt(sm.textContent).replace(/[?⧉]/g, '').trim().slice(0, 90); if (s && !seen.has('d' + s)) t = title + ': ' + s; }
+        const p = s634TablePy(tb, t); if (!p || seen.has(p)) return; seen.add(p);
+        py += p; nT++;
+      });
+    });
+    if (py) out += `\n\n# ---- 4Cast Lab, tab ${btn.textContent.replace(/[-?\d]/g, ' ').replace(/\s+/g, ' ').trim()} ----\n` + py;
+  });
+  if (!out) return '';
+  return `\n\n# Everything that was run in 4Cast Lab, tab by tab (${nC} charts, ${nT} tables), with the numbers 4Cast Lab computed.${out}`;
+}
+const S634_PY = {};
+['help', 'own', 'pat'].forEach(k => { const e = document.getElementById('s634py-' + k); S634_PY[k] = e ? e.textContent.trim() + '\n' : ''; });
+const S634_MC = `# ---- charts of Python's own results ----
+P_te = proba(m, b)
+CM = confusion_matrix(y_te, P_te.argmax(1), labels=list(range(K)))
+fig, ax = plt.subplots(1, 2, figsize=(12, 5))
+ax[0].imshow(CM / np.maximum(1, CM.sum(1, keepdims=True)), cmap="Blues", vmin=0, vmax=1.2)
+ax[0].grid(False)
+for i in range(K):
+    for j in range(K):
+        ax[0].text(j, i, CM[i, j], ha="center", va="center", color="white" if CM[i, j] > 0.7 * CM[i].sum() else "black")
+ax[0].set(title="Confusion matrix", xlabel="predicted class", ylabel="actual class", xticks=range(K), yticks=range(K))
+for k_ in range(K):
+    o_ = np.argsort(-P_te[:, k_], kind="stable")
+    t_ = y_te[o_] == k_
+    if t_.any() and not t_.all():
+        ax[1].plot(np.r_[0, np.cumsum(~t_) / (~t_).sum()], np.r_[0, np.cumsum(t_) / t_.sum()], lw=1.8, label=f"class {k_} against the rest")
+ax[1].plot([0, 1], [0, 1], "--", color="#999999", lw=1)
+ax[1].set(title="ROC curve of each class", xlabel="false positive rate", ylabel="true positive rate")
+ax[1].legend(fontsize=8)
+finish(fig, "The model on the Test Set", "computed by Python")
+`;
+const S634_MO = `# ---- charts of Python's own results ----
+from sklearn.metrics import roc_curve
+nT = len(TARGETS)
+fig, ax = plt.subplots(1, 2, figsize=(12.5, 5))
+au = []
+for j, t in enumerate(TARGETS):
+    k_ = ~np.isnan(Yte[:, j])
+    y_, p_ = Yte[k_, j], P[k_, j]
+    if len(np.unique(y_)) < 2:
+        au.append(np.nan)
+        continue
+    f_, s_, _ = roc_curve(y_, p_)
+    au.append(roc_auc_score(y_, p_))
+    ax[0].plot(f_, s_, lw=1.8, label=f"{t} (AUC {au[-1]:.3f})")
+ax[0].plot([0, 1], [0, 1], "--", color="#999999", lw=1)
+ax[0].set(title="ROC curve of each output, Test Set", xlabel="false positive rate", ylabel="true positive rate")
+ax[0].legend(fontsize=8)
+ax[1].barh(range(nT), au, color=_COL[0], label="Python, the app's network")
+ax[1].plot([APP_TEST[j][0] for j in range(nT)], range(nT), "D", color=_COL[1], ms=7, label="4Cast Lab")
+ax[1].set(title="Test Set AUC of each output", yticks=range(nT), yticklabels=TARGETS)
+ax[1].invert_yaxis()
+ax[1].legend(fontsize=8, loc="lower right")
+finish(fig, "The network on the Test Set", "computed by Python; diamonds: 4Cast Lab")
+`;
+function s634Extend(r, mode) {
+  if (!r || r.error || typeof r.py !== 'string' || r.s634) return r;
+  const keep = r.py;
+  try {
+    let py = r.py;
+    const skip = new Set();
+    let own = '';
+    if (mode === 'run') {
+      py = py.replace(/^mdi = tree\.feature_importances_$/m, 'mdi = tree.feature_importances_; PERM_IMP = np.array(perm, float)');
+      py = py.replace('for fr, at, ac in APP_LC:\n    a, b = of_cv(OF_MAKER, frac=fr, train_scores=True)\n', 'LC_PY = []\nfor fr, at, ac in APP_LC:\n    a, b = of_cv(OF_MAKER, frac=fr, train_scores=True); LC_PY.append((fr, nm(b), nm(a)))\n');
+      py = py.replace(/(for v, mk, at, ac in zip\(VC_VALUES[^\n]*\n[^\n]*continue\n)    a, b = of_cv\(mk, train_scores=True\)\n/, '$1    a, b = of_cv(mk, train_scores=True); VC_PY.append((v, nm(b), nm(a), at, ac))\n');
+      if (py.indexOf('VC_PY.append') >= 0) py = py.replace('for v, mk, at, ac in zip(VC_VALUES', () => 'VC_PY = []\nfor v, mk, at, ac in zip(VC_VALUES');
+      own = S634_PY.own;
+      Object.keys(S634_OWN).forEach(id => { const v = S634_OWN[id]; if (!v || (v === 'preds' ? /^preds = \{\}/m.test(py) : py.indexOf(v + '.append') >= 0)) skip.add(id); });
+    } else if (mode === 'mc') own = S634_MC;
+    else if (mode === 'mo') own = S634_MO;
+    let pat = '';
+    if (mode !== 'est') {
+      try {
+        if (Q53P.km || Q53P.hc || Q53P.pca) {
+          const q = q53pScript();
+          if (q && !q.error) { ['q53pElbow', 'q53pScree'].forEach(i => skip.add(i)); pat = '\n\n# ---- the Patterns tab, repeated in Python ----\n' + q.py.replace(/^# -\*-[^\n]*\n"""[\s\S]*?"""\n/, ''); }
+        }
+      } catch (e) { console.error('s634 patterns', e); }
+    }
+    const add = '\n\n' + S634_PY.help + '\n\n' + own + s634AppPy(skip) + pat + '\n\nplt.show()\n';
+    const i = py.lastIndexOf('\n# NOTES\n');
+    py = i >= 0 ? py.slice(0, i) + add + py.slice(i) : py + add;
+    py = py.replace(/(Requirements: Python 3\.9\+, numpy, pandas)/, '$1, matplotlib');
+    r.py = py; r.s634 = true;
+  } catch (e) { console.error('s634 script', e); r.py = keep; }
+  return r;
+}
+(function () {
+  const w = (n, mode) => { if (typeof window[n] !== 'function') return; const o = window[n]; window[n] = function () { return s634Extend(o.apply(this, arguments), mode); }; };
+  w('v45PythonScript', 'run'); w('x48PythonScript', 'mc'); w('x52EstScript', 'est'); w('x62PythonScript', 'mo');
+  // "Load script of this run" and the replication package read a run with several outputs too
+  const oV = v45PythonScript;
+  window.v45PythonScript = v45PythonScript = function () {
+    try { if (typeof X62 !== 'undefined' && X62.run) return x62PythonScript(); } catch (e) { console.error('s634 mo', e); }
+    return oV.apply(this, arguments);
+  };
+  try {
+    const oq = q53pScript;
+    window.q53pScript = q53pScript = function () {
+      const r = oq.apply(this, arguments);
+      if (r && r.py && r.py.indexOf('charts of the Patterns tab') < 0) r.py = r.py.replace('# ---- summary ----\n', () => S634_PY.pat + '\n\n# ---- summary ----\n').replace('numpy, pandas, scipy, scikit-learn.', 'numpy, pandas, matplotlib, scipy, scikit-learn.');
+      return r;
+    };
+  } catch (e) { console.error('s634 patterns script', e); }
+})();
+
+/* ---------- D12, D13: the editor at every text size, and the height of the panes ---------- */
+function s634Z(el) { let z = 1; for (let e = el; e && e.nodeType === 1; e = e.parentElement) { const v = parseFloat(getComputedStyle(e).zoom); if (v) z *= v; } return z; }
+function s634PyFit() {
+  const w = document.getElementById('x51Wrap'); if (!w || w.offsetParent === null) return;
+  const z = s634Z(w), k = z.toFixed(3);
+  const top = w.getBoundingClientRect().top + window.scrollY;
+  const h = Math.max(420, Math.floor((window.innerHeight - top - 14) / z));
+  if (S634.pyh !== h) { S634.pyh = h; w.style.setProperty('height', h + 'px', 'important'); w.style.minHeight = '0'; }
+  if (S634.pyz !== k || w.style.getPropertyValue('--s634-iz') === '') {
+    S634.pyz = k; w.style.setProperty('--s634-iz', String(1 / z)); w.style.setProperty('--s634-fs', (13 * z).toFixed(2) + 'px');
+  }
+  // what is still below the window (padding of the page) is taken from the panes, so the page itself does not scroll
+  const over = document.documentElement.scrollHeight - window.innerHeight;
+  if (over > 0 && over < 160 && h > 420) { const h2 = Math.max(420, Math.floor(h - over / z)); w.style.setProperty('height', h2 + 'px', 'important'); }
+  try { if (X51.cm) X51.cm.refresh(); (X51.nbCms || []).forEach(c => c.refresh()); } catch (e) {}
+}
+function s634PyFitSoon() { clearTimeout(S634.pyt); S634.pyh = 0; S634.pyt = setTimeout(s634PyFit, 60); }
+(function () {
+  ['q60ApplySize', 'v452ApplyZoom', 'x51Mount', 'x51RenderBody', 'v462ApplyStyle', 'x47SetClosed'].forEach(n => {
+    if (typeof window[n] !== 'function') return;
+    const o = window[n]; window[n] = function () { const r = o.apply(this, arguments); s634PyFitSoon(); return r; };
+  });
+  const oS = showTab; showTab = function (id) { const r = oS.apply(this, arguments); if (id === 'tabPython') { s634PyFitSoon(); setTimeout(s634PyFitSoon, 500); } return r; };
+  window.addEventListener('resize', s634PyFitSoon);
+  document.addEventListener('fullscreenchange', s634PyFitSoon);
+  // the list of names (Ctrl+Space) and the help bubble sit outside the page zoom, where their positions are right
+  try {
+    const oh = CodeMirror.prototype.showHint;
+    if (oh) CodeMirror.prototype.showHint = function (a) {
+      let b = document.getElementById('s634Hints'); if (!b) { b = document.createElement('div'); b.id = 's634Hints'; document.documentElement.appendChild(b); }
+      if (a && typeof a === 'object' && !a.container) a.container = b;
+      return oh.call(this, a);
+    };
+  } catch (e) {}
+  const oT = x51ShowHelp;
+  x51ShowHelp = function () { const r = oT.apply(this, arguments); setTimeout(() => { const t = document.getElementById('x51Tip'); if (t && t.parentElement === document.body) document.documentElement.appendChild(t); }, 0); return r; };
+  // dragging the bar between Variables and Results: pixels of the screen, not of the zoomed page
+  x51Splitters = function () {
+    const body = document.getElementById('x51Body'), left = document.getElementById('x51Left'), right = document.getElementById('x51Right'), pane = document.getElementById('x51Pane');
+    const vs = document.getElementById('x51VSplit'), hs = document.getElementById('x51HSplit'); if (!vs || !hs) return;
+    if (X51.leftW) left.style.flexBasis = X51.leftW + '%';
+    if (X51.paneH) pane.style.height = X51.paneH + 'px';
+    const drag = (el, move) => el.addEventListener('mousedown', e => {
+      e.preventDefault(); document.body.classList.add('x51-dragging');
+      const mu = () => { document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', mu); document.body.classList.remove('x51-dragging'); try { X51.cm && X51.cm.refresh(); } catch (er) {} };
+      document.addEventListener('mousemove', move); document.addEventListener('mouseup', mu);
+    });
+    drag(vs, ev => { const r = body.getBoundingClientRect(); const w = Math.max(20, Math.min(80, 100 * (ev.clientX - r.left) / r.width)); X51.leftW = w; left.style.flexBasis = w + '%'; });
+    drag(hs, ev => { const r = right.getBoundingClientRect(), z = s634Z(right); const h = Math.max(60, Math.min(r.height / z - 120, (ev.clientY - r.top) / z)); X51.paneH = h; pane.style.height = h + 'px'; });
+  };
+})();
+
+/* ---------- D16, D18: the Results console ---------- */
+function s634ResBig() { X51.resBig = !X51.resBig; const r = document.getElementById('x51Right'); if (r) r.classList.toggle('s634-big', X51.resBig); s634ResHead(); }
+function s634ResClear() { X51.log = []; const l = document.getElementById('x51Log'); if (l) l.innerHTML = ''; const i = document.getElementById('x51Input'); if (i) i.focus(); }
+function s634ResHead() {
+  const c = document.getElementById('x51Console'); if (!c) return;
+  let h = document.getElementById('s634ResHead');
+  if (!h) { h = document.createElement('div'); h.id = 's634ResHead'; h.className = 's634-reshead'; c.insertBefore(h, c.firstChild); }
+  h.innerHTML = `<b>Results</b><span class="x51-mute">what your code prints; charts are also in Plots</span><span class="x51-flex"></span><button type="button" class="x51-mini" onclick="s634ResClear()" title="Clear the Results (the same as cls or Ctrl+L). Variables and plots stay.">Clear</button><button type="button" class="x51-mini" onclick="s634ResBig()" title="${X51.resBig ? 'Show Variables / Plots / Help again' : 'Use the whole right side for the Results'}">${X51.resBig ? 'Smaller' : 'Larger'}</button>`;
+  const r = document.getElementById('x51Right'); if (r) r.classList.toggle('s634-big', !!X51.resBig);
+}
+(function () {
+  const oB = window.x51RenderBody; window.x51RenderBody = x51RenderBody = function () { const r = oB.apply(this, arguments); s634ResHead(); return r; };
+  const cls = s => /^\s*%?(cls|clear)\s*(\(\s*\))?\s*;?\s*$/i.test(s) && !(X51.vars || []).some(v => v.name === s.trim());
+  // cls, clear, %clear: as in Spyder, only the console
+  const oE = x51Exec;
+  x51Exec = async function (code, label, target, offset) {
+    if (cls(code)) { s634ResClear(); return { ok: true, cls: true }; }
+    // a line "cls" inside a script clears the Results where the script reaches it
+    if (/^\s*%?(cls|clear)\s*$/im.test(code) && !(X51.vars || []).some(v => /^(cls|clear)$/.test(v.name)) && !/\b(cls|clear)\s*=[^=]/.test(code)) {
+      const L = code.split('\n'); let k = -1;
+      L.forEach((l, i) => { if (/^%?(cls|clear)\s*$/i.test(l)) { L[i] = ''; k = i; } });
+      if (k >= 0) { s634ResClear(); code = L.join('\n'); }
+    }
+    return oE.call(this, code, label, target, offset);
+  };
+  document.addEventListener('keydown', e => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key !== 'l' && e.key !== 'L')) return;
+    const t = e.target; if (!t || !t.closest || !t.closest('#x51Wrap')) return;
+    e.preventDefault(); s634ResClear();
+  }, true);
+  // Run all: the start of the new output, and Plots when there are charts
+  const after = async f => {
+    const log = document.getElementById('x51Log'), n0 = X51.plots.length;
+    const mark = log ? log.lastElementChild : null;
+    const r = await f();
+    const l2 = document.getElementById('x51Log'), n = X51.plots.length - n0;
+    if (X51.style === 'spyder') {
+      if (n > 0) { X51.paneTab = 'plots'; x51RenderPane(); X51.noPlots = false; } else { X51.noPlots = true; if (X51.paneTab === 'plots') x51RenderPane(); }
+      if (n > 0) x51Out({ kind: 'note', html: `${n} ${n === 1 ? 'chart is' : 'charts are'} in <b>Plots</b>, above.` });
+      if (l2) { const first = mark && mark.parentElement === l2 ? mark.nextElementSibling : l2.firstElementChild; const z = s634Z(l2); setTimeout(() => { l2.scrollTop = first ? Math.max(0, l2.scrollTop + (first.getBoundingClientRect().top - l2.getBoundingClientRect().top) / z - 4) : 0; }, 80); }
+    }
+    return r;
+  };
+  const oA = x51RunAll; window.x51RunAll = x51RunAll = function () { if (X51.busy) return; return after(() => oA.apply(this, arguments)); };
+  const oP = x51RenderPlots;
+  window.x51RenderPlots = x51RenderPlots = function () {
+    const r = oP.apply(this, arguments);
+    const b = document.getElementById('x51PBody');
+    if (b && X51.paneTab === 'plots' && !X51.plots.length) b.innerHTML = `<div class="x51-mute x51-pad">${X51.noPlots ? 'The code you ran made no chart. What it printed is in <b>Results</b>, below.' : 'Charts made with matplotlib appear here. What the code prints is in <b>Results</b>, below.'}</div>`;
+    return r;
+  };
+})();
+
+/* ---------- D15: files of the computer ---------- */
+function s634AddFiles(ev) {
+  const F = Array.from(ev.target.files || []); ev.target.value = '';
+  F.forEach(f => {
+    const rd = new FileReader();
+    rd.onload = async () => {
+      const u = new Uint8Array(rd.result), nm = f.name;
+      X51.pendingFiles = X51.pendingFiles || {}; X51.pendingFiles[nm] = u;
+      const ext = (nm.split('.').pop() || '').toLowerCase(), q = v45Py(nm);
+      const how = ext === 'csv' ? `pd.read_csv(${q})` : /^xls[xm]?$/.test(ext) ? `pd.read_excel(${q})` : ext === 'json' ? `pd.read_json(${q})` : `open(${q}).read()`;
+      const note = () => x51Out({ kind: 'note', html: `The file <b>${x51Esc(nm)}</b> is ready for your code: <code>${x51Esc(how)}</code>. Use its name only, without a folder.` });
+      if (!X51.ready) { note(); return; }
+      try {
+        await x51Call({ type: 'writefile', path: nm, text: u });
+        if (/^xlsx|^xlsm/.test(ext)) { x51SetBusy(true); try { await x51Call({ type: 'install', name: 'openpyxl', inLock: X51.lockNames || [] }); } catch (e) { x51Out({ kind: 'note', html: 'Excel files need the package openpyxl, which could not be loaded (no internet?).' }); } x51SetBusy(false); }
+        note();
+      } catch (e) { x51Out({ kind: 'error', plain: `${nm} could not be added: ${e.message}`, tb: '' }); }
+    };
+    rd.readAsArrayBuffer(f);
+  });
+}
+(function () {
+  const oT = x51RenderTools;
+  window.x51RenderTools = x51RenderTools = function () {
+    const r = oT.apply(this, arguments);
+    const o = document.getElementById('x51Open');
+    if (o && !document.getElementById('s634AddFile')) {
+      o.insertAdjacentHTML('afterend', x51Btn('s634AddFile', 'folder', 'Add file', "document.getElementById('s634FileIn').click()", 'Make a file of your computer (csv, xlsx, txt...) available to the code. Python here runs in the browser and cannot read your disk by itself.'));
+      document.getElementById('x51Tools').insertAdjacentHTML('beforeend', '<input type="file" id="s634FileIn" multiple style="display:none" onchange="s634AddFiles(event)">');
+    }
+    return r;
+  };
+})();
+
+/* ---------- D14: the search leads to the place itself ---------- */
+(function () {
+  const pick = ids => { const L = (ids || []).map(i => document.getElementById(i)).filter(Boolean); return L.find(e => s634On(e)) || L[0] || null; };
+  try {
+    const h = V41_HELP.find(x => x.title === 'Export Python script');
+    if (h) { h.cat = 'Model, and Python Workbench'; h.text += ' The button is under <b>Settings of This Run</b> (Model tab), and at the top right of the <b>Python Workbench</b>.'; }
+    // the first place that is shown now goes first
+    const oG = q52SearchGlossary;
+    window.q52SearchGlossary = q52SearchGlossary = function (it) {
+      const h = V41_HELP[it.i]; if (!h) return oG.apply(this, arguments);
+      const keep = h.ids, el = pick(keep);
+      if (el && keep[0] !== el.id) h.ids = [el.id].concat(keep.filter(x => x !== el.id));
+      let r; try { r = oG.apply(this, arguments); } finally { setTimeout(() => { h.ids = keep; }, 0); }
+      const pop = document.getElementById('q52SearchPop'), L = pop && pop.querySelector('.q52-sdefl');
+      const wb = L && L.querySelector('[data-a="where"]');
+      if (wb) {
+        const est = h.cat === 'Estimation' && !x52IsEst(), sty = h.title === 'Style';
+        if (est) wb.textContent = 'Open Estimation and show it';
+        if (sty) wb.textContent = 'Open the preferences';
+        wb.addEventListener('mousedown', e => {
+          if (est || sty) {
+            e.preventDefault(); e.stopImmediatePropagation(); q52SearchClose();
+            if (sty) { try { q60PrefOpen(); } catch (er) {} return; }
+            try { if (typeof X50 !== 'undefined' && X50.view) w44SetView('expert'); } catch (er) {}
+            setAppMode('estimation');
+            setTimeout(() => { const x = pick(keep); if (x) q52JumpTo(x); }, 500);
+          }
+          if (h.cat === 'Estimation') {     // the settings of another estimator: the list where it is chosen
+            setTimeout(() => {
+              const x = pick(keep), z = document.getElementById('estEstimator'); if (!x || x.offsetParent || !z) return;
+              q52JumpTo(z);
+              setTimeout(() => { const q = document.getElementById('q52SearchPop'); if (q) { q.style.display = ''; q.innerHTML = `<div class="q52-sask">The settings of <b>${q52Esc(h.title)}</b> appear when you choose it (or a model that uses it) under <b>Estimator</b>.</div>`; } }, 220);
+            }, est ? 900 : 400);
+          }
+          // when it is not shown now: its own name, and the reason in plain words
+          setTimeout(() => {
+            const q = document.getElementById('q52SearchPop'), m = q && q.querySelector('.q52-sask');
+            if (m && /is hidden with the current settings/.test(m.textContent)) m.innerHTML = `<b>${q52Esc(h.title)}</b> does not apply to the current data, model or settings, so it is not shown now. It appears when it applies.`;
+          }, est ? 760 : 260);
+        }, true);
+      }
+      if (L && h.title === 'Export Python script') {
+        L.insertAdjacentHTML('afterbegin', '<button type="button" class="q52-sbtn" data-a="exp">Export it now</button>');
+        L.querySelector('[data-a="exp"]').addEventListener('mousedown', e => { e.preventDefault(); q52SearchClose(); x52ExportCurrent(); });
+      }
+      return r;
+    };
+  } catch (e) { console.error('s634 search', e); }
+})();
 
 
 </script>
